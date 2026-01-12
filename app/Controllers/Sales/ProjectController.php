@@ -82,7 +82,7 @@ class ProjectController
 
         $employees = $this->service->getEmployees();
 
-        view('sales.project-view', [
+        view('sales.projects.view', [
             'project'   => $project,
             'estimates' => $estimates,
             'timeline'  => $timeline,

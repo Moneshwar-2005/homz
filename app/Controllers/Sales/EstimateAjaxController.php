@@ -15,7 +15,7 @@ class EstimateAjaxController
     {
         AuthMiddleware::check();
         $result = $this->service->datatable($_GET);
-        $result['rows'] = renderView('sales.partials.table-rows', [
+        $result['rows'] = renderView('sales.projects.partials.table-rows', [
             'rows'   => $result['rows'],
             'offset' => $result['offset']
         ]);

@@ -19,7 +19,7 @@ class EstimateController
 
         $data = $this->service->getFormDependencies();
         $data['title'] = 'ERP - Projects';
-        view('sales.index', $data, 'app');
+        view('sales.projects.index', $data, 'app');
     }
 
     public function create()

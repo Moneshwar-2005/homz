@@ -81,7 +81,7 @@
         'endpoint' => BASE_PATH . '/api/estimates'
     ];
 
-    include __DIR__ . '/../components/advanced-table.php';
+    include __DIR__ . '/../../components/advanced-table.php';
 
     ?>
     <script>

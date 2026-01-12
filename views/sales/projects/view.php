@@ -167,13 +167,13 @@ foreach ($estimates as $e) {
                     <div class="tab-content" id="v-pills-tabContent">
                         <!-- Estimates Tab (Default) -->
                         <div class="tab-pane fade show active" id="estimates">
-                            <?php include __DIR__ . '/partials/project/estimates.php'; ?>
+                            <?php include __DIR__ . '/partials/estimates.php'; ?>
                         </div>
                         <div class="tab-pane fade" id="timeline">
-                            <?php include __DIR__ . '/partials/project/timeline.php'; ?>
+                            <?php include __DIR__ . '/partials/timeline.php'; ?>
                         </div>
                         <div class="tab-pane fade" id="documents">
-                            <?php include __DIR__ . '/partials/project/documents.php'; ?>
+                            <?php include __DIR__ . '/partials/documents.php'; ?>
                         </div>
                     </div>
                 </div>
