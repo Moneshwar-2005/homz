@@ -32,7 +32,7 @@ ob_start(); ?>
 <button type="submit" class="btn btn-dark btn-sm px-4">Save Assignment</button>
 <?php $modalFooter = ob_get_clean(); ?>
 
-<?php include __DIR__ . '/../../../components/modal.php'; ?>
+<?php include __DIR__ . '/../../../../components/modal.php'; ?>
 
 <script>
     function assignTeam(token) {

@@ -113,7 +113,7 @@ ob_start(); ?>
 <button type="submit" class="btn btn-sm btn-dark px-4"><i class="bi bi-send me-2"></i> Submit Request</button>
 <?php $modalFooter = ob_get_clean(); ?>
 
-<?php include __DIR__ . '/../../../components/modal.php'; ?>
+<?php include __DIR__ . '/../../../../components/modal.php'; ?>
 
 <script>
     function raiseRequestModal(e) {

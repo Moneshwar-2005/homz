@@ -15,7 +15,7 @@ ob_start(); ?>
 <button type="button" class="btn btn-sm btn-dark px-4" data-bs-dismiss="modal">Close</button>
 <?php $modalFooter = ob_get_clean(); ?>
 
-<?php include __DIR__ . '/../../../components/modal.php'; ?>
+<?php include __DIR__ . '/../../../../components/modal.php'; ?>
 
 <script>
     function showDiscountSummary(e) {
