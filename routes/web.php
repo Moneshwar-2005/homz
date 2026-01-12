@@ -5,8 +5,8 @@ function route($method, $path, $handler)
     $reqMethod = $_SERVER['REQUEST_METHOD'];
     $uri = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 
-    // Remove base path
-    if (strpos($uri, BASE_PATH) === 0) {
+    // Remove base path (case-insensitive)
+    if (stripos($uri, BASE_PATH) === 0) {
         $uri = substr($uri, strlen(BASE_PATH));
     }
 
@@ -58,19 +58,48 @@ route('GET',  '/employees', 'EmployeeController@index');
 route('GET', '/employees/view/{id}', 'EmployeeController@view');
 route('GET', '/api/employees', 'EmployeeController@apiEmployees');
 route('GET', '/projects', 'Sales/EstimateController@index');
-route('GET', '/api/estimates', 'Sales/EstimateController@apiEstimates');
-route('POST', '/api/project/save', 'Sales/EstimateController@saveProject');
-route('POST', '/api/estimate/save', 'Sales/EstimateController@saveEstimate');
-route('POST', '/api/project/timeline/save', 'Sales/EstimateController@saveTimeline');
-route('POST', '/api/project/receipt/save', 'Sales/EstimateController@saveReceipt');
-route('POST', '/api/project/document/save', 'Sales/EstimateController@saveDocument');
+route('GET', '/api/estimates', 'Sales/EstimateAjaxController@apiEstimates');
+route('POST', '/api/project/save', 'Sales/ProjectController@saveProject');
+route('POST', '/api/estimate/save', 'Sales/EstimateAjaxController@saveEstimate');
+route('POST', '/api/project/timeline/save', 'Sales/ProjectController@saveTimeline');
+route('POST', '/api/project/receipt/save', 'Sales/ProjectController@saveReceipt');
+route('POST', '/api/project/document/save', 'Sales/ProjectController@saveDocument');
 
-route('GET', '/api/project/get', 'Sales/EstimateController@apiGetProject');
-route('GET', '/projects/view/([a-f0-9]+)', 'Sales/EstimateController@viewProject');
-route('POST', '/estimates/update-timeline-date', 'Sales/EstimateController@updateTimelineDate');
-route('POST', '/projects/documents/upload', 'Sales/EstimateController@saveDocument');
-route('POST', '/projects/documents/delete', 'Sales/EstimateController@deleteDocument');
+route('GET', '/api/project/get', 'Sales/ProjectController@apiGetProject');
+route('GET', '/projects/view/([a-f0-9]+)', 'Sales/ProjectController@viewProject');
+route('POST', '/estimates/update-timeline-date', 'Sales/ProjectController@updateTimelineDate');
+route('POST', '/projects/documents/upload', 'Sales/ProjectController@saveDocument');
+route('POST', '/projects/documents/delete', 'Sales/ProjectController@deleteDocument');
+route('POST', '/api/project/raise-request', 'Sales/RequestController@saveRaiseRequest');
+route('POST', '/api/project/update-request', 'Sales/RequestController@updateRequest');
+route('GET',  '/projects/requests', 'Sales/RequestController@requests');
+route('POST', '/api/project/update-request-status', 'Sales/RequestController@updateRequestStatus');
 
+route('GET',  '/estimates/add', 'Sales/EstimateController@create');
+route('GET',  '/estimates/view/([a-f0-9]+)', 'Sales/EstimateController@view');
+route('GET',  '/estimates/download/([a-f0-9]+)', 'Sales/EstimateController@download');
+route('GET',  '/estimates/edit/([a-f0-9]+)', 'Sales/EstimateController@edit');
+route('GET',  '/estimates/contract/([a-f0-9]+)', 'Sales/EstimateController@contract');
+route('GET',  '/estimates/interim/([a-f0-9]+)', 'Sales/EstimateController@interim');
+route('POST', '/estimates/autosave', 'Sales/EstimateAjaxController@autoSave');
+route('GET', '/estimates/branches', 'Sales/EstimateAjaxController@getBranches');
+route('POST', '/estimates/get-group-id', 'Sales/EstimateAjaxController@fetchGroupId');
+route('POST', '/estimates/save-product', 'Sales/EstimateAjaxController@saveEstimateProduct');
+route('GET', '/estimates/items/all', 'Sales/EstimateAjaxController@getAllEstimateItems');
+route('GET', '/estimates/floors', 'Sales/EstimateAjaxController@getFloorNames');
+route('GET', '/estimates/products/search', 'Sales/ProductController@apiSearch');
+route('POST', '/estimates/update-discount', 'Sales/EstimateAjaxController@updateDiscount');
+route('POST', '/estimates/update-complimentaries', 'Sales/EstimateAjaxController@updateComplimentaries');
+
+
+
+route('GET',  '/sales/products', 'Sales/ProductController@index');
+route('GET',  '/sales/products/create', 'Sales/ProductController@create');
+route('POST', '/sales/products/store',  'Sales/ProductController@store');
+route('GET',  '/sales/products/edit', 'Sales/ProductController@edit');
+route('POST', '/sales/products/update', 'Sales/ProductController@update');
+route('POST', '/sales/products/delete', 'Sales/ProductController@delete');
+route('GET',  '/api/products/search', 'Sales/ProductController@apiSearch');
 
 route('GET',  '/superadmin/assign-permissions', 'SuperAdminPermissionController@index');
 route('POST', '/superadmin/assign-permissions', 'SuperAdminPermissionController@store');

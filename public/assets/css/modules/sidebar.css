@@ -1,0 +1,119 @@
+/*--------------------------------------------------------------
+# Sidebar Navigation
+--------------------------------------------------------------*/
+.sidebar {
+    position: fixed;
+    top: 10px;
+    left: 20px;
+    bottom: 5px;
+    width: 70px;
+    z-index: 996;
+    transition: all 0.3s;
+    padding: 10px;
+    box-shadow: 0px 0px 20px rgba(1, 41, 112, 0.1);
+    background-color: rgb(41, 42, 43);
+    border-radius: 20px;
+}
+
+@media (max-width: 767px) {
+    .sidebar {
+        top: 90px;
+    }
+}
+
+@media (max-width: 1199px) {
+    .sidebar {
+        left: 0px;
+    }
+}
+
+.sidebar::-webkit-scrollbar {
+    display: none;
+}
+
+.sidebar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+@media (min-width: 767px) {
+
+    #main,
+    #footer,
+    header {
+        margin-left: 100px;
+    }
+}
+
+@media (max-width: 767px) {
+    .toggle-sidebar .sidebar {
+        left: -300px;
+    }
+
+    .toggle-sidebar #main,
+    .toggle-sidebar #footer {
+        margin-left: 0;
+    }
+}
+
+.sidebar-nav {
+    padding: 0;
+    margin: 0;
+    list-style: none;
+}
+
+.sidebar-nav li {
+    width: 50px;
+    height: 50px;
+    margin-bottom: 5px;
+    position: relative;
+}
+
+.sidebar-nav .nav-link {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    color: #ffffff;
+    background: rgb(41, 42, 43);
+    padding: 10px;
+    border-radius: 4px;
+    transition: background 0.3s;
+}
+
+.sidebar-nav .nav-link:hover {
+    background: rgb(74, 74, 75);
+}
+
+.sidebar .active {
+    background: #292a2b;
+}
+
+/* Submenu flyout */
+.submenu.flyout {
+    position: absolute;
+    top: 0;
+    left: 100%;
+    background-color: #363839;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+    display: none;
+    min-width: 280px;
+    max-height: 60vh;
+    overflow-y: auto;
+    z-index: 1000;
+}
+
+.nav-item:hover .submenu.flyout {
+    display: block;
+}
+
+.flyout li a {
+    display: flex;
+    align-items: center;
+    padding: 0.5rem 1rem;
+    color: #ffffff;
+}
+
+.flyout li a:hover {
+    background-color: #292a2b;
+}

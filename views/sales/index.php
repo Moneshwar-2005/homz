@@ -1,8 +1,13 @@
     <div class="d-flex justify-content-between align-items-center">
         <h1>Projects</h1>
-        <button class="btn btn-dark" type="button" onclick="addProject()">
-            <i class="bi bi-plus-lg"></i> Add Project
-        </button>
+        <div class="d-flex gap-2">
+            <a href="<?= BASE_PATH ?>/projects/requests" class="btn btn-outline-dark">
+                <i class="bi bi-bell-fill me-1"></i> View Requests
+            </a>
+            <button class="btn btn-dark" type="button" onclick="addProject()">
+                <i class="bi bi-plus-lg"></i> Add Project
+            </button>
+        </div>
     </div>
     <nav>
         <ol class="breadcrumb">
@@ -21,6 +26,9 @@
         </li>
         <li class="nav-item" role="presentation">
             <button class="nav-link" id="hold-tab" data-bs-toggle="tab" type="button" role="tab" onclick="switchTab('hold')">Hold</button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="inactive-tab" data-bs-toggle="tab" type="button" role="tab" onclick="switchTab('inactive')">Inactive</button>
         </li>
     </ul>
 

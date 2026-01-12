@@ -2,173 +2,187 @@
 class EstimateController
 {
     private EstimateService $service;
+    private ProjectService $projectService;
+    private RequestService $requestService;
 
-    public function __construct(EstimateService $service)
+    public function __construct(EstimateService $service, ProjectService $projectService, RequestService $requestService)
     {
         $this->service = $service;
+        $this->projectService = $projectService;
+        $this->requestService = $requestService;
     }
 
     public function index()
     {
         AuthMiddleware::check();
-        PermissionService::hasPage('estimate');
+        PermissionService::hasPage('projects');
 
         $data = $this->service->getFormDependencies();
-        $data['title'] = 'ERP-Projects';
+        $data['title'] = 'ERP - Projects';
         view('sales.index', $data, 'app');
     }
 
-    public function apiEstimates()
+    public function create()
     {
         AuthMiddleware::check();
+        $projectToken = $_GET['project'] ?? '';
+        $sourceToken = $_GET['source'] ?? '';
 
-        $result = $this->service->datatable($_GET);
-
-        // Convert raw rows into HTML using a partial (we'll create this next)
-        $result['rows'] = renderView('sales.partials.table-rows', [
-            'rows'   => $result['rows'],
-            'offset' => $result['offset']
-        ]);
-
-        header('Content-Type: application/json');
-        echo json_encode($result);
-        exit;
-    }
-
-    public function saveProject()
-    {
-        AuthMiddleware::check();
-        $res = $this->service->saveProject($_POST);
-        header('Content-Type: application/json');
-
-        if (is_array($res)) {
-            echo json_encode(['success' => true, 'id' => $res['id'], 'token' => $res['token']]);
-        } else {
-            echo json_encode(['success' => (bool)$res]);
-        }
-        exit;
-    }
-
-    public function saveEstimate()
-    {
-        AuthMiddleware::check();
-        $res = $this->service->saveEstimate($_POST);
-        header('Content-Type: application/json');
-        echo json_encode(['success' => (bool)$res, 'id' => $res]);
-        exit;
-    }
-
-    public function apiGetProject()
-    {
-        AuthMiddleware::check();
-        $token = $_GET['token'] ?? $_GET['id'] ?? '';
-        $project = $this->service->getProjectByToken($token);
-        header('Content-Type: application/json');
-        echo json_encode($project);
-        exit;
-    }
-
-    public function viewProject($token)
-    {
-        AuthMiddleware::check();
-
-        $project = $this->service->getProjectByToken($token);
+        $project = $this->projectService->getProjectByToken($projectToken);
         if (!$project) {
-            http_response_code(404);
-            echo "Project not found";
-            exit;
+            die("Project not found");
         }
 
-        // Auto-generate timeline if missing
-        $this->service->generateProjectTimeline($project['id']);
+        $estimate = null;
+        $items = [];
 
-        $estimates = $this->service->getProjectEstimates($project['id']);
-        $dashboard = $this->service->getProjectDashboardData($project['id']);
-
-        // Override timeline with advanced data
-        $timeline = $this->service->getAdvancedTimeline($project['id']);
-
-        view('sales.project-view', [
-            'project'   => $project,
-            'estimates' => $estimates,
-            'timeline'  => $timeline,
-            'documents' => $dashboard['documents'],
-            'receipts'  => $dashboard['receipts'], // Kept just in case, though tab removed
-            'title'     => 'Project Dashboard - ' . $project['name']
-        ], 'app');
-    }
-
-    public function updateTimelineDate()
-    {
-        AuthMiddleware::check();
-        $id = $_POST['id'] ?? null;
-        $date = $_POST['date'] ?? null;
-
-        if ($id && $date) {
-            $res = $this->service->rescheduleTimelineStep($id, $date);
-            header('Content-Type: application/json');
-            echo json_encode(['success' => (bool)$res]);
-            exit;
-        }
-
-        http_response_code(400);
-        exit;
-    }
-
-    public function saveTimeline()
-    {
-        // ... kept for backward compatibility or remove? 
-        // User asked for specific new timeline system.
-        AuthMiddleware::check();
-        // ... code
-    }
-
-    public function saveReceipt()
-    {
-        AuthMiddleware::check();
-        $res = $this->service->saveReceipt($_POST);
-        header('Content-Type: application/json');
-        echo json_encode(['success' => (bool)$res]);
-        exit;
-    }
-
-    public function saveDocument()
-    {
-        AuthMiddleware::check();
-
-        if (isset($_FILES['file']) && $_FILES['file']['error'] === UPLOAD_ERR_OK) {
-            $uploadDir = __DIR__ . '/../../../public/uploads/projects/';
-            if (!is_dir($uploadDir)) mkdir($uploadDir, 0777, true);
-
-            $fileName = time() . '_' . basename($_FILES['file']['name']);
-            $targetPath = $uploadDir . $fileName;
-
-            if (move_uploaded_file($_FILES['file']['tmp_name'], $targetPath)) {
-                $data = $_POST;
-                $data['file_path'] = 'public/uploads/projects/' . $fileName;
-                $res = $this->service->saveDocument($data);
-
-                header('Content-Type: application/json');
-                echo json_encode(['success' => (bool)$res]);
-                exit;
+        if ($sourceToken) {
+            $source = $this->service->getEstimateByToken($sourceToken);
+            if ($source) {
+                $estimate = $source;
+                unset($estimate['id'], $estimate['token'], $estimate['quote_reference'], $estimate['created_at'], $estimate['updated_at']);
+                $estimate['estimate_type'] = 'revision';
+                $items = $this->service->getEstimateItems($source['id']);
+                // Clear IDs from items so they are treated as new
+                foreach ($items as &$item) unset($item['id'], $item['estimate_id']);
             }
         }
 
-        header('Content-Type: application/json');
-        echo json_encode(['success' => false, 'message' => 'Upload failed']);
-        exit;
+        view('sales.estimates.add', [
+            'project'  => $project,
+            'estimate' => $estimate,
+            'items'    => $items,
+            'complimentaries' => $this->service->getComplimentaries(),
+            'project_complimentaries' => $this->projectService->getProjectComplimentaries($project['id']),
+            'title'    => 'New Estimate - ' . $project['name']
+        ], 'app');
     }
-    public function deleteDocument()
+
+    public function contract($token)
     {
         AuthMiddleware::check();
-        $id = $_POST['id'] ?? null;
-        if ($id) {
-            $res = $this->service->deleteDocument($id);
-            header('Content-Type: application/json');
-            echo json_encode(['success' => (bool)$res]);
-            exit;
+        $estimate = $this->service->getEstimateByToken($token);
+
+        if (!$estimate) {
+            die("Estimate not found");
         }
-        http_response_code(400);
-        exit;
+
+        $project = $this->projectService->getProjectById($estimate['customer_id']);
+        $items = $this->service->getEstimateItems($estimate['id']);
+
+        // Pass mode='contract' to the view
+        view('sales.estimates.edit', [
+            'estimate' => $estimate,
+            'project' => $project,
+            'items' => $items,
+            'complimentaries' => $this->service->getComplimentaries(),
+            'project_complimentaries' => $this->projectService->getProjectComplimentaries($project['id']),
+            'mode' => 'contract',
+            'title' => 'Edit Contract - ' . $estimate['quote_reference']
+        ], 'app');
+    }
+
+    public function interim($token)
+    {
+        AuthMiddleware::check();
+        $estimate = $this->service->getEstimateByToken($token);
+
+        if (!$estimate) {
+            die("Estimate not found");
+        }
+
+        $project = $this->projectService->getProjectById($estimate['customer_id']);
+        $items = $this->service->getEstimateItems($estimate['id']);
+
+        view('sales.estimates.edit', [
+            'estimate' => $estimate,
+            'project' => $project,
+            'items' => $items,
+            'complimentaries' => $this->service->getComplimentaries(),
+            'project_complimentaries' => $this->projectService->getProjectComplimentaries($project['id']),
+            'mode' => 'interim',
+            'title' => 'Edit Interim - ' . $estimate['quote_reference']
+        ], 'app');
+    }
+
+    public function edit($token)
+    {
+        AuthMiddleware::check();
+        $estimate = $this->service->getEstimateByToken($token);
+
+        if (!$estimate) {
+            die("Estimate not found");
+        }
+
+        $project = $this->projectService->getProjectById($estimate['customer_id']);
+        $items = $this->service->getEstimateItems($estimate['id']);
+        $complimentaries = $this->service->getComplimentaries();
+        $projectComplimentaries = $this->projectService->getProjectComplimentaries($project['id']);
+
+        view('sales.estimates.edit', [
+            'estimate' => $estimate,
+            'project' => $project,
+            'items' => $items,
+            'complimentaries' => $complimentaries,
+            'project_complimentaries' => $projectComplimentaries,
+            'mode' => 'estimate', // Default mode
+            'title' => 'Edit Estimate - ' . $estimate['quote_reference']
+        ], 'app');
+    }
+
+    public function view($token)
+    {
+        AuthMiddleware::check();
+        $estimate = $this->service->getEstimateByToken($token);
+
+        if (!$estimate) {
+            die("Estimate not found");
+        }
+
+        $project = $this->projectService->getProjectById($estimate['customer_id']);
+        $items = $this->service->getEstimateItems($estimate['id']);
+
+        // Fetch complimentaries
+        $complimentaries = $this->service->getComplimentaries();
+        $projectComplimentaries = $this->projectService->getProjectComplimentaries($estimate['customer_id']);
+
+        // Fetch requests for this estimate
+        $requests = $this->requestService->getRequestsByEstimate($estimate['id']);
+
+        // Permission-based checks (using sub-permissions)
+        $canEditSpecialDiscount = PermissionService::hasAction('estimates.edit_special_discount');
+        $canEditDefaultDiscount = PermissionService::hasAction('estimates.edit_default_discount');
+        $canEditBranchDiscount = PermissionService::hasAction('estimates.edit_branch_discount');
+        $canEditRmDiscount = PermissionService::hasAction('estimates.edit_rm_discount');
+        $canEditComplimentaries = PermissionService::hasAction('estimates.edit_complimentaries');
+
+        // Determine editability flags
+        $finalCost = $estimate['project_cost'] ?? 0;
+        $addDisc = (int)($estimate['additional_discount'] ?? 0);
+        $addeditable = ($addDisc != 10);
+        $editable = ($finalCost > 599999);
+
+        view('sales.estimates.view', [
+            'estimate' => $estimate,
+            'project'  => $project,
+            'items'    => $items,
+            'complimentaries' => $complimentaries,
+            'projectComplimentaries' => $projectComplimentaries,
+            'requests' => $requests,
+            'canEditSpecialDiscount' => $canEditSpecialDiscount,
+            'canEditDefaultDiscount' => $canEditDefaultDiscount,
+            'canEditBranchDiscount' => $canEditBranchDiscount,
+            'canEditRmDiscount' => $canEditRmDiscount,
+            'canEditComplimentaries' => $canEditComplimentaries,
+            'addeditable' => $addeditable,
+            'editable' => $editable,
+            'title'    => 'Estimate - ' . $estimate['quote_reference']
+        ], 'app');
+    }
+
+    public function download($token)
+    {
+        AuthMiddleware::check();
+        die("PDF Download Service is not yet ported.");
     }
 }

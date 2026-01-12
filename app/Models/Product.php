@@ -2,5 +2,5 @@
 
 class Product extends Model
 {
-    protected $table = 'product_catalog';
+    protected $table = 'products';
 }

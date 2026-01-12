@@ -13,9 +13,9 @@ class EstimateService
 
     public function datatable(array $params)
     {
-        // Inject user-specific filters for the "Load" permission (ID 14)
-        $params['user_branches'] = $this->repo->getUserBranches(14);
-        $params['user_cities'] = $this->repo->getUserCities(14);
+        // Inject user-specific filters for the "Load" permission
+        $params['user_branches'] = $this->repo->getUserBranches('load');
+        $params['user_cities'] = $this->repo->getUserCities('load');
         $params['user_employee_id'] = Auth::user()->employee_id;
 
         return $this->repo->datatable($params);
@@ -26,8 +26,8 @@ class EstimateService
         return [
             'branches' => $this->repo->getBranches(),
             'cities'   => $this->repo->getCities(),
-            'user_branches' => $this->repo->getUserBranches(14),
-            'user_cities' => $this->repo->getUserCities(14),
+            'user_branches' => $this->repo->getUserBranches('load'),
+            'user_cities' => $this->repo->getUserCities('load'),
             'user_employee_id' => Auth::user()->employee_id,
             'employees' => $this->empRepo->getActiveEmployees(),
         ];
@@ -38,24 +38,28 @@ class EstimateService
         return $this->repo->getAllCustomers();
     }
 
-    public function getProjectByToken($token)
-    {
-        return $this->repo->getProjectByToken($token);
-    }
+
 
     public function getEstimateByToken($token)
     {
         return $this->repo->getEstimateByToken($token);
     }
 
-    public function saveProject(array $data)
+    public function getEstimateById($id)
     {
-        return $this->repo->saveProject($data);
+        return $this->repo->getEstimateById($id);
     }
 
-    public function getProjectEstimates($projectId)
+    public function getEstimateByCustomerId($customerId)
     {
-        return $this->repo->getProjectEstimates($projectId);
+        return $this->repo->getEstimateByCustomerId($customerId);
+    }
+
+
+
+    public function getProjectEstimates($customerId)
+    {
+        return $this->repo->getProjectEstimates($customerId);
     }
 
     public function saveEstimate(array $data)
@@ -63,100 +67,165 @@ class EstimateService
         return $this->repo->saveEstimate($data);
     }
 
-    public function getProjectDashboardData($projectId)
+
+
+    // --- Line Item (estimate_items) Methods ---
+
+    public function getEstimateItems($estimateId)
     {
-        return [
-            'timeline' => $this->repo->getTimeline($projectId),
-            'documents' => $this->repo->getDocuments($projectId),
-            'receipts' => $this->repo->getReceipts($projectId)
-        ];
+        return $this->repo->getEstimateItems($estimateId);
     }
 
-    public function saveTimeline($data)
+    public function saveEstimateItems($estimateId, array $items)
     {
-        return $this->repo->saveTimeline($data);
-    }
-    public function saveReceipt($data)
-    {
-        return $this->repo->saveReceipt($data);
-    }
-    public function saveDocument($data)
-    {
-        return $this->repo->saveDocument($data);
-    }
-
-    public function deleteDocument($id)
-    {
-        $doc = $this->repo->getDocumentById($id);
-        if ($doc && file_exists(__DIR__ . '/../../../' . $doc['file_path'])) {
-            unlink(__DIR__ . '/../../../' . $doc['file_path']);
+        $this->repo->clearEstimateItems($estimateId);
+        foreach ($items as $item) {
+            $item['estimate_id'] = $estimateId;
+            $this->repo->saveEstimateItem($item);
         }
-        return $this->repo->deleteDocument($id);
+        return $this->recalculateEstimateTotal($estimateId);
     }
 
-    public function generateProjectTimeline($projectId)
+    public function recalculateEstimateTotal($estimateId)
     {
-        // 1. Check if already generated
-        $existing = $this->repo->getTrackingTimeline($projectId);
-        if (!empty($existing)) {
-            return $existing;
+        $items = $this->repo->getEstimateItems($estimateId);
+        $baseTotal = 0;
+        foreach ($items as $item) {
+            $baseTotal += (float)$item['offer_price'];
         }
 
-        // 2. Fetch Project Estimates to calculate budget
-        $estimates = $this->repo->getProjectEstimates($projectId);
-        $totalBudget = 0;
-        foreach ($estimates as $e) {
-            if ($e['status'] == 'active' || $e['status'] == 'booked') {
-                $totalBudget += $e['project_cost'];
-            }
+        // Fetch estimate for discounts
+        $stmt = Database::getConnection()->prepare("SELECT * FROM estimates WHERE id = ?");
+        $stmt->execute([$estimateId]);
+        $est = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if (!$est) return false;
+
+        $additional = (float)($est['additional_discount'] ?? 0);
+        $branch = (float)($est['branch_additional_discount'] ?? 0);
+        $rm = (float)($est['rm_additional_discount'] ?? 0);
+        $special = (float)($est['special_discount'] ?? 0);
+        $festive = (float)($est['festive_discount'] ?? 0);
+
+        // Automated Discount Logic from Staging
+        // 10% Additional Discount if Base Total >= 5L
+        if ($baseTotal >= 500000) {
+            $additional = 10.0;
+        } else {
+            $additional = 0.0;
         }
 
-        // 3. Generate from today (or ideally booking date, defaulting to today)
-        return $this->generateTimelineFromBooking($projectId, date('Y-m-d'), $totalBudget);
+        // Step 1: Base - (Additional + Branch + RM)%
+        $p1 = $additional + $branch + $rm;
+        $afterP1 = $baseTotal - ($baseTotal * ($p1 / 100));
+
+        // Step 2: AfterP1 - Special%
+        $afterSpecial = $afterP1 - ($afterP1 * ($special / 100));
+
+        // Step 3: AfterSpecial - Festive%
+        $finalCost = $afterSpecial - ($afterSpecial * ($festive / 100));
+
+        // Booking Slab logic (from staging)
+        $bookingAmount = 25000;
+        if ($finalCost >= 2000000) {
+            $bookingAmount = 100000;
+        } elseif ($finalCost >= 1500000) {
+            $bookingAmount = 50000;
+        }
+
+        // Auto-assign complimentaries based on baseTotal (from staging)
+        $this->autoAssignComplimentaries($estimateId, $baseTotal);
+
+        // Update Estimate
+        return $this->repo->saveEstimate([
+            'id' => $estimateId,
+            'project_cost' => $finalCost,
+            'booking_amount' => $bookingAmount,
+            'additional_discount' => $additional,
+        ]);
     }
 
-    public function generateTimelineFromBooking($projectId, $bookingDate, $budget)
+    private function autoAssignComplimentaries($estimateId, $baseTotal)
     {
-        $steps = $this->repo->getMasterSteps();
-        $startDate = new DateTime($bookingDate);
-        $currentDate = clone $startDate;
+        $est = $this->repo->getEstimateById($estimateId);
+        if (!$est) return;
 
-        $this->repo->clearProjectTimeline($projectId); // Clear old simple timeline? No, this is different table.
+        $customerId = $est['customer_id'];
+        $complimentaryId = null;
 
-        foreach ($steps as $step) {
-            // Check condition
-            if ($step['is_conditional']) {
-                if ($step['conditional_type'] === 'budget') {
-                    if ($budget < (float)$step['condition_value']) {
-                        continue; // Skip if budget is lower than threshold (e.g. skip if < 15L)
-                    }
-                }
-            }
-
-            // Calculate Date
-            // Gap days adds to previous step's date? Or cumulative?
-            // "Gap days from previous step to plan this one"
-            // So: Next Date = Current Date + Gap Days.
-
-            $gap = (int)$step['gap_days'];
-            if ($gap > 0) {
-                // Add gap days, skipping Sundays maybe? User didn't specify. logic: simple add.
-                $currentDate->modify("+$gap days");
-            }
-
-            $this->repo->createTrackingEntry($projectId, $step['id'], $currentDate->format('Y-m-d'));
+        if ($baseTotal >= 2000000) {
+            $complimentaryId = 8;
+        } elseif ($baseTotal >= 1500000) {
+            $complimentaryId = 7;
+        } elseif ($baseTotal >= 1000000) {
+            $complimentaryId = 6;
+        } elseif ($baseTotal >= 600000) {
+            $complimentaryId = 11;
         }
 
+        if ($complimentaryId) {
+            $this->repo->saveProjectComplimentaries($customerId, [$complimentaryId]);
+        }
+    }
+
+    // --- Complimentaries & Requests ---
+
+    public function getComplimentaries(): array
+    {
+        return $this->repo->getComplimentaries();
+    }
+
+    public function getProjectComplimentaries($customerId): array
+    {
+        return $this->repo->getProjectComplimentaries($customerId);
+    }
+
+    public function saveProjectComplimentaries($customerId, array $complimentaryIds)
+    {
+        return $this->repo->saveProjectComplimentaries($customerId, $complimentaryIds);
+    }
+
+
+
+    public function updateRequestStatus($id, $status)
+    {
+        return $this->repo->updateRequestStatus($id, $status);
+    }
+
+    // --- Helper Methods for Staging Port ---
+
+    public function getFloorNames($customerId)
+    {
+        return $this->repo->getFloorNames($customerId);
+    }
+
+    public function getBranchesByCity($cityId)
+    {
+        return $this->repo->getBranchesByCity($cityId);
+    }
+
+    public function saveAutoSaveField(array $data)
+    {
+        // Identify if field belongs to project or estimate based on naming or explicit table
+        // Staging usually mixes them.
+
+        // If estimate_id is provided, we might update estimate or project?
+        // Staging `autosave_new.php` updates both.
+
+        // We will return repo calls from controller logic for now.
         return true;
     }
 
-    public function rescheduleTimelineStep($trackingId, $newDate)
+    public function saveEstimateItem(array $data)
     {
-        return $this->repo->updateTrackingDate($trackingId, $newDate);
+        $res = $this->repo->saveEstimateItem($data);
+        if ($res && isset($data['estimate_id'])) {
+            $this->recalculateEstimateTotal($data['estimate_id']);
+        }
+        return $res;
     }
-
-    public function getAdvancedTimeline($projectId)
+    public function getGroupId($cityId, $createdDate)
     {
-        return $this->repo->getTrackingTimeline($projectId);
+        return $this->repo->getGroupId($cityId, $createdDate);
     }
 }

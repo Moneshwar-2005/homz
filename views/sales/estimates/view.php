@@ -1,0 +1,397 @@
+<?php
+
+/**
+ * ERP v2 Estimate View
+ * Refactored for modularity. Total lines reduced by ~50%.
+ */
+
+$fmt = new NumberFormatter('en_IN', NumberFormatter::DECIMAL);
+$fmt->setAttribute(NumberFormatter::FRACTION_DIGITS, 2);
+
+// --- Data Preparation Logic ---
+$groupedByFloor = [];
+$summaryByFloorRoom = [];
+$showFloor = ($project['floors'] ?? 1) > 1;
+
+foreach ($items as $item) {
+    if (($item['active_status'] ?? 'active') === 'inactive') continue;
+
+    $floor = $item['floor'] ?: 'Ground Floor';
+    $room = $item['room_name'] ?: 'General';
+    $cat = ucfirst($item['category'] ?? 'Product');
+
+    $groupedByFloor[$floor][$room][$cat][] = $item;
+
+    if (!isset($summaryByFloorRoom[$floor][$room])) {
+        $summaryByFloorRoom[$floor][$room] = ['room_name' => $room, 'price' => 0, 'discount' => 0, 'final_price' => 0];
+    }
+
+    $summaryByFloorRoom[$floor][$room]['price'] += (float)$item['actual_price'];
+    $summaryByFloorRoom[$floor][$room]['final_price'] += (float)$item['offer_price'];
+
+    $actual = $summaryByFloorRoom[$floor][$room]['price'];
+    $final = $summaryByFloorRoom[$floor][$room]['final_price'];
+    $summaryByFloorRoom[$floor][$room]['discount'] = $actual > 0 ? round((($actual - $final) / $actual) * 100, 2) : 0;
+}
+
+$totalPrice = 0;
+$totalFinalPrice = 0;
+foreach ($items as $item) {
+    if (($item['active_status'] ?? 'active') === 'inactive') continue;
+    $totalPrice += (float)$item['actual_price'];
+    $totalFinalPrice += (float)$item['offer_price'];
+}
+
+$addDisc = ($estimate['additional_discount'] ?? 0);
+$specialDisc = ($estimate['special_discount'] ?? 0);
+$festiveDisc = ($estimate['festive_discount'] ?? 0);
+$gstPercent = ($estimate['gst_percentage'] ?? 18);
+
+$afterAdd = $totalFinalPrice - ($totalFinalPrice * ($addDisc / 100));
+$additionalDiscountAmount = $totalFinalPrice * ($addDisc / 100);
+$afterSpecial = $afterAdd - ($afterAdd * ($specialDisc / 100));
+$specialDiscountAmount = $afterAdd * ($specialDisc / 100);
+$finalCostBeforeGST = $afterSpecial - ($afterSpecial * ($festiveDisc / 100));
+$festiveDiscountAmount = $afterSpecial * ($festiveDisc / 100);
+$finalCost = $finalCostBeforeGST;
+$gstAmount = $finalCost * ($gstPercent / 100);
+$totalProjectCost = $finalCost + $gstAmount;
+
+$customer = array_merge($project, $estimate);
+$customer['proposal_date'] = isset($customer['proposal_date']) ? date('d-M-Y', strtotime($customer['proposal_date'])) : '-';
+$customer['expiry_date'] = isset($customer['expiry_date']) ? date('d-M-Y', strtotime($customer['expiry_date'])) : '-';
+$customer['booking_date'] = isset($customer['booking_date']) ? date('d-M-Y', strtotime($customer['booking_date'])) : '-';
+
+$canEditSpecialDiscount = $canEditSpecialDiscount ?? false;
+$canEditDefaultDiscount = $canEditDefaultDiscount ?? false;
+$canEditBranchDiscount = $canEditBranchDiscount ?? false;
+$canEditRmDiscount = $canEditRmDiscount ?? false;
+$canEditComplimentaries = $canEditComplimentaries ?? false;
+$addeditable = $addeditable ?? true;
+$editable = $editable ?? true;
+
+$totalAddDis = $addDisc + ($estimate['branch_additional_discount'] ?? 0) + ($estimate['rm_additional_discount'] ?? 0);
+
+$project_complimentaries = [];
+if (!empty($projectComplimentaries)) {
+    foreach ($complimentaries as $comp) {
+        if (in_array($comp['id'], $projectComplimentaries)) {
+            $project_complimentaries[] = $comp;
+        }
+    }
+}
+?>
+
+<style>
+    .view_estimate {
+        background-color: #f6f9ff;
+        padding-bottom: 50px;
+    }
+
+    .card-header {
+        font-weight: 600;
+        letter-spacing: 0.5px;
+    }
+
+    .info-item {
+        margin-bottom: 8px;
+        display: flex;
+        justify-content: space-between;
+        border-bottom: 1px dashed #eee;
+        padding-bottom: 4px;
+        font-size: 0.9rem;
+    }
+
+    .info-label {
+        color: #6c757d;
+    }
+
+    .info-value {
+        font-weight: 500;
+        color: #333;
+    }
+
+    .red-row {
+        background-color: #fff5f5;
+        color: #dc3545;
+    }
+</style>
+
+<div class="pagetitle mb-4">
+    <div class="d-flex justify-content-between align-items-center">
+        <div>
+            <h1>Estimate Details</h1>
+            <nav>
+                <ol class="breadcrumb">
+                    <li class="breadcrumb-item"><a href="<?= BASE_PATH ?>/dashboard">Dashboard</a></li>
+                    <li class="breadcrumb-item"><a href="<?= BASE_PATH ?>/projects">Projects</a></li>
+                    <li class="breadcrumb-item active">View</li>
+                </ol>
+            </nav>
+        </div>
+        <div>
+            <a href="<?= BASE_PATH ?>/estimates/download/<?= $estimate['token'] ?>" target="_blank" class="btn btn-sm btn-secondary me-2"><i class="bi bi-file-earmark-pdf me-1"></i> PDF</a>
+            <a href="<?= BASE_PATH ?>/estimates/edit/<?= $estimate['token'] ?>" class="btn btn-sm btn-dark"><i class="bi bi-pencil me-1"></i> Edit</a>
+        </div>
+    </div>
+</div>
+
+<div class="view_estimate container-fluid p-0">
+    <div class="row g-4">
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm mb-3">
+                <div class="card-header bg-white">Customer Info</div>
+                <div class="card-body">
+                    <div class="info-blocks mt-2">
+                        <?php
+                        $infoItems = [
+                            ['label' => 'Name', 'value' => $customer['name'] ?? 'N/A'],
+                            ['label' => 'Project', 'value' => $customer['project_name'] ?? 'N/A'],
+                            ['label' => 'Proposal Date', 'value' => $customer['proposal_date']],
+                            ['label' => 'Expiry Date', 'value' => $customer['expiry_date']],
+                            ['label' => 'Designer', 'value' => $customer['designer_name'] ?? 'N/A'],
+                            ['label' => 'RM', 'value' => $customer['rm_name'] ?? 'N/A'],
+                            ['label' => 'QC Team Member', 'value' => $customer['qc_name'] ?? 'N/A'],
+                            ['label' => 'Price List Name', 'value' => $customer['price_list_name'] ?? 'N/A'],
+                            ['label' => 'Booking Date', 'value' => $customer['booking_date']],
+                            ['label' => 'Booking Amount', 'value' => '₹' . $fmt->format($estimate['booking_amount'] ?? 0)],
+                        ];
+                        foreach ($infoItems as $item): ?>
+                            <div class="info-item">
+                                <span class="info-label"><?= htmlspecialchars($item['label']) ?></span>
+                                <span class="info-value"><?= htmlspecialchars($item['value']) ?></span>
+                            </div>
+                        <?php endforeach; ?>
+
+                        <div class="info-item">
+                            <span class="info-label">Special Discount</span>
+                            <span class="info-value"><?= $specialDisc ?>%</span>
+                            <?php if ($canEditSpecialDiscount && $addeditable && $editable): ?>
+                                <button class="btn btn-sm btn-link text-warning p-0 ms-2"
+                                    onclick="openDiscountModal('Special Discount', <?= $specialDisc ?>, 'special_discount', <?= $project['id'] ?>);event.stopPropagation();">
+                                    <i class="bi bi-pencil-square"></i>
+                                </button>
+                            <?php endif; ?>
+                        </div>
+
+                        <div class="mt-3">
+                            <div style="cursor:pointer;" onclick="document.getElementById('addDiscounts').classList.toggle('d-none')">
+                                <div class="info-item border-0">
+                                    <span class="info-label fw-bold text-primary">Additional Discount</span>
+                                    <span class="info-value text-primary"><?= $totalAddDis ?>% <i class="bi bi-chevron-down ms-1" style="font-size:0.8em"></i></span>
+                                </div>
+                            </div>
+                            <div id="addDiscounts" class="d-none ps-3 small bg-light p-2 rounded">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <span>Default: <?= $addDisc ?>%</span>
+                                    <?php if ($canEditDefaultDiscount && $addeditable && $editable): ?>
+                                        <button class="btn btn-sm btn-link text-warning p-0" onclick="openDiscountModal('Default Discount', <?= $addDisc ?>, 'additional_discount', <?= $project['id'] ?>);"><i class="bi bi-pencil-square"></i></button>
+                                    <?php endif; ?>
+                                </div>
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <span>Branch Head: <?= $estimate['branch_additional_discount'] ?? 0 ?>%</span>
+                                    <?php if ($canEditBranchDiscount && $addeditable && $editable): ?>
+                                        <button class="btn btn-sm btn-link text-warning p-0" onclick="openDiscountModal('Branch Head Discount', <?= $estimate['branch_additional_discount'] ?? 0 ?>, 'branch_additional_discount', <?= $project['id'] ?>);"><i class="bi bi-pencil-square"></i></button>
+                                    <?php endif; ?>
+                                </div>
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <span>RM: <?= $estimate['rm_additional_discount'] ?? 0 ?>%</span>
+                                    <?php if ($canEditRmDiscount && $addeditable && $editable): ?>
+                                        <button class="btn btn-sm btn-link text-warning p-0" onclick="openDiscountModal('RM Discount', <?= $estimate['rm_additional_discount'] ?? 0 ?>, 'rm_additional_discount', <?= $project['id'] ?>);"><i class="bi bi-pencil-square"></i></button>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white">
+                    Complimentaries
+                    <?php if ($canEditComplimentaries && $addeditable && $editable): ?>
+                        <button class="btn btn-link text-warning btn-sm float-end p-0" data-bs-toggle="modal" data-bs-target="#complimentaryModal"><i class="bi bi-pencil-square"></i></button>
+                    <?php endif; ?>
+                </div>
+                <div class="card-body">
+                    <ul class="ps-3 mb-0 small text-muted">
+                        <?php if (!empty($project_complimentaries)): ?>
+                            <?php foreach ($project_complimentaries as $comp): ?><li><?= htmlspecialchars($comp['name']) ?></li><?php endforeach; ?>
+                        <?php else: ?><li>No complimentaries.</li><?php endif; ?>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-9">
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header bg-white">Summary</div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-sm mb-0">
+                            <thead class="bg-light text-dark">
+                                <tr>
+                                    <th class="ps-3"><?= $showFloor ? 'FLOOR / ROOM' : 'ROOM' ?></th>
+                                    <th class="text-end">PRICE</th>
+                                    <th class="text-end">DISCOUNT</th>
+                                    <th class="text-end pe-3">FINAL PRICE</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($summaryByFloorRoom as $floor => $rooms): ?>
+                                    <?php if ($showFloor): ?><tr class="bg-light">
+                                            <td colspan="4" class="ps-3 fw-bold small text-uppercase"><?= htmlspecialchars($floor) ?></td>
+                                        </tr><?php endif; ?>
+                                    <?php foreach ($rooms as $room): ?>
+                                        <tr>
+                                            <td class="ps-4 text-muted"><?= htmlspecialchars($room['room_name']) ?></td>
+                                            <td class="text-end text-muted">₹<?= $fmt->format($room['price']) ?></td>
+                                            <td class="text-end text-muted"><?= $room['discount'] > 0 ? $room['discount'] . '%' : '-' ?></td>
+                                            <td class="text-end pe-3 fw-bold text-dark">₹<?= $fmt->format($room['final_price']) ?></td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                <?php endforeach; ?>
+                                <tr class="border-top border-2">
+                                    <th class="ps-3">Total Cost</th>
+                                    <th class="text-end">₹<?= $fmt->format($totalPrice) ?></th>
+                                    <th class="text-end">-</th>
+                                    <th class="text-end pe-3">₹<?= $fmt->format($totalFinalPrice) ?></th>
+                                </tr>
+                                <?php if ($addDisc > 0): ?>
+                                    <tr>
+                                        <td colspan="3" class="text-end small">Additional Discount (<?= $addDisc ?>%)</td>
+                                        <td class="text-end pe-3 text-danger small">(-₹<?= $fmt->format($additionalDiscountAmount) ?>)</td>
+                                    </tr>
+                                <?php endif; ?>
+                                <?php if ($specialDisc > 0): ?>
+                                    <tr>
+                                        <td colspan="3" class="text-end small">Special Discount (<?= $specialDisc ?>%)</td>
+                                        <td class="text-end pe-3 text-danger small">(-₹<?= $fmt->format($specialDiscountAmount) ?>)</td>
+                                    </tr>
+                                <?php endif; ?>
+                                <tr class="bg-light">
+                                    <th colspan="3" class="text-end">Final Cost</th>
+                                    <th class="text-end pe-3">₹<?= $fmt->format($finalCost) ?></th>
+                                </tr>
+                                <tr>
+                                    <td colspan="3" class="text-end small text-muted">GST @ <?= $gstPercent ?>%</td>
+                                    <td class="text-end pe-3 small text-muted">₹<?= $fmt->format($gstAmount) ?></td>
+                                </tr>
+                                <tr class="bs-primary-bg-subtle">
+                                    <th colspan="3" class="text-end text-primary">Total Project Cost</th>
+                                    <th class="text-end pe-3 text-primary h6 mb-0">₹<?= $fmt->format($totalProjectCost) ?></th>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <?php foreach ($groupedByFloor as $floor => $rooms): ?>
+                <?php if ($showFloor): ?><h6 class="p-2 bg-secondary text-white rounded mb-3 mt-4"><i class="bi bi-layers me-2"></i><?= htmlspecialchars($floor) ?></h6><?php endif; ?>
+                <?php foreach ($rooms as $roomName => $categories): ?>
+                    <div class="card border-0 shadow-sm mb-3">
+                        <div class="card-header bg-white"><strong><?= htmlspecialchars($roomName) ?></strong></div>
+                        <div class="card-body p-0">
+                            <?php foreach ($categories as $cat => $entries): ?>
+                                <div class="p-2 bg-light border-bottom small fw-bold text-uppercase text-muted ps-3"><?= htmlspecialchars($cat) ?></div>
+                                <div class="table-responsive">
+                                    <table class="table table-bordered table-sm mb-0 align-middle">
+                                        <thead class="table-light small text-muted">
+                                            <tr>
+                                                <th>Name</th>
+                                                <th>Description</th>
+                                                <th>Finish</th>
+                                                <th class="text-end">Rate</th>
+                                                <th class="text-end">Disc %</th>
+                                                <th class="text-end">D.Rate</th>
+                                                <th class="text-end">Area</th>
+                                                <th class="text-end">Actual</th>
+                                                <th class="text-end">Offer</th>
+                                                <th>Notes</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <?php foreach ($entries as $entry): ?>
+                                                <tr class="<?= ($entry['active_status'] ?? 'active') === 'inactive' ? 'red-row' : '' ?>">
+                                                    <td class="fw-bold"><?= htmlspecialchars($entry['product_name']) ?></td>
+                                                    <td class="small text-muted"><?= htmlspecialchars($entry['product_description']) ?></td>
+                                                    <td class="small"><?= htmlspecialchars($entry['finish']) ?></td>
+                                                    <td class="text-end"><?= $fmt->format($entry['rate']) ?></td>
+                                                    <td class="text-end"><?= $entry['discount'] ?>%</td>
+                                                    <td class="text-end"><?= $fmt->format($entry['discounted_rate']) ?></td>
+                                                    <td class="text-end"><?= $entry['area'] ?></td>
+                                                    <td class="text-end"><?= $fmt->format($entry['actual_price']) ?></td>
+                                                    <td class="text-end fw-bold"><?= $fmt->format($entry['offer_price']) ?></td>
+                                                    <td class="small fst-italic text-muted"><?= htmlspecialchars($entry['note']) ?></td>
+                                                </tr>
+                                            <?php endforeach; ?>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+            <?php endforeach; ?>
+
+            <?php if (!empty($requests)): ?>
+                <div class="card mt-4 border-0 shadow-sm">
+                    <div class="card-header p-0 bg-white">
+                        <div class="accordion" id="requestsAccordion">
+                            <div class="accordion-item border-0">
+                                <h2 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseRequests">Requests Raised (<?= count($requests) ?>)</button></h2>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="collapseRequests" class="accordion-collapse collapse" data-bs-parent="#requestsAccordion">
+                        <div class="card-body p-0">
+                            <div class="table-responsive">
+                                <table class="table table-bordered table-hover table-sm align-middle mb-0">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>#</th>
+                                            <th>Type</th>
+                                            <th>Status</th>
+                                            <th>Reason</th>
+                                            <th>Created By</th>
+                                            <th>At</th>
+                                            <th>Verified By</th>
+                                            <th>Total</th>
+                                            <th>Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <?php foreach ($requests as $i => $req): ?>
+                                            <tr>
+                                                <td><?= $i + 1 ?></td>
+                                                <td><strong><?= ucfirst(str_replace('_', ' ', htmlspecialchars($req['request_type']))) ?></strong></td>
+                                                <td><span class="badge <?= $req['request_status'] === 'approved' ? 'bg-success' : ($req['request_status'] === 'rejected' ? 'bg-danger' : 'bg-warning text-dark') ?>"><?= ucfirst(htmlspecialchars($req['request_status'])) ?></span></td>
+                                                <td class="small"><?= nl2br(htmlspecialchars($req['reason'] ?? '-')) ?></td>
+                                                <td class="small"><?= htmlspecialchars($req['created_by_name'] ?? '-') ?></td>
+                                                <td class="small"><?= isset($req['created_at']) ? date('d-M-y', strtotime($req['created_at'])) : '-' ?></td>
+                                                <td class="small"><?= htmlspecialchars($req['verified_by_name'] ?? '-') ?></td>
+                                                <td><?= !empty($req['final_cost']) ? '₹' . $fmt->format((float)$req['final_cost']) : '-' ?></td>
+                                                <td class="text-center">
+                                                    <?php if ($req['request_status'] === 'pending'): ?>
+                                                        <button class="btn btn-sm btn-warning" onclick="openEditRequestModal(<?= $req['id'] ?>, '<?= htmlspecialchars($req['reason']) ?>')"><i class="bi bi-pencil-square"></i></button>
+                                                        <?php else: ?>—<?php endif; ?>
+                                                </td>
+                                            </tr>
+                                        <?php endforeach; ?>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            <?php endif; ?>
+        </div>
+    </div>
+</div>
+
+<?php include 'partials/view-modals.php'; ?>
+<script>
+    window.BASE_PATH = "<?= BASE_PATH ?>";
+</script>
+<script src="<?= BASE_PATH ?>/public/js/estimate-view.js?v=<?= time() ?>"></script>

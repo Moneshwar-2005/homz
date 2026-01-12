@@ -31,7 +31,7 @@
 <?php
 ob_start();
 ?>
-<input type="hidden" name="project_id" value="<?= $project['id'] ?>">
+<input type="hidden" name="customer_id" value="<?= $project['id'] ?>">
 <div class="mb-3">
     <label class="form-label small">Title</label>
     <input type="text" class="form-control" name="title" required>

@@ -1,0 +1,58 @@
+/*--------------------------------------------------------------
+# Other Pages (Profile, FAQ, etc.)
+--------------------------------------------------------------*/
+.profile .profile-card img {
+    max-width: 120px;
+}
+
+.profile .profile-card h2 {
+    font-size: 24px;
+    font-weight: 700;
+}
+
+.faq .basic h6 {
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.faq .basic p {
+    color: #6980aa;
+}
+
+.contact .info-box {
+    padding: 28px 30px;
+    border: 1px solid #ddd;
+}
+
+.contact .info-box i {
+    font-size: 38px;
+    color: #000;
+}
+
+.error-404 h1 {
+    font-size: 120px;
+    font-weight: 700;
+    color: #000;
+}
+
+.error-404 h2 {
+    font-size: 24px;
+    margin-bottom: 30px;
+}
+
+.iconslist {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 1.25rem;
+}
+
+.iconslist .icon {
+    background-color: #fff;
+    border-radius: 0.25rem;
+    text-align: center;
+    padding: 15px 0;
+}
+
+.iconslist i {
+    font-size: 2.5rem;
+}

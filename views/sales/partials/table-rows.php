@@ -23,18 +23,18 @@ foreach ($rows as $pc): ?>
                 </button>
                 <ul class="dropdown-menu">
                     <li>
-                        <a class="dropdown-item" href="<?= BASE_PATH ?>/projects/view/<?= $pc['token'] ?>">
-                            <i class="bi bi-eye"></i> View Project
+                        <a class="dropdown-item py-2" href="<?= BASE_PATH ?>/projects/view/<?= $pc['token'] ?>">
+                            <i class="bi bi-speedometer2 me-2"></i> Project Dashboard
                         </a>
                     </li>
                     <li>
-                        <a class="dropdown-item" href="javascript:void(0)" onclick="editProject('<?= $pc['token'] ?>')">
-                            <i class="bi bi-pencil"></i> Edit Project
+                        <a class="dropdown-item py-2" href="javascript:void(0)" onclick="editProject('<?= $pc['token'] ?>')">
+                            <i class="bi bi-pencil me-2"></i> Edit Project
                         </a>
                     </li>
                     <li>
-                        <a class="dropdown-item" href="<?= BASE_PATH ?>/sales/edit/<?= $pc['id'] ?>">
-                            <i class="bi bi-file-earmark-plus"></i> Edit Estimate
+                        <a class="dropdown-item py-2" href="<?= BASE_PATH ?>/projects/view/<?= $pc['token'] ?>#estimates">
+                            <i class="bi bi-calculator me-2"></i> View Estimates
                         </a>
                     </li>
                 </ul>

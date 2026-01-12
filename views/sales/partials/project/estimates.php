@@ -1,45 +1,85 @@
-<div class="d-flex justify-content-end mb-3">
-    <button class="btn btn-sm btn-dark" onclick="openCreateEstimateModal()">
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div class="dropdown">
+        <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown">
+            <i class="bi bi-columns-gap me-1"></i> Columns
+        </button>
+        <ul class="dropdown-menu p-2 shadow-sm border-0">
+            <li>
+                <div class="form-check small"><input class="form-check-input" type="checkbox" checked onchange="erpTable.toggleColumn('estimatesTable', 'ref')" id="toggle_ref"><label class="form-check-label" for="toggle_ref">Reference</label></div>
+            </li>
+            <li>
+                <div class="form-check small"><input class="form-check-input" type="checkbox" checked onchange="erpTable.toggleColumn('estimatesTable', 'date')" id="toggle_date"><label class="form-check-label" for="toggle_date">Date</label></div>
+            </li>
+            <li>
+                <div class="form-check small"><input class="form-check-input" type="checkbox" checked onchange="erpTable.toggleColumn('estimatesTable', 'value')" id="toggle_value"><label class="form-check-label" for="toggle_value">Value</label></div>
+            </li>
+            <li>
+                <div class="form-check small"><input class="form-check-input" type="checkbox" checked onchange="erpTable.toggleColumn('estimatesTable', 'team')" id="toggle_team"><label class="form-check-label" for="toggle_team">Team</label></div>
+            </li>
+            <li>
+                <div class="form-check small"><input class="form-check-input" type="checkbox" checked onchange="erpTable.toggleColumn('estimatesTable', 'status')" id="toggle_status"><label class="form-check-label" for="toggle_status">Status</label></div>
+            </li>
+        </ul>
+    </div>
+    <a href="<?= BASE_PATH ?>/estimates/add?project=<?= $project['token'] ?>" class="btn btn-sm btn-dark">
         <i class="bi bi-plus-lg"></i> New Estimate
-    </button>
+    </a>
 </div>
-<div class="table-responsive">
-    <table class="table table-hover align-middle">
+
+<div class="table-responsive overflow-visible">
+    <table class="table table-hover align-middle" id="estimatesTable">
         <thead class="bg-light">
             <tr>
-                <th class="ps-3">Ref</th>
-                <th>Date</th>
-                <th>Value</th>
-                <th>Status</th>
+                <th class="ps-3 col-ref">Ref</th>
+                <th class="col-date">Date</th>
+                <th class="col-value">Value</th>
+                <th class="col-team">Team</th>
+                <th class="col-status">Status</th>
                 <th class="text-end pe-3">Actions</th>
             </tr>
         </thead>
         <tbody>
             <?php if (empty($estimates)): ?>
                 <tr>
-                    <td colspan="5" class="text-center text-muted py-4">No estimates found.</td>
+                    <td colspan="6" class="text-center text-muted py-4">No estimates found.</td>
                 </tr>
             <?php else: ?>
                 <?php foreach ($estimates as $e): ?>
                     <tr>
-                        <td class="ps-3 fw-medium"><?= $e['quote_reference'] ?></td>
-                        <td><?= date('d M Y', strtotime($e['proposal_date'])) ?></td>
-                        <td>₹<?= number_format($e['project_cost']) ?></td>
-                        <td>
-                            <?php
-                            $statusClass = match ($e['status']) {
+                        <td class="ps-3 fw-medium col-ref"><?= $e['quote_reference'] ?></td>
+                        <td class="col-date"><?= date('d M Y', strtotime($e['proposal_date'])) ?></td>
+                        <td class="col-value">₹<?= number_format($e['project_cost'] ?? 0) ?></td>
+                        <td class="col-team">
+                            <div class="small text-muted mb-1"><i class="bi bi-person-badge me-1"></i> RM: <?= $project['rm_name'] ?: 'Not Assigned' ?></div>
+                            <div class="small text-muted"><i class="bi bi-palette me-1"></i> Designer: <?= $project['designer_name'] ?: 'Not Assigned' ?></div>
+                        </td>
+                        <td class="col-status">
+                            <?php $s = $e['status'];
+                            $cls = match ($s) {
                                 'active' => 'success',
                                 'booked' => 'primary',
-                                'draft'  => 'secondary',
-                                default  => 'warning'
-                            };
-                            ?>
-                            <span class="badge bg-<?= $statusClass ?> rounded-pill px-2"><?= ucfirst($e['status']) ?></span>
+                                'draft' => 'secondary',
+                                'lost' => 'danger',
+                                'on_hold' => 'warning',
+                                default => 'warning'
+                            }; ?>
+                            <span class="badge bg-<?= $cls ?> rounded-pill px-2"><?= ucfirst($s) ?></span>
                         </td>
                         <td class="text-end pe-3">
-                            <button class="btn btn-sm btn-outline-primary border-0" onclick='viewEstimate(<?= json_encode($e) ?>)' title="View Details">
-                                <i class="bi bi-eye"></i>
-                            </button>
+                            <div class="dropdown">
+                                <button class="btn btn-sm btn-light border" type="button" data-bs-toggle="dropdown"><i class="bi bi-three-dots-vertical"></i></button>
+                                <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0">
+                                    <li><a class="dropdown-item py-2" href="<?= BASE_PATH ?>/estimates/view/<?= $e['token'] ?>"><i class="bi bi-eye me-2"></i> View</a></li>
+                                    <li><a class="dropdown-item py-2" href="<?= BASE_PATH ?>/estimates/edit/<?= $e['token'] ?>"><i class="bi bi-pencil me-2"></i> Edit</a></li>
+                                    <li><a class="dropdown-item py-2" href="<?= BASE_PATH ?>/estimates/add?project=<?= $project['token'] ?>&source=<?= $e['token'] ?>"><i class="bi bi-copy me-2"></i> Revise</a></li>
+                                    <li><a class="dropdown-item py-2" href="javascript:void(0)" onclick="showDiscountSummary(<?= htmlspecialchars(json_encode($e)) ?>)"><i class="bi bi-calculator me-2"></i> Highlights</a></li>
+                                    <li><a class="dropdown-item py-2" href="javascript:void(0)" onclick="raiseRequestModal(<?= htmlspecialchars(json_encode($e)) ?>)"><i class="bi bi-megaphone me-2"></i> Raise Request</a></li>
+                                    <li>
+                                        <hr class="dropdown-divider">
+                                    </li>
+                                    <li><a class="dropdown-item py-2 text-primary" href="javascript:void(0)" onclick="downloadPDF('<?= $e['token'] ?>')"><i class="bi bi-file-pdf me-2"></i> Download PDF</a></li>
+                                </ul>
+                            </div>
                         </td>
                     </tr>
                 <?php endforeach; ?>
@@ -48,120 +88,23 @@
     </table>
 </div>
 
-<!-- Create Estimate Modal -->
-<?php
-ob_start();
-?>
-<input type="hidden" name="project_id" value="<?= $project['id'] ?>">
-<div class="mb-3">
-    <label class="form-label small">Proposal Date</label>
-    <input type="date" class="form-control" name="proposal_date" value="<?= date('Y-m-d') ?>" required>
-</div>
-<div class="mb-3">
-    <label class="form-label small">Project Value (₹)</label>
-    <input type="number" class="form-control" name="project_cost" min="0" required>
-</div>
-<div class="mb-3">
-    <label class="form-label small">Status</label>
-    <select class="form-select" name="status">
-        <option value="draft">Draft</option>
-        <option value="active">Active</option>
-    </select>
-</div>
-<?php
-$modalBody = ob_get_clean();
-
-ob_start();
-?>
-<button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-<button type="submit" class="btn btn-dark btn-sm">Create Estimate</button>
-<?php
-$modalFooter = ob_get_clean();
-
-$modalConfig = [
-    'id' => 'createEstimateModal',
-    'title' => 'New Estimate',
-    'form' => [
-        'action' => '',
-        'method' => 'POST'
-    ]
-];
-include __DIR__ . '/../../../components/modal.php';
-?>
-
-<!-- View Estimate Modal -->
-<?php
-ob_start();
-?>
-<div class="mb-3">
-    <label class="text-muted small d-block">Value</label>
-    <span class="fw-bold fs-5" id="viewEstValue"></span>
-</div>
-<div class="mb-3">
-    <label class="text-muted small d-block">Date</label>
-    <span class="fw-medium" id="viewEstDate"></span>
-</div>
-<div class="mb-3">
-    <label class="text-muted small d-block">Status</label>
-    <span class="badge" id="viewEstStatus"></span>
-</div>
-<?php
-$modalBody = ob_get_clean();
-$modalFooter = ''; // No footer for view
-$modalConfig = [
-    'id' => 'viewEstimateModal',
-    'title' => 'Estimate Details' // default title, updated by JS
-];
-include __DIR__ . '/../../../components/modal.php';
-?>
-
 <script>
-    document.addEventListener('DOMContentLoaded', function() {
-        // Check if bootstrap is available
-        if (typeof bootstrap !== 'undefined') {
-            const createEstimateModal = new bootstrap.Modal(document.getElementById('createEstimateModal'));
-            const viewEstimateModal = new bootstrap.Modal(document.getElementById('viewEstimateModal'));
-
-            window.openCreateEstimateModal = function() {
-                createEstimateModal.show();
-            }
-
-            window.viewEstimate = function(data) {
-                document.getElementById('viewEstRef').innerText = data.quote_reference || 'Estimate Details';
-                document.getElementById('viewEstValue').innerText = '₹' + new Intl.NumberFormat('en-IN').format(data.project_cost);
-                document.getElementById('viewEstDate').innerText = new Date(data.proposal_date).toLocaleDateString('en-IN', {
-                    day: 'numeric',
-                    month: 'short',
-                    year: 'numeric'
-                });
-
-                const badge = document.getElementById('viewEstStatus');
-                badge.innerText = data.status.charAt(0).toUpperCase() + data.status.slice(1);
-                badge.className = 'badge rounded-pill bg-' + (data.status === 'active' ? 'success' : (data.status === 'booked' ? 'primary' : 'secondary'));
-
-                viewEstimateModal.show();
-            }
-
-            const createForm = document.querySelector('#createEstimateModal form');
-            if (createForm) {
-                createForm.addEventListener('submit', function(e) {
-                    e.preventDefault();
-                    const formData = new FormData(this);
-
-                    fetch('<?= BASE_PATH ?>/api/estimate/save', {
-                            method: 'POST',
-                            body: formData
-                        })
-                        .then(response => response.json())
-                        .then(data => {
-                            if (data.success) {
-                                location.reload();
-                            } else {
-                                alert('Failed to create estimate');
-                            }
-                        });
-                });
-            }
+    document.addEventListener('DOMContentLoaded', () => {
+        if (window.erpTable) {
+            erpTable.state['estimatesTable'] = {
+                hiddenColumns: []
+            };
+            erpTable.renderStyles('estimatesTable');
         }
     });
+
+    function downloadPDF(token) {
+        alert('PDF Generation service will be integrated here.');
+    }
 </script>
+
+<?php
+include 'modals/discount_summary.php';
+include 'modals/assign_team.php';
+include 'modals/raise_request.php';
+?>

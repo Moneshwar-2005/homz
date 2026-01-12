@@ -78,7 +78,12 @@ foreach ($estimates as $e) {
 
                     <!-- Team Section -->
                     <div class="mb-4">
-                        <h6 class="text-uppercase text-muted fw-bold small mb-3 letter-spacing-1">Project Team</h6>
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h6 class="text-uppercase text-muted fw-bold small mb-0 letter-spacing-1">Project Team</h6>
+                            <button class="btn btn-xs btn-outline-dark border-0 p-1" onclick="assignTeam('<?= $project['token'] ?>')" title="Assign Team">
+                                <i class="bi bi-person-plus"></i>
+                            </button>
+                        </div>
 
                         <div class="d-flex align-items-center mb-3">
                             <div class="avatar rounded-circle bg-primary bg-opacity-10 text-primary d-flex align-items-center justify-content-center fw-bold small flex-shrink-0" style="width: 36px; height: 36px;">

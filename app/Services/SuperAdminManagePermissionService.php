@@ -26,7 +26,8 @@ class SuperAdminManagePermissionService
 
     public function getIcons(): array
     {
-        return require app_path('Config/bootstrap_icons.php');
+        $json = file_get_contents(app_path('Config/bootstrap_icons.json'));
+        return json_decode($json, true) ?: [];
     }
 
     public function getModules(): array

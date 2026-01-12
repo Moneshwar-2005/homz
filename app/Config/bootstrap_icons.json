@@ -1,5 +1,4 @@
-<?php
-return [
+[
     "bi bi-alarm-fill",
     "bi bi-alarm",
     "bi bi-align-bottom",
@@ -1373,4 +1372,4 @@ return [
     "bi bi-zoom-in",
     "bi bi-zoom-out",
     "bi bi-envelope-paper"
-];
+]

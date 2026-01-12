@@ -1,0 +1,125 @@
+/*--------------------------------------------------------------
+# General & Base
+--------------------------------------------------------------*/
+:root {
+    scroll-behavior: smooth;
+}
+
+body {
+    font-family: "Open Sans", sans-serif;
+    overflow-x: clip;
+}
+
+.gradient-body {
+    background: linear-gradient(to bottom right, #e5e7eb, #ffffff);
+    color: #1f2937;
+    font-family: sans-serif;
+    min-height: 100vh;
+    overflow-y: scroll;
+}
+
+a {
+    color: #000000;
+    text-decoration: none;
+}
+
+a:hover {
+    color: #717ff5;
+    text-decoration: none;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+    font-family: "Nunito", sans-serif;
+}
+
+.badge {
+    background-color: red;
+    color: white;
+    padding: 3px 7px;
+    border-radius: 10px;
+    font-size: 0.7rem;
+    margin-left: auto;
+}
+
+.notification-icon {
+    position: relative;
+    display: inline-block;
+}
+
+.notification-badge {
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    background: #1670e3;
+    color: white;
+    border-radius: 50%;
+    padding: 2px 6px;
+    font-size: 10px;
+}
+
+.searchable-table-wrapper th button,
+.searchable-table-wrapper .btn-pagination {
+    color: inherit;
+    border: none;
+    background-color: inherit;
+    cursor: pointer;
+    font-size: 0.875rem;
+    padding: 6px 12px;
+    transition: background-color 0.2s ease;
+}
+
+.searchable-table-wrapper .btn-pagination:hover,
+.searchable-table-wrapper .btn-pagination.active {
+    background-color: #d9d9d9;
+}
+
+.datatable-search .datatable-input {
+    border-radius: 25px;
+    border: 1px solid #ced4da;
+    padding: 6px 12px;
+    width: 100%;
+    outline: none;
+}
+
+.datatable-container {
+    overflow: scroll;
+}
+
+.datatable-selector {
+    border-radius: 5px;
+}
+
+.back-to-top {
+    position: fixed;
+    visibility: hidden;
+    opacity: 0;
+    right: 15px;
+    bottom: 15px;
+    z-index: 99999;
+    background: #000000;
+    width: 40px;
+    height: 40px;
+    border-radius: 4px;
+    transition: all 0.4s;
+}
+
+.back-to-top i {
+    font-size: 24px;
+    color: #fff;
+    line-height: 0;
+}
+
+.back-to-top:hover {
+    background: #505050;
+    color: #fff;
+}
+
+.back-to-top.active {
+    visibility: visible;
+    opacity: 1;
+}

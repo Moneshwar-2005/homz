@@ -1,0 +1,56 @@
+/*--------------------------------------------------------------
+# View Estimate Page
+--------------------------------------------------------------*/
+.view_estimate table {
+    font-size: 13px;
+}
+
+.view_estimate table td {
+    word-break: break-word;
+    vertical-align: middle;
+}
+
+.view_estimate .timeline {
+    position: relative;
+    margin: 20px 0;
+    padding-left: 40px;
+    border-left: 2px solid #ddd;
+}
+
+.view_estimate .timeline-item {
+    margin-bottom: 30px;
+    display: flex;
+}
+
+.view_estimate .timeline-icon {
+    width: 30px;
+    height: 30px;
+    background: #007bff;
+    color: #fff;
+    border-radius: 50%;
+    text-align: center;
+    line-height: 30px;
+}
+
+.view_estimate .info-blocks {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    font-size: 14px;
+}
+
+.view_estimate .info-item {
+    border-bottom: 1px solid #eee;
+    padding: 10px;
+}
+
+.view_estimate .info-label {
+    display: block;
+    font-weight: 600;
+    font-size: 12px;
+    color: #444;
+    margin-bottom: 4px;
+}
+
+.view_estimate .red-row td {
+    color: red;
+}
