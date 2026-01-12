@@ -21,20 +21,47 @@ foreach ($rows as $pc): ?>
                     data-bs-toggle="dropdown" aria-expanded="false">
                     <i class="bi bi-gear"></i> Actions
                 </button>
-                <ul class="dropdown-menu">
+                <ul class="dropdown-menu shadow-sm border-0">
                     <li>
                         <a class="dropdown-item py-2" href="<?= BASE_PATH ?>/projects/view/<?= $pc['token'] ?>">
-                            <i class="bi bi-speedometer2 me-2"></i> Project Dashboard
+                            <i class="bi bi-speedometer2 me-2 text-primary"></i> View Dashboard
                         </a>
+                    </li>
+                    <?php if ($pc['status'] === 'active'): ?>
+                        <li>
+                            <a class="dropdown-item py-2" href="javascript:void(0)" onclick="bookProject('<?= $pc['token'] ?>')">
+                                <i class="bi bi-check-circle me-2 text-success"></i> Book Project
+                            </a>
+                        </li>
+                    <?php endif; ?>
+
+                    <?php if ($pc['status'] === 'active' || $pc['status'] === 'booked'): ?>
+                        <li>
+                            <a class="dropdown-item py-2" href="javascript:void(0)" onclick="holdProject('<?= $pc['token'] ?>')">
+                                <i class="bi bi-pause-circle me-2 text-warning"></i> Hold Project
+                            </a>
+                        </li>
+                    <?php endif; ?>
+
+                    <?php if ($pc['status'] === 'hold'): ?>
+                        <li>
+                            <a class="dropdown-item py-2" href="javascript:void(0)" onclick="reactivateProject('<?= $pc['token'] ?>')">
+                                <i class="bi bi-play-circle me-2 text-info"></i> Reactivate Project
+                            </a>
+                        </li>
+                    <?php endif; ?>
+
+                    <li>
+                        <a class="dropdown-item py-2" href="javascript:void(0)" onclick="assignTeam('<?= $pc['token'] ?>')">
+                            <i class="bi bi-people me-2 text-secondary"></i> Assign Team
+                        </a>
+                    </li>
+                    <li>
+                        <hr class="dropdown-divider">
                     </li>
                     <li>
                         <a class="dropdown-item py-2" href="javascript:void(0)" onclick="editProject('<?= $pc['token'] ?>')">
                             <i class="bi bi-pencil me-2"></i> Edit Project
-                        </a>
-                    </li>
-                    <li>
-                        <a class="dropdown-item py-2" href="<?= BASE_PATH ?>/projects/view/<?= $pc['token'] ?>#estimates">
-                            <i class="bi bi-calculator me-2"></i> View Estimates
                         </a>
                     </li>
                 </ul>

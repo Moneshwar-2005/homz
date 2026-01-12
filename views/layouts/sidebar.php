@@ -20,27 +20,43 @@ $module_icons = [
     'Admin' => 'assets/icons/sidebar/admin_icon.png',
     'Super Admin Panel' => 'assets/icons/sidebar/superadmin_icon.png',
 ];
+
+$currentUri = str_replace(BASE_PATH, '', $_SERVER['REQUEST_URI']);
+$currentUri = strtok($currentUri, '?'); // Remove query string
+$currentUri = rtrim($currentUri, '/'); // Normalize trailing slash
 ?>
 
 <aside id="sidebar" class="sidebar d-flex flex-column justify-content-between">
     <ul class="sidebar-nav">
 
         <!-- Dashboard -->
-            <li class="nav-item">
-                <a class="nav-link" href="<?= BASE_PATH ?>/dashboard" title="Dashboard">
-                    <i class="bi bi-house-door"></i>
-                </a>
-            </li>
+        <li class="nav-item">
+            <a class="nav-link <?= ($currentUri === '/dashboard' || $currentUri === '') ? 'active' : '' ?>" href="<?= BASE_PATH ?>/dashboard" title="Dashboard">
+                <i class="bi bi-house-door"></i>
+            </a>
+        </li>
 
         <!-- Modules -->
-        <?php foreach ($sidebarTree as $module => $pages): ?>
-            <?php $module_icon = $module_icons[$module] ?? 'bi bi-folder'; ?>
+        <?php
+        foreach ($sidebarTree as $module => $pages):
+            $module_icon = $module_icons[$module] ?? 'bi bi-folder';
+            $isModuleActive = false;
+
+            // Check if any page in this module is active
+            foreach ($pages as $page) {
+                // Normalize page link
+                $pageLink = rtrim($page['link'], '/');
+                if ($currentUri === $pageLink || ($pageLink !== '' && strpos($currentUri, $pageLink) === 0)) {
+                    $isModuleActive = true;
+                    break;
+                }
+            }
+        ?>
 
             <li class="nav-item position-relative">
-                <a class="nav-link sidebar-icon-link" href="#" title="<?= htmlspecialchars($module) ?>" data-bs-toggle="tooltip"
-                        data-bs-placement="right">
+                <a class="nav-link sidebar-icon-link <?= $isModuleActive ? 'active' : '' ?>" href="#" title="<?= htmlspecialchars($module) ?>">
                     <?php if (str_ends_with($module_icon, '.png')): ?>
-                        <img src="<?= BASE_PATH ?>/public/<?= $module_icon ?>" style="width:25px">
+                        <img src="<?= BASE_PATH ?>/public/<?= $module_icon ?>" style="width:25px; <?= $isModuleActive ? '' : 'filter: grayscale(1) opacity(0.7); transition: all 0.3s;' ?>">
                     <?php else: ?>
                         <i class="<?= $module_icon ?>"></i>
                     <?php endif; ?>
@@ -48,11 +64,15 @@ $module_icons = [
 
                 <!-- Flyout Pages -->
                 <ul class="submenu flyout">
-                    <?php foreach ($pages as $page): ?>
+                    <li class="flyout-header"><?= htmlspecialchars($module) ?></li>
+                    <?php foreach ($pages as $p):
+                        $pLink = rtrim($p['link'], '/');
+                        $isPageActive = ($currentUri === $pLink);
+                    ?>
                         <li>
-                            <a href="<?= BASE_PATH ?><?= $page['link']; ?>" title="<?= $page['name']; ?>">
-                                <i class="<?= $page['icon']; ?>" style="font-size:25px;padding-right:15px;"></i>
-                                <?= $page['name']; ?>
+                            <a href="<?= BASE_PATH ?><?= $p['link']; ?>" title="<?= $p['name']; ?>" class="<?= $isPageActive ? 'active' : '' ?>">
+                                <i class="<?= $p['icon']; ?>"></i>
+                                <?= $p['name']; ?>
                             </a>
                         </li>
                     <?php endforeach; ?>
@@ -65,7 +85,7 @@ $module_icons = [
     <!-- Bottom -->
     <ul class="sidebar-nav">
         <li class="nav-item">
-            <a class="nav-link" title="Settings">
+            <a class="nav-link <?= ($currentUri === '/settings') ? 'active' : '' ?>" title="Settings" href="<?= BASE_PATH ?>/settings">
                 <i class="bi bi-gear-fill"></i>
             </a>
         </li>

@@ -30,6 +30,9 @@ class EstimateService
             'user_cities' => $this->repo->getUserCities('load'),
             'user_employee_id' => Auth::user()->employee_id,
             'employees' => $this->empRepo->getActiveEmployees(),
+            'rms' => $this->empRepo->getEmployeesByPositions(['Relationship Manager']),
+            'designers' => $this->empRepo->getEmployeesByPositions(['Interior Designer']),
+            'qc_leads' => $this->empRepo->getEmployeesByPositions(['QC', '2D Designer'])
         ];
     }
 

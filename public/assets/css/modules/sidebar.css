@@ -1,6 +1,29 @@
 /*--------------------------------------------------------------
-# Sidebar Navigation
+# Sidebar Navigation (Carbon Stealth Redesign)
 --------------------------------------------------------------*/
+:root {
+    --carbon-bg: linear-gradient(180deg, #161616 0%, #000000 100%);
+    --carbon-surface: #1a1a1a;
+    --carbon-hover: rgba(255, 255, 255, 0.08);
+    --carbon-active: rgba(255, 255, 255, 0.15);
+    /* Neutral highlight */
+    --carbon-text: rgba(255, 255, 255, 0.6);
+    --carbon-text-active: #ffffff;
+    --carbon-transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    --glass-bg: rgba(41, 42, 43, 0.95);
+}
+
+.flyout-header {
+    padding: 10px 15px 5px 15px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.4);
+    letter-spacing: 1px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    margin-bottom: 8px;
+}
+
 .sidebar {
     position: fixed;
     top: 10px;
@@ -10,23 +33,16 @@
     z-index: 996;
     transition: all 0.3s;
     padding: 10px;
+    overflow: visible;
     box-shadow: 0px 0px 20px rgba(1, 41, 112, 0.1);
     background-color: rgb(41, 42, 43);
     border-radius: 20px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
 }
 
-@media (max-width: 767px) {
-    .sidebar {
-        top: 90px;
-    }
-}
-
-@media (max-width: 1199px) {
-    .sidebar {
-        left: 0px;
-    }
-}
-
+/* Scrollbar removal */
 .sidebar::-webkit-scrollbar {
     display: none;
 }
@@ -36,22 +52,33 @@
     -ms-overflow-style: none;
 }
 
-@media (min-width: 767px) {
+/* Large Screen Padding */
+@media (min-width: 1200px) {
 
     #main,
     #footer,
     header {
         margin-left: 100px;
+        transition: var(--carbon-transition);
     }
 }
 
-@media (max-width: 767px) {
-    .toggle-sidebar .sidebar {
-        left: -300px;
+/* Unified Floating Mobile/Desktop Styles */
+@media (max-width: 1199px) {
+    .sidebar {
+        top: 80px;
+        left: -100px;
+        /* Hidden off-screen, but keeps the same floating style */
     }
 
-    .toggle-sidebar #main,
-    .toggle-sidebar #footer {
+    .toggle-sidebar .sidebar {
+        left: 15px;
+        /* Slide into floating position */
+    }
+
+    #main,
+    #footer,
+    header {
         margin-left: 0;
     }
 }
@@ -60,60 +87,151 @@
     padding: 0;
     margin: 0;
     list-style: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
 }
 
 .sidebar-nav li {
-    width: 50px;
-    height: 50px;
-    margin-bottom: 5px;
+    width: 48px;
+    height: 48px;
     position: relative;
 }
 
 .sidebar-nav .nav-link {
+    width: 100%;
+    height: 100%;
     display: flex;
     align-items: center;
     justify-content: center;
     font-size: 20px;
-    color: #ffffff;
-    background: rgb(41, 42, 43);
-    padding: 10px;
-    border-radius: 4px;
-    transition: background 0.3s;
+    color: var(--carbon-text);
+    background: transparent;
+    border-radius: 14px;
+    transition: var(--carbon-transition);
+    position: relative;
 }
 
 .sidebar-nav .nav-link:hover {
-    background: rgb(74, 74, 75);
+    color: var(--carbon-text-active);
+    background: var(--carbon-hover);
 }
 
-.sidebar .active {
-    background: #292a2b;
+/* Active State Module Indicator */
+.sidebar-nav .nav-link.active {
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.1);
+    box-shadow: inset 0 0 10px rgba(255, 255, 255, 0.05);
 }
 
-/* Submenu flyout */
+.sidebar-nav .nav-link.active::before {
+    content: '';
+    position: absolute;
+    left: -10px;
+    width: 4px;
+    height: 20px;
+    background: #ffffff;
+    border-radius: 0 4px 4px 0;
+    box-shadow: 0 0 8px rgba(255, 255, 255, 0.5);
+}
+
+.sidebar-nav .nav-link i {
+    transition: var(--carbon-transition);
+}
+
+.sidebar-nav .nav-link:hover i {
+    transform: scale(1.1);
+}
+
+/* Submenu Flyout (Carbon Glass) */
 .submenu.flyout {
     position: absolute;
-    top: 0;
-    left: 100%;
-    background-color: #363839;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-    display: none;
-    min-width: 280px;
-    max-height: 60vh;
-    overflow-y: auto;
+    top: 50%;
+    left: 65px;
+    transform: translateY(-50%) translateX(-15px);
+    background: var(--glass-bg);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    min-width: 220px;
+    border-radius: 18px;
+    padding: 12px;
+    visibility: hidden;
+    opacity: 0;
+    transition: visibility 0.4s, opacity 0.4s, transform 0.4s;
+    transition-delay: 0.3s;
+    /* Delay before disappears */
     z-index: 1000;
 }
 
 .nav-item:hover .submenu.flyout {
-    display: block;
+    visibility: visible;
+    opacity: 1;
+    transform: translateY(-50%) translateX(0);
+    transition-delay: 0s;
+    /* Appear instantly on hover */
 }
 
-.flyout li a {
+.submenu.flyout li {
+    width: 100%;
+    height: auto;
+    margin: 0;
+}
+
+.submenu.flyout li a {
     display: flex;
     align-items: center;
-    padding: 0.5rem 1rem;
+    padding: 10px 14px;
+    color: var(--carbon-text);
+    text-decoration: none;
+    font-size: 13.5px;
+    font-weight: 500;
+    border-radius: 10px;
+    transition: var(--carbon-transition);
+    gap: 12px;
+}
+
+.submenu.flyout li a i {
+    font-size: 18px;
+    opacity: 0.6;
+    transition: var(--carbon-transition);
+}
+
+.submenu.flyout li a:hover {
+    background: var(--carbon-hover);
+    color: var(--carbon-text-active);
+}
+
+/* Active Sub-page Highlight */
+.submenu.flyout li a.active {
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.submenu.flyout li a.active i {
+    opacity: 1;
     color: #ffffff;
 }
 
-.flyout li a:hover {
-    background-color: #292a2b;
+/* Responsive Toggles */
+.toggle-sidebar-btn {
+    font-size: 28px;
+    cursor: pointer;
+    color: #555;
+    transition: all 0.3s;
+    display: none;
+    /* Hide on desktop */
+}
+
+@media (max-width: 1199px) {
+    .toggle-sidebar-btn {
+        display: block !important;
+        /* Show only on mobile */
+    }
+}
+
+.toggle-sidebar-btn:hover {
+    color: var(--carbon-active);
 }

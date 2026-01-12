@@ -32,9 +32,14 @@ class ProjectService
         return $this->estRepo->getProjectEstimates($customerId);
     }
 
-    public function getEmployees()
+    public function getEmployees(): array
     {
-        return $this->empRepo->getActiveEmployees();
+        return [
+            'all' => $this->empRepo->getActiveEmployees(),
+            'rms' => $this->empRepo->getEmployeesByPositions(['Relationship Manager']),
+            'designers' => $this->empRepo->getEmployeesByPositions(['Interior Designer']),
+            'qc_leads' => $this->empRepo->getEmployeesByPositions(['QC', '2D Designer'])
+        ];
     }
 
     public function getProjectDashboardData($customerId)
@@ -44,6 +49,11 @@ class ProjectService
             'documents' => $this->repo->getDocuments($customerId),
             'receipts' => $this->repo->getReceipts($customerId)
         ];
+    }
+
+    public function updateProjectStatus($token, $status)
+    {
+        return $this->repo->updateStatusByToken($token, $status);
     }
 
     public function saveTimeline($data)

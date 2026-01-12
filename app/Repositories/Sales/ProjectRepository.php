@@ -69,6 +69,12 @@ class ProjectRepository
         }
     }
 
+    public function updateStatusByToken($token, $status)
+    {
+        $stmt = $this->db->prepare("UPDATE projects SET status = ? WHERE token = ?");
+        return $stmt->execute([$status, $token]);
+    }
+
     public function getTimeline($customer_id)
     {
         $stmt = $this->db->prepare("SELECT * FROM project_timeline WHERE customer_id = ? ORDER BY event_date DESC, created_at DESC");

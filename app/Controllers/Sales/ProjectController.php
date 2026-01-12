@@ -169,4 +169,21 @@ class ProjectController
         http_response_code(400);
         exit;
     }
+
+    public function updateStatus()
+    {
+        AuthMiddleware::check();
+        $token = $_POST['token'] ?? '';
+        $status = $_POST['status'] ?? '';
+
+        if ($token && $status) {
+            $res = $this->service->updateProjectStatus($token, $status);
+            header('Content-Type: application/json');
+            echo json_encode(['success' => (bool)$res]);
+            exit;
+        }
+
+        http_response_code(400);
+        exit;
+    }
 }

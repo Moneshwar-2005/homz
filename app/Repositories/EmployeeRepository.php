@@ -275,4 +275,20 @@ class EmployeeRepository
             ORDER BY e.full_name ASC
         ")->fetchAll(PDO::FETCH_ASSOC);
     }
+
+    public function getEmployeesByPositions(array $positions): array
+    {
+        if (empty($positions)) return [];
+        $placeholders = implode(',', array_fill(0, count($positions), '?'));
+        $stmt = $this->db->prepare("
+            SELECT e.employee_id, e.full_name, e.job_position, e.branch_id, b.city_id
+            FROM employee e 
+            JOIN users u ON e.employee_id = u.employee_id 
+            LEFT JOIN branch b ON e.branch_id = b.id
+            WHERE u.status = 'Active' AND e.job_position IN ($placeholders)
+            ORDER BY e.full_name ASC
+        ");
+        $stmt->execute($positions);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
 }

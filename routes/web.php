@@ -64,6 +64,7 @@ route('POST', '/api/estimate/save', 'Sales/EstimateAjaxController@saveEstimate')
 route('POST', '/api/project/timeline/save', 'Sales/ProjectController@saveTimeline');
 route('POST', '/api/project/receipt/save', 'Sales/ProjectController@saveReceipt');
 route('POST', '/api/project/document/save', 'Sales/ProjectController@saveDocument');
+route('POST', '/api/project/update-status', 'Sales/ProjectController@updateStatus');
 
 route('GET', '/api/project/get', 'Sales/ProjectController@apiGetProject');
 route('GET', '/projects/view/([a-f0-9]+)', 'Sales/ProjectController@viewProject');

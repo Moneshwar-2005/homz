@@ -47,6 +47,26 @@ class EstimateRepository
             $params[] = $p['branch_id'];
         }
 
+        if (!empty($p['project_type'])) {
+            $where[] = "p.project_type = ?";
+            $params[] = $p['project_type'];
+        }
+
+        if (!empty($p['relationship_manager'])) {
+            $where[] = "p.relationship_manager = ?";
+            $params[] = $p['relationship_manager'];
+        }
+
+        if (!empty($p['designer'])) {
+            $where[] = "p.designer = ?";
+            $params[] = $p['designer'];
+        }
+
+        if (!empty($p['qc_team_member_id'])) {
+            $where[] = "p.qc_team_member_id = ?";
+            $params[] = $p['qc_team_member_id'];
+        }
+
         if (!empty($p['user_branches'])) {
             $where[] = "p.branch_id IN (" . implode(',', array_map(fn($b) => (int)$b['branch_id'], $p['user_branches'])) . ")";
         } elseif (!empty($p['user_cities'])) {
