@@ -133,6 +133,7 @@
                                                                     <button class="btn btn-sm btn-outline-warning edit-sub"
                                                                         data-bs-toggle="modal" data-bs-target="#editSubModal"
                                                                         data-id="<?= $sp['id'] ?>"
+                                                                        data-page="<?= $page['id'] ?>"
                                                                         data-name="<?= $sp['permission_name'] ?>"
                                                                         data-slug="<?= $sp['slug'] ?>"
                                                                         data-city="<?= $sp['requires_city_scope'] ?? 0 ?>"
@@ -248,6 +249,7 @@
             </div>
             <div class="modal-body">
                 <input type="hidden" name="id" id="es_id">
+                <input type="hidden" name="page_id" id="es_page">
                 <input class="form-control mb-2" name="permission_name" id="es_name" required>
                 <input class="form-control mb-3" name="slug" id="es_slug" required>
 
@@ -297,6 +299,7 @@
 
     document.querySelectorAll('.edit-sub').forEach(b => b.onclick = () => {
         es_id.value = b.dataset.id;
+        es_page.value = b.dataset.page;
         es_name.value = b.dataset.name;
         es_slug.value = b.dataset.slug;
         es_city_scope.checked = b.dataset.city == '1';
