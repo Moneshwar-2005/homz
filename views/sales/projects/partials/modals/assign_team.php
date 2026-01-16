@@ -7,6 +7,7 @@ $modalConfig = [
 
 ob_start(); ?>
 <input type="hidden" name="token" id="assign_project_token">
+<input type="hidden" name="id" id="assign_project_id">
 <div class="mb-3">
     <label class="form-label small fw-bold">Relationship Manager</label>
     <select name="relationship_manager" id="assign_rm" class="form-select">
@@ -63,6 +64,7 @@ ob_start(); ?>
             fetch('<?= BASE_PATH ?>/api/project/get?token=' + token)
                 .then(r => r.json())
                 .then(data => {
+                    document.getElementById('assign_project_id').value = data.id;
                     const cityId = data.city;
                     const branchId = data.branch_id;
 

@@ -288,19 +288,6 @@ include __DIR__ . '/partials/modals/booking_details.php';
                 </div>
 
 
-                <div class="col-md-6">
-                    <label class="form-label">Booking Date</label>
-                    <input type="date" name="booking_date" id="proj_booking_date" class="form-control">
-                </div>
-                <div class="col-md-6">
-                    <label class="form-label">Signoff Date</label>
-                    <input type="date" name="signoff_date" id="proj_signoff_date" class="form-control">
-                </div>
-
-                <div class="col-md-6">
-                    <label class="form-label">Signoff Date</label>
-                    <input type="date" name="signoff_date" id="proj_signoff_date" class="form-control">
-                </div>
                 <div class="mt-4 border-top pt-3 d-grid">
                     <button type="submit" class="btn btn-dark">Save Project</button>
                 </div>
@@ -342,8 +329,6 @@ include __DIR__ . '/partials/modals/booking_details.php';
                 document.getElementById('proj_flat_no').value = data.flat_no || '';
                 document.getElementById('proj_floors').value = data.floors || '';
                 document.getElementById('proj_gst').value = data.gst_percentage || '';
-                document.getElementById('proj_booking_date').value = data.booking_date || '';
-                document.getElementById('proj_signoff_date').value = data.signoff_date || '';
 
                 document.getElementById('projectOffcanvasLabel').innerText = 'Edit Project';
 
