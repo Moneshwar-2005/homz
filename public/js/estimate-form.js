@@ -11,6 +11,29 @@ document.addEventListener("DOMContentLoaded", () => {
     addAllSections();
   }
 
+  // Load Group ID
+  const projectId = document.getElementById("projectIdInput")?.value;
+  const cityId = document.getElementById("city")?.value;
+  const createdAt = document.getElementById("created_at")?.value;
+  if (projectId || cityId) {
+    fetch(`${BASE_URL}/estimates/get-group-id`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        project_id: projectId,
+        city_id: cityId,
+        created_date: createdAt,
+      }),
+    })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.group_id) {
+          const groupEl = document.getElementById("group_id");
+          if (groupEl) groupEl.value = data.group_id;
+        }
+      });
+  }
+
   // 2. Navigation & Steps
   const nextBtns = document.querySelectorAll(".next-step");
   const prevBtns = document.querySelectorAll(".prev-step");

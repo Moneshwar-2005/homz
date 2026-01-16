@@ -1,13 +1,98 @@
 <div class="d-flex justify-content-end mb-3">
     <button class="btn btn-sm btn-primary" onclick="openUploadModal()"> <i class="bi bi-upload"></i> Upload</button>
 </div>
+
 <div class="row">
-    <?php if (empty($documents)): ?>
+    <?php
+    $hasSystemDocs = !empty($project['payment_proof_path']) || !empty($project['plan_pdf_path']) || !empty($project['client_signature_path']) || ($project['status'] === 'booked');
+    if (empty($documents) && !$hasSystemDocs):
+    ?>
         <div class="col-12 text-center text-muted py-4">No documents uploaded.</div>
     <?php else: ?>
+        <!-- System Generated / Booking Documents -->
+
+        <?php if ($project['status'] === 'booked'): ?>
+            <div class="col-md-4 mb-3">
+                <div class="card h-100 border shadow-sm">
+                    <div class="card-body p-3">
+                        <div class="d-flex align-items-center mb-2">
+                            <i class="bi bi-file-earmark-check h1 text-primary mb-0 me-3"></i>
+                            <div class="overflow-hidden">
+                                <h6 class="mb-1 text-truncate">Booking Form</h6>
+                                <small class="text-muted">Generated from booking data</small>
+                            </div>
+                        </div>
+                        <div class="d-flex justify-content-end gap-2 mt-2">
+                            <a href="<?= BASE_PATH ?>/projects/booking-form/<?= $project['token'] ?>" target="_blank" class="btn btn-xs btn-outline-primary" title="View/Download"><i class="bi bi-download"></i> Download</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        <?php endif; ?>
+
+        <?php if (!empty($project['payment_proof_path'])): ?>
+            <div class="col-md-4 mb-3">
+                <div class="card h-100 border shadow-sm">
+                    <div class="card-body p-3">
+                        <div class="d-flex align-items-center mb-2">
+                            <i class="bi bi-cash-stack h1 text-success mb-0 me-3"></i>
+                            <div class="overflow-hidden">
+                                <h6 class="mb-1 text-truncate">Payment Proof</h6>
+                                <small class="text-muted">Uploaded during booking</small>
+                            </div>
+                        </div>
+                        <div class="d-flex justify-content-end gap-2 mt-2">
+                            <a href="<?= BASE_PATH ?>/<?= $project['payment_proof_path'] ?>" target="_blank" class="btn btn-xs btn-outline-secondary" title="View"><i class="bi bi-eye"></i></a>
+                            <a href="<?= BASE_PATH ?>/<?= $project['payment_proof_path'] ?>" download class="btn btn-xs btn-outline-secondary" title="Download"><i class="bi bi-download"></i></a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        <?php endif; ?>
+
+        <?php if (!empty($project['plan_pdf_path'])): ?>
+            <div class="col-md-4 mb-3">
+                <div class="card h-100 border shadow-sm">
+                    <div class="card-body p-3">
+                        <div class="d-flex align-items-center mb-2">
+                            <i class="bi bi-map h1 text-danger mb-0 me-3"></i>
+                            <div class="overflow-hidden">
+                                <h6 class="mb-1 text-truncate">Project Plan</h6>
+                                <small class="text-muted">Uploaded during booking</small>
+                            </div>
+                        </div>
+                        <div class="d-flex justify-content-end gap-2 mt-2">
+                            <a href="<?= BASE_PATH ?>/<?= $project['plan_pdf_path'] ?>" target="_blank" class="btn btn-xs btn-outline-secondary" title="View"><i class="bi bi-eye"></i></a>
+                            <a href="<?= BASE_PATH ?>/<?= $project['plan_pdf_path'] ?>" download class="btn btn-xs btn-outline-secondary" title="Download"><i class="bi bi-download"></i></a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        <?php endif; ?>
+
+        <?php if (!empty($project['client_signature_path'])): ?>
+            <div class="col-md-4 mb-3">
+                <div class="card h-100 border shadow-sm">
+                    <div class="card-body p-3">
+                        <div class="d-flex align-items-center mb-2">
+                            <i class="bi bi-pen h1 text-dark mb-0 me-3"></i>
+                            <div class="overflow-hidden">
+                                <h6 class="mb-1 text-truncate">Client Signature</h6>
+                                <small class="text-muted">Confirmed on <?= ($project['signoff_date'] && $project['signoff_date'] !== '0000-00-00') ? date('d M Y', strtotime($project['signoff_date'])) : '-' ?></small>
+                            </div>
+                        </div>
+                        <div class="d-flex justify-content-end gap-2 mt-2">
+                            <a href="<?= BASE_PATH ?>/<?= $project['client_signature_path'] ?>" target="_blank" class="btn btn-xs btn-outline-secondary" title="View"><i class="bi bi-eye"></i></a>
+                            <a href="<?= BASE_PATH ?>/<?= $project['client_signature_path'] ?>" download class="btn btn-xs btn-outline-secondary" title="Download"><i class="bi bi-download"></i></a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        <?php endif; ?>
+
         <?php foreach ($documents as $d): ?>
             <div class="col-md-4 mb-3">
-                <div class="card h-100 border">
+                <div class="card h-100 border shadow-sm">
                     <div class="card-body p-3">
                         <div class="d-flex align-items-center mb-2">
                             <i class="bi bi-file-earmark-text h1 text-primary mb-0 me-3"></i>
@@ -18,6 +103,7 @@
                         </div>
                         <div class="d-flex justify-content-end gap-2 mt-2">
                             <a href="<?= BASE_PATH ?>/<?= $d['file_path'] ?>" target="_blank" class="btn btn-xs btn-outline-secondary" title="View"><i class="bi bi-eye"></i></a>
+                            <a href="<?= BASE_PATH ?>/<?= $d['file_path'] ?>" download class="btn btn-xs btn-outline-secondary" title="Download"><i class="bi bi-download"></i></a>
                             <button class="btn btn-xs btn-outline-danger" onclick="deleteDocument(<?= $d['id'] ?>)" title="Delete"><i class="bi bi-trash"></i></button>
                         </div>
                     </div>

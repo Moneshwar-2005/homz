@@ -423,7 +423,21 @@ class EstimateRepository
             $this->db->commit();
             return true;
         } catch (Exception $e) {
-            $this->db->rollBack();
+        }
+    }
+
+    public function markAsCurrent($estimateId, $projectId)
+    {
+        try {
+            $this->db->beginTransaction();
+            // 1. Unmark all for this project
+            $this->db->prepare("UPDATE estimates SET is_current = 0 WHERE customer_id = ?")->execute([$projectId]);
+            // 2. Mark selected one
+            $this->db->prepare("UPDATE estimates SET is_current = 1 WHERE id = ?")->execute([$estimateId]);
+            $this->db->commit();
+            return true;
+        } catch (Exception $e) {
+            if ($this->db->inTransaction()) $this->db->rollBack();
             return false;
         }
     }

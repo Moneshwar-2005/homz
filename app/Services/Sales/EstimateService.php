@@ -98,26 +98,42 @@ class EstimateService
         }
 
         // Fetch estimate for discounts
-        $stmt = Database::getConnection()->prepare("SELECT * FROM estimates WHERE id = ?");
+        $stmt = Database::getConnection()->prepare("
+            SELECT e.*, p.created_at as project_created_at 
+            FROM estimates e 
+            JOIN projects p ON p.id = e.customer_id 
+            WHERE e.id = ?
+        ");
         $stmt->execute([$estimateId]);
         $est = $stmt->fetch(PDO::FETCH_ASSOC);
 
         if (!$est) return false;
 
-        $additional = (float)($est['additional_discount'] ?? 0);
+        $special = (float)($est['special_discount'] ?? 0);
         $branch = (float)($est['branch_additional_discount'] ?? 0);
         $rm = (float)($est['rm_additional_discount'] ?? 0);
-        $special = (float)($est['special_discount'] ?? 0);
         $festive = (float)($est['festive_discount'] ?? 0);
+        $additionalDiscountInput = (float)($est['additional_discount'] ?? 0);
 
-        // Automated Discount Logic from Staging
-        // 10% Additional Discount if Base Total >= 5L
-        if ($baseTotal >= 500000) {
-            $additional = 10.0;
+        // Determine additional discount based on project created_at (Staging logic)
+        $createdAt = $est['project_created_at'];
+        $createdDate = $createdAt ? new DateTime($createdAt) : new DateTime();
+        $august1 = new DateTime('2025-08-01');
+        $nov4 = new DateTime('2025-11-04');
+        $additional = 0.0;
+
+        if ($createdDate < $august1) {
+            $additional = max(0, min($additionalDiscountInput, 100));
+        } elseif ($createdDate >= $august1 && $createdDate <= $nov4) {
+            $additional = 5.0;
         } else {
-            $additional = 0.0;
+            // After Nov 4, 2025 - apply additional discount only if baseTotal >= 600000
+            if ($baseTotal >= 600000) {
+                $additional = max(5, min($additionalDiscountInput, 100));
+            }
         }
 
+        // Apply discounts in sequence (Staging Logic)
         // Step 1: Base - (Additional + Branch + RM)%
         $p1 = $additional + $branch + $rm;
         $afterP1 = $baseTotal - ($baseTotal * ($p1 / 100));
@@ -136,8 +152,8 @@ class EstimateService
             $bookingAmount = 50000;
         }
 
-        // Auto-assign complimentaries based on baseTotal (from staging)
-        $this->autoAssignComplimentaries($estimateId, $baseTotal);
+        // Auto-assign complimentaries based on finalCost (Matched staging's finalCost check)
+        $this->autoAssignComplimentaries($estimateId, $finalCost);
 
         // Update Estimate
         return $this->repo->saveEstimate([

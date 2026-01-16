@@ -112,7 +112,21 @@ class EstimateAjaxController
     {
         AuthMiddleware::check();
         $data = json_decode(file_get_contents('php://input'), true);
-        $groupId = $this->service->getGroupId($data['city_id'] ?? null, $data['created_date'] ?? date('Y-m-d'));
+
+        $groupId = null;
+        $projectId = $data['project_id'] ?? null;
+
+        if ($projectId) {
+            $project = $this->projectService->getProjectById($projectId);
+            if ($project && !empty($project['price_group_id'])) {
+                $groupId = $project['price_group_id'];
+            }
+        }
+
+        if (!$groupId) {
+            $groupId = $this->service->getGroupId($data['city_id'] ?? null, $data['created_date'] ?? date('Y-m-d'));
+        }
+
         header('Content-Type: application/json');
         echo json_encode(['group_id' => $groupId]);
         exit;

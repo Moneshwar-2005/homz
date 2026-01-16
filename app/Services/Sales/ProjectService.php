@@ -26,12 +26,32 @@ class ProjectService
         return $this->repo->getProjectByBookingToken($token);
     }
 
-    public function handleClientBookingFinalization($token)
+    public function handleClientBookingFinalization($token, $data)
     {
         $project = $this->repo->getProjectByBookingToken($token);
         if (!$project) return ['success' => false, 'error' => 'Invalid booking session.'];
 
-        $res = $this->repo->finalizeClientSignoff($project['id']);
+        // Handle Signature
+        $signaturePath = null;
+        if (!empty($data['signature'])) {
+            $sigData = $data['signature'];
+            $sigData = str_replace('data:image/png;base64,', '', $sigData);
+            $sigData = str_replace(' ', '+', $sigData);
+            $decoded = base64_decode($sigData);
+
+            $fileName = "sig_" . $project['id'] . "_" . time() . ".png";
+            $uploadDir = "public/uploads/signatures/";
+            if (!is_dir($uploadDir)) mkdir($uploadDir, 0777, true);
+            file_put_contents($uploadDir . $fileName, $decoded);
+            $signaturePath = $uploadDir . $fileName;
+        }
+
+        $res = $this->repo->finalizeClientSignoff($project['id'], [
+            'pan_number' => !empty($data['pan_number']) ? $data['pan_number'] : $project['pan_number'],
+            'gst_number' => $data['gst_number'] ?? null,
+            'client_signature_path' => $signaturePath
+        ]);
+
         return ['success' => (bool)$res];
     }
 
@@ -107,62 +127,201 @@ class ProjectService
     {
         // 1. Check if already generated
         $existing = $this->repo->getTrackingTimeline($customerId);
-        if (!empty($existing)) {
-            return $existing;
-        }
+        if (!empty($existing)) return $existing;
 
-        // 2. Fetch Project Estimates to calculate budget
-        // Note: We need access to estimates here. Inject EstimateRepository?
+        // 2. Get proposed steps
+        $proposed = $this->getProposedTimeline($customerId);
+
+        // 3. Save them (default behavior)
+        return $this->saveProjectTimeline($customerId, $proposed);
+    }
+
+    public function getProposedTimeline($customerId)
+    {
+        $project = $this->repo->getProjectById($customerId);
         $estimates = $this->estRepo->getProjectEstimates($customerId);
         $totalBudget = 0;
         foreach ($estimates as $e) {
             if ($e['status'] == 'active' || $e['status'] == 'booked') {
-                $totalBudget += $e['project_cost'];
+                $totalBudget += (float)$e['project_cost'];
             }
         }
 
-        // 3. Generate from today (or ideally booking date, defaulting to today)
-        return $this->generateTimelineFromBooking($customerId, date('Y-m-d'), $totalBudget);
+        $bookingDate = $project['booking_date'] ?: date('Y-m-d');
+        return $this->calculateTimelineSteps($bookingDate, $totalBudget);
     }
 
-    public function generateTimelineFromBooking($customerId, $bookingDate, $budget)
+    public function calculateTimelineSteps($bookingDate, $budget)
     {
         $steps = $this->repo->getMasterSteps();
-        $startDate = new DateTime($bookingDate);
+        $startDate = new \DateTime($bookingDate);
         $currentDate = clone $startDate;
-
-        $this->repo->clearProjectTimeline($customerId);
+        $proposedSteps = [];
 
         foreach ($steps as $step) {
-            // Check condition
-            if ($step['is_conditional']) {
-                if ($step['conditional_type'] === 'budget') {
-                    if ($budget < (float)$step['condition_value']) {
-                        continue;
-                    }
+            if ($step['is_conditional'] && $step['conditional_type'] === 'budget') {
+                if ($budget < (float)$step['condition_value']) continue;
+            }
+
+            $gap = (int)$step['gap_days'];
+            if ($gap > 0) $currentDate->modify("+$gap days");
+
+            $proposedSteps[] = [
+                'step_id' => $step['id'],
+                'step_name' => $step['step_name'],
+                'stage_label' => $step['stage_label'],
+                'stage_number' => $step['stage_number'],
+                'planned_date' => $currentDate->format('Y-m-d')
+            ];
+        }
+
+        return $proposedSteps;
+    }
+
+    public function saveProjectTimeline($customerId, array $steps)
+    {
+        $this->repo->clearProjectTimeline($customerId);
+        foreach ($steps as $step) {
+            $this->repo->createTrackingEntry($customerId, $step['step_id'], $step['planned_date']);
+        }
+        return true;
+    }
+
+    public function rescheduleTimelineStep($trackingId, $newDate, $moms = null, $comments = null, $cascade = false, $status = 'pending', $paidAmount = null, $isPaid = 0, $paymentDate = null, $files = [])
+    {
+        // 1. Get current entry to calculate offset
+        $entry = $this->repo->getTrackingEntry($trackingId);
+        if (!$entry) return false;
+
+        $customerId = $entry['customer_id'];
+
+        // 2. Validation for completed status
+        if ($status === 'completed') {
+            // Check master step requirements
+            $timeline = $this->repo->getTrackingTimeline($customerId);
+            $currentStep = null;
+            foreach ($timeline as $t) {
+                if ($t['id'] == $trackingId) {
+                    $currentStep = $t;
+                    break;
                 }
             }
 
-            // Calculate Date
-            $gap = (int)$step['gap_days'];
-            if ($gap > 0) {
-                $currentDate->modify("+$gap days");
-            }
+            if ($currentStep) {
+                $missing = [];
+                if ($currentStep['requires_2d'] && empty($currentStep['file_2d']) && empty($files['file_2d'])) {
+                    $missing[] = "2D File";
+                }
+                if ($currentStep['requires_3d'] && empty($currentStep['file_3d']) && empty($files['file_3d'])) {
+                    $missing[] = "3D File";
+                }
+                if ($currentStep['requires_material_list'] && empty($currentStep['file_material_list']) && empty($files['file_material_list'])) {
+                    $missing[] = "Material List";
+                }
 
-            $this->repo->createTrackingEntry($customerId, $step['id'], $currentDate->format('Y-m-d'));
+                if (!empty($missing)) {
+                    return ['error' => 'Missing mandatory uploads: ' . implode(', ', $missing)];
+                }
+            }
+        }
+
+        // 3. Update the anchor entry
+        $res = $this->repo->updateTrackingDate($trackingId, $newDate, $moms, $comments, $status, $paidAmount, $isPaid, $paymentDate, $files);
+        if (!$res) return false;
+
+        if ($cascade) {
+            // 4. Sequential recalculation based on durations (gap_days)
+            try {
+                // Fetch all steps for this customer (ordered by stage/step)
+                $allSteps = $this->repo->getTrackingTimeline($customerId);
+
+                $foundAnchor = false;
+                $prevDate = new \DateTime($newDate);
+
+                foreach ($allSteps as $step) {
+                    if ($step['id'] == $trackingId) {
+                        $foundAnchor = true;
+                        continue;
+                    }
+
+                    if ($foundAnchor) {
+                        // This is a subsequent step. Recalculate using master duration.
+                        $gap = (int)$step['gap_days'];
+                        $stepDt = clone $prevDate;
+                        if ($gap > 0) {
+                            $stepDt->modify("+$gap days");
+                        }
+
+                        $newStepDate = $stepDt->format('Y-m-d');
+                        $prevDate = clone $stepDt; // Set for next iteration
+
+                        // Update only the date, preserve existing moms/comments/status/payment
+                        $this->repo->updateTrackingDate($step['id'], $newStepDate, $step['moms'], $step['delay_comments'], $step['status'], $step['paid_amount'], $step['is_paid'], $step['payment_date']);
+                    }
+                }
+            } catch (\Exception $e) {
+                // Log error or handle gracefully
+                return true; // Main step was updated
+            }
         }
 
         return true;
     }
 
-    public function rescheduleTimelineStep($trackingId, $newDate)
-    {
-        return $this->repo->updateTrackingDate($trackingId, $newDate);
-    }
-
     public function getAdvancedTimeline($customerId)
     {
-        return $this->repo->getTrackingTimeline($customerId);
+        $timeline = $this->repo->getTrackingTimeline($customerId);
+
+        // Calculate total estimate budget
+        $estimates = $this->estRepo->getProjectEstimates($customerId);
+        $totalBudget = 0;
+        $currentEstimate = null;
+
+        foreach ($estimates as $e) {
+            if (!empty($e['is_current'])) {
+                $currentEstimate = $e;
+                break;
+            }
+        }
+
+        if (!$currentEstimate) {
+            foreach ($estimates as $e) {
+                if ($e['status'] == 'active' || $e['status'] == 'booked' || $e['status'] == 'registered') {
+                    $currentEstimate = $e;
+                    break;
+                }
+            }
+        }
+
+        if (!$currentEstimate && !empty($estimates)) {
+            $currentEstimate = $estimates[0];
+        }
+
+        if ($currentEstimate) {
+            $totalBudget = (float)$currentEstimate['project_cost'];
+        }
+
+        // Attach calculated payment amounts
+        foreach ($timeline as &$t) {
+            if ($t['is_paid']) {
+                $t['expected_amount'] = (float)$t['paid_amount'];
+            } else {
+                // Slab logic for Booking Amount
+                if (strpos($t['step_name'], 'Booking') !== false) {
+                    if ($totalBudget >= 2000000) {
+                        $t['expected_amount'] = 100000;
+                    } elseif ($totalBudget >= 1500000) {
+                        $t['expected_amount'] = 50000;
+                    } else {
+                        $t['expected_amount'] = 25000;
+                    }
+                } else {
+                    $t['expected_amount'] = ($totalBudget * (float)$t['payment_percentage']) / 100;
+                }
+            }
+        }
+
+        return $timeline;
     }
 
     public function getEstimateItems($estimateId)
@@ -218,31 +377,17 @@ class ProjectService
         $paymentProofPath = $this->handleFileUpload($files['payment_proof'], 'public/uploads/payments/');
         $planPdfPath = $this->handleFileUpload($files['plan_pdf'], 'public/uploads/plans/');
 
-        // 4. Generate PDF Proposal (Needed for path)
-        $estimate = $this->estRepo->getEstimateById($bookingEstimateId);
-        $items = $this->estRepo->getEstimateItems($bookingEstimateId);
-        $complimentaries = $this->repo->getProjectComplimentaries($project['id']);
-
-        $pdfBinary = $this->pdfService->generateProposalPdf($project, $estimate, $items, $complimentaries);
-
-        $pdfDir = 'public/uploads/proposals/';
-        $pdfFilename = 'proposal_' . $project['id'] . '_' . time() . '.pdf';
-        $fullPdfDir = __DIR__ . '/../../../' . $pdfDir;
-        if (!is_dir($fullPdfDir)) mkdir($fullPdfDir, 0777, true);
-        file_put_contents($fullPdfDir . $pdfFilename, $pdfBinary);
-
-        // 5. Save Project Booking Data
+        // 4. Save Project Booking Data
         $saveData = [
             'booking_date' => $data['booking_date'],
             'designer_id' => $data['designer_id'],
             'payment_proof_path' => $paymentProofPath,
             'plan_pdf_path' => $planPdfPath,
             'booking_token' => bin2hex(random_bytes(16)), // For client form
-            'proposal_pdf_path' => $pdfDir . $pdfFilename
         ];
         $this->repo->saveBookingData($project['id'], $saveData);
 
-        // 6. Send Email to Client
+        // 5. Send Email to Client
         $this->mailService->sendProposalBookingLink(
             $project['email'],
             $project['name'],
@@ -270,5 +415,10 @@ class ProjectService
             return $targetDir . $filename;
         }
         return null;
+    }
+
+    public function markEstimateAsCurrent($estimateId, $projectId)
+    {
+        return $this->estRepo->markAsCurrent($estimateId, $projectId);
     }
 }

@@ -6,6 +6,9 @@ foreach ($estimates as $e) {
         $activeEstimates++;
     }
 }
+
+// Check if project is booked for tab visibility
+$isBooked = ($project['status'] === 'booked') || (!empty($project['booking_date']) && $project['booking_date'] !== '0000-00-00');
 ?>
 
 <div class="pagetitle mb-4">
@@ -37,7 +40,7 @@ foreach ($estimates as $e) {
                         </div>
 
                         <div class="mb-3">
-                            <span class="badge bg-<?= $project['status'] === 'active' ? 'success' : 'secondary' ?> rounded-pill px-3 py-1">
+                            <span class="badge bg-<?= $project['status'] === 'active' ? 'success' : ($project['status'] === 'booked' ? 'primary' : 'secondary') ?> rounded-pill px-3 py-1">
                                 <?= ucfirst($project['status']) ?>
                             </span>
                         </div>
@@ -66,12 +69,14 @@ foreach ($estimates as $e) {
                                 <span class="badge bg-primary rounded-pill"><?= $activeEstimates ?></span>
                             <?php endif; ?>
                         </button>
-                        <button class="nav-link d-flex justify-content-between align-items-center text-start px-3 py-2" data-bs-toggle="pill" data-bs-target="#timeline" type="button" role="tab">
-                            <span><i class="bi bi-calendar-event me-2"></i> Timeline</span>
-                        </button>
-                        <button class="nav-link d-flex justify-content-between align-items-center text-start px-3 py-2" data-bs-toggle="pill" data-bs-target="#documents" type="button" role="tab">
-                            <span><i class="bi bi-folder2-open me-2"></i> Documents</span>
-                        </button>
+                        <?php if ($isBooked): ?>
+                            <button class="nav-link d-flex justify-content-between align-items-center text-start px-3 py-2" data-bs-toggle="pill" data-bs-target="#timeline" type="button" role="tab">
+                                <span><i class="bi bi-calendar-event me-2"></i> Timeline</span>
+                            </button>
+                            <button class="nav-link d-flex justify-content-between align-items-center text-start px-3 py-2" data-bs-toggle="pill" data-bs-target="#documents" type="button" role="tab">
+                                <span><i class="bi bi-folder2-open me-2"></i> Documents</span>
+                            </button>
+                        <?php endif; ?>
                     </div>
 
                     <hr class="text-muted opacity-25 my-4">
@@ -80,9 +85,11 @@ foreach ($estimates as $e) {
                     <div class="mb-4">
                         <div class="d-flex justify-content-between align-items-center mb-3">
                             <h6 class="text-uppercase text-muted fw-bold small mb-0 letter-spacing-1">Project Team</h6>
-                            <button class="btn btn-xs btn-outline-dark border-0 p-1" onclick="assignTeam('<?= $project['token'] ?>')" title="Assign Team">
-                                <i class="bi bi-person-plus"></i>
-                            </button>
+                            <?php if ($isBooked): ?>
+                                <button class="btn btn-xs btn-outline-dark border-0 p-1" onclick="assignTeam('<?= $project['token'] ?>')" title="Assign Team">
+                                    <i class="bi bi-person-plus"></i>
+                                </button>
+                            <?php endif; ?>
                         </div>
 
                         <div class="d-flex align-items-center mb-3">
@@ -141,20 +148,57 @@ foreach ($estimates as $e) {
                         </div>
                     </div>
 
-                    <hr class="text-muted opacity-25 my-4">
+                    <?php if ($isBooked): ?>
+                        <hr class="text-muted opacity-25 my-4">
 
-                    <!-- Critical Dates -->
-                    <div>
-                        <h6 class="text-uppercase text-muted fw-bold small mb-3 letter-spacing-1">Important Dates</h6>
-                        <div class="d-flex justify-content-between mb-2">
-                            <span class="text-muted small">Booking</span>
-                            <span class="text-dark small fw-medium"><?= $project['booking_date'] ? date('d M Y', strtotime($project['booking_date'])) : '-' ?></span>
+                        <!-- Financial Status (Only for Booked) -->
+                        <div class="mb-4">
+                            <h6 class="text-uppercase text-muted fw-bold small mb-3 letter-spacing-1">Financial Status</h6>
+                            <?php
+                            $totalExpected = 0;
+                            $totalPaid = 0;
+                            foreach ($timeline as $t) {
+                                $totalExpected += (float)($t['expected_amount'] ?? 0);
+                                if ($t['is_paid']) $totalPaid += (float)$t['paid_amount'];
+                            }
+                            $balance = $totalExpected - $totalPaid;
+                            $progress = $totalExpected > 0 ? ($totalPaid / $totalExpected) * 100 : 0;
+                            ?>
+                            <div class="mb-3">
+                                <span class="d-block text-muted small mb-1">Collection Progress (<?= number_format($progress, 1) ?>%)</span>
+                                <div class="progress rounded-pill" style="height: 6px;">
+                                    <div class="progress-bar bg-success" role="progressbar" style="width: <?= $progress ?>%"></div>
+                                </div>
+                            </div>
+                            <div class="d-flex justify-content-between mb-2">
+                                <span class="text-muted small">Total</span>
+                                <span class="text-dark small fw-bold">₹<?= number_format($totalExpected, 2) ?></span>
+                            </div>
+                            <div class="d-flex justify-content-between mb-2">
+                                <span class="text-muted small">Paid</span>
+                                <span class="text-success small fw-bold">₹<?= number_format($totalPaid, 2) ?></span>
+                            </div>
+                            <div class="d-flex justify-content-between">
+                                <span class="text-muted small">Balance</span>
+                                <span class="text-danger small fw-bold">₹<?= number_format($balance, 2) ?></span>
+                            </div>
                         </div>
-                        <div class="d-flex justify-content-between">
-                            <span class="text-muted small">Signoff</span>
-                            <span class="text-dark small fw-medium"><?= $project['signoff_date'] ? date('d M Y', strtotime($project['signoff_date'])) : '-' ?></span>
+
+                        <hr class="text-muted opacity-25 my-4">
+
+                        <!-- Critical Dates -->
+                        <div>
+                            <h6 class="text-uppercase text-muted fw-bold small mb-3 letter-spacing-1">Important Dates</h6>
+                            <div class="d-flex justify-content-between mb-2">
+                                <span class="text-muted small">Booking</span>
+                                <span class="text-dark small fw-medium"><?= ($project['booking_date'] && $project['booking_date'] !== '0000-00-00') ? date('d M Y', strtotime($project['booking_date'])) : '-' ?></span>
+                            </div>
+                            <div class="d-flex justify-content-between">
+                                <span class="text-muted small">Signoff</span>
+                                <span class="text-dark small fw-medium"><?= ($project['signoff_date'] && $project['signoff_date'] !== '0000-00-00') ? date('d M Y', strtotime($project['signoff_date'])) : '-' ?></span>
+                            </div>
                         </div>
-                    </div>
+                    <?php endif; ?>
 
                 </div>
             </div>
@@ -169,12 +213,14 @@ foreach ($estimates as $e) {
                         <div class="tab-pane fade show active" id="estimates">
                             <?php include __DIR__ . '/partials/estimates.php'; ?>
                         </div>
-                        <div class="tab-pane fade" id="timeline">
-                            <?php include __DIR__ . '/partials/timeline.php'; ?>
-                        </div>
-                        <div class="tab-pane fade" id="documents">
-                            <?php include __DIR__ . '/partials/documents.php'; ?>
-                        </div>
+                        <?php if ($isBooked): ?>
+                            <div class="tab-pane fade" id="timeline">
+                                <?php include __DIR__ . '/partials/timeline.php'; ?>
+                            </div>
+                            <div class="tab-pane fade" id="documents">
+                                <?php include __DIR__ . '/partials/documents.php'; ?>
+                            </div>
+                        <?php endif; ?>
                     </div>
                 </div>
             </div>
@@ -226,3 +272,8 @@ foreach ($estimates as $e) {
         window.location.href = '<?= BASE_PATH ?>/projects?edit=' + token;
     }
 </script>
+
+<?php
+include __DIR__ . '/partials/modals/assign_team.php';
+?>
+```

@@ -179,25 +179,25 @@ if (!empty($projectComplimentaries)) {
                         <div class="mt-3">
                             <div style="cursor:pointer;" onclick="document.getElementById('addDiscounts').classList.toggle('d-none')">
                                 <div class="info-item border-0">
-                                    <span class="info-label fw-bold text-primary">Additional Discount</span>
+                                    <span class="info-label fw-bold text-primary">Base Additional Discounts</span>
                                     <span class="info-value text-primary"><?= $totalAddDis ?>% <i class="bi bi-chevron-down ms-1" style="font-size:0.8em"></i></span>
                                 </div>
                             </div>
                             <div id="addDiscounts" class="d-none ps-3 small bg-light p-2 rounded">
                                 <div class="d-flex justify-content-between align-items-center mb-1">
-                                    <span>Default: <?= $addDisc ?>%</span>
+                                    <span>Group Additional: <?= $addDisc ?>%</span>
                                     <?php if ($canEditDefaultDiscount && $addeditable && $editable && $estimate['status'] !== 'booked'): ?>
                                         <button class="btn btn-sm btn-link text-warning p-0" onclick="openDiscountModal('Default Discount', <?= $addDisc ?>, 'additional_discount', <?= $project['id'] ?>);"><i class="bi bi-pencil-square"></i></button>
                                     <?php endif; ?>
                                 </div>
                                 <div class="d-flex justify-content-between align-items-center mb-1">
-                                    <span>Branch Head: <?= $estimate['branch_additional_discount'] ?? 0 ?>%</span>
+                                    <span>Branch Privilege: <?= $estimate['branch_additional_discount'] ?? 0 ?>%</span>
                                     <?php if ($canEditBranchDiscount && $addeditable && $editable && $estimate['status'] !== 'booked'): ?>
                                         <button class="btn btn-sm btn-link text-warning p-0" onclick="openDiscountModal('Branch Head Discount', <?= $estimate['branch_additional_discount'] ?? 0 ?>, 'branch_additional_discount', <?= $project['id'] ?>);"><i class="bi bi-pencil-square"></i></button>
                                     <?php endif; ?>
                                 </div>
                                 <div class="d-flex justify-content-between align-items-center">
-                                    <span>RM: <?= $estimate['rm_additional_discount'] ?? 0 ?>%</span>
+                                    <span>RM Special: <?= $estimate['rm_additional_discount'] ?? 0 ?>%</span>
                                     <?php if ($canEditRmDiscount && $addeditable && $editable && $estimate['status'] !== 'booked'): ?>
                                         <button class="btn btn-sm btn-link text-warning p-0" onclick="openDiscountModal('RM Discount', <?= $estimate['rm_additional_discount'] ?? 0 ?>, 'rm_additional_discount', <?= $project['id'] ?>);"><i class="bi bi-pencil-square"></i></button>
                                     <?php endif; ?>
@@ -259,9 +259,9 @@ if (!empty($projectComplimentaries)) {
                                     <th class="text-end">-</th>
                                     <th class="text-end pe-3">₹<?= $fmt->format($totalFinalPrice) ?></th>
                                 </tr>
-                                <?php if ($addDisc > 0): ?>
+                                <?php if ($totalAddDis > 0): ?>
                                     <tr>
-                                        <td colspan="3" class="text-end small">Additional Discount (<?= $addDisc ?>%)</td>
+                                        <td colspan="3" class="text-end small">Base Logic Discounts (<?= $totalAddDis ?>%)</td>
                                         <td class="text-end pe-3 text-danger small">(-₹<?= $fmt->format($additionalDiscountAmount) ?>)</td>
                                     </tr>
                                 <?php endif; ?>

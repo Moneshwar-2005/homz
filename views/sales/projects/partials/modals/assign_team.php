@@ -116,7 +116,11 @@ ob_start(); ?>
             .then(res => {
                 if (res.success) {
                     bootstrap.Modal.getInstance(document.getElementById('assignTeamModal')).hide();
-                    erpTable.load('salesTable');
+                    if (typeof erpTable !== 'undefined' && erpTable.load) {
+                        erpTable.load('salesTable');
+                    } else {
+                        location.reload();
+                    }
                 } else {
                     alert('Error updating assignment');
                 }

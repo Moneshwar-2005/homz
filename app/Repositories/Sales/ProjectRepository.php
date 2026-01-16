@@ -59,6 +59,11 @@ class ProjectRepository
         } else {
             $data['token'] = bin2hex(random_bytes(16));
             $data['status'] = $data['status'] ?? 'active'; // Default status
+
+            if (!empty($data['city'])) {
+                $data['price_group_id'] = $this->getGroupId($data['city'], date('Y-m-d'));
+            }
+
             $keys = array_keys($data);
             $placeholders = array_fill(0, count($keys), '?');
             $sql = "INSERT INTO projects (" . implode(', ', $keys) . ") VALUES (" . implode(', ', $placeholders) . ")";
@@ -165,7 +170,8 @@ class ProjectRepository
     {
         // Fetch tracking data joined with master steps
         $stmt = $this->db->prepare("
-            SELECT t.*, m.stage_number, m.stage_label, m.step_name, m.step_order, m.is_conditional
+            SELECT t.*, m.stage_number, m.stage_label, m.step_name, m.step_order, m.is_conditional, m.gap_days, m.payment_percentage,
+                   m.requires_2d, m.requires_3d, m.requires_material_list
             FROM project_timeline_tracking t
             JOIN timeline_master_steps m ON t.step_id = m.id
             WHERE t.customer_id = ?
@@ -187,10 +193,43 @@ class ProjectRepository
         return $stmt->execute([$customer_id, $stepId, $plannedDate]);
     }
 
-    public function updateTrackingDate($id, $date)
+    public function updateTrackingDate($id, $date, $moms = null, $comments = null, $status = 'pending', $paidAmount = null, $isPaid = 0, $paymentDate = null, $files = [])
     {
-        $stmt = $this->db->prepare("UPDATE project_timeline_tracking SET rescheduled_date = ? WHERE id = ?");
-        return $stmt->execute([$date, $id]);
+        $fields = [
+            "rescheduled_date = ?",
+            "moms = ?",
+            "delay_comments = ?",
+            "status = ?",
+            "paid_amount = ?",
+            "is_paid = ?",
+            "payment_date = ?"
+        ];
+        $params = [$date, $moms, $comments, $status, $paidAmount, $isPaid, $paymentDate];
+
+        if (!empty($files['file_2d'])) {
+            $fields[] = "file_2d = ?";
+            $params[] = $files['file_2d'];
+        }
+        if (!empty($files['file_3d'])) {
+            $fields[] = "file_3d = ?";
+            $params[] = $files['file_3d'];
+        }
+        if (!empty($files['file_material_list'])) {
+            $fields[] = "file_material_list = ?";
+            $params[] = $files['file_material_list'];
+        }
+
+        $params[] = $id;
+        $sql = "UPDATE project_timeline_tracking SET " . implode(', ', $fields) . " WHERE id = ?";
+        $stmt = $this->db->prepare($sql);
+        return $stmt->execute($params);
+    }
+
+    public function getTrackingEntry($id)
+    {
+        $stmt = $this->db->prepare("SELECT * FROM project_timeline_tracking WHERE id = ?");
+        $stmt->execute([$id]);
+        return $stmt->fetch(PDO::FETCH_ASSOC);
     }
 
     // --- Complimentaries ---
@@ -249,14 +288,40 @@ class ProjectRepository
             $data['payment_proof_path'],
             $data['plan_pdf_path'],
             $data['booking_token'],
-            $data['proposal_pdf_path'],
+            $data['proposal_pdf_path'] ?? null,
             $projectId
         ]);
     }
 
-    public function finalizeClientSignoff($projectId)
+    public function finalizeClientSignoff($projectId, $data)
     {
-        $stmt = $this->db->prepare("UPDATE projects SET signoff_date = NOW() WHERE id = ?");
-        return $stmt->execute([$projectId]);
+        $stmt = $this->db->prepare("UPDATE projects SET 
+                pan_number = ?, 
+                gst_number = ?, 
+                client_signature_path = ?, 
+                signoff_date = NOW() 
+                WHERE id = ?");
+        return $stmt->execute([
+            $data['pan_number'] ?? null,
+            $data['gst_number'] ?? null,
+            $data['client_signature_path'] ?? null,
+            $projectId
+        ]);
+    }
+
+    public function getGroupId($cityId, $createdDate)
+    {
+        $sql = "SELECT group_no
+                FROM group_types
+                WHERE ? >= from_date
+                  AND (to_date IS NULL OR ? <= to_date)
+                  AND city_id = ?
+                LIMIT 1";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute([$createdDate, $createdDate, $cityId]);
+
+        $result = $stmt->fetch(PDO::FETCH_ASSOC);
+        return $result ? $result['group_no'] : null;
     }
 }

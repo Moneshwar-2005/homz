@@ -72,6 +72,7 @@ route('POST', '/api/project/confirm-booking', 'Sales/ProjectController@confirmBo
 
 // Client Public Booking Flow
 route('GET', '/client/booking/([a-f0-9]+)', 'Sales/ProjectController@showClientBookingForm');
+route('GET', '/client/proposal/([a-f0-9]+)', 'Sales/ProjectController@viewProposalPDF');
 route('POST', '/client/confirm-booking', 'Sales/ProjectController@handleClientSubmission');
 
 route('GET', '/api/project/get', 'Sales/ProjectController@apiGetProject');
@@ -79,11 +80,14 @@ route('GET', '/projects/view/([a-f0-9]+)', 'Sales/ProjectController@viewProject'
 route('POST', '/estimates/update-timeline-date', 'Sales/ProjectController@updateTimelineDate');
 route('POST', '/projects/documents/upload', 'Sales/ProjectController@saveDocument');
 route('POST', '/projects/documents/delete', 'Sales/ProjectController@deleteDocument');
+route('GET', '/projects/booking-form/([a-f0-9]+)', 'Sales/ProjectController@downloadBookingForm');
 route('POST', '/api/project/raise-request', 'Sales/RequestController@saveRaiseRequest');
 route('POST', '/api/project/update-request', 'Sales/RequestController@updateRequest');
 route('GET',  '/projects/requests', 'Sales/RequestController@requests');
 route('POST', '/api/project/update-request-status', 'Sales/RequestController@updateRequestStatus');
 route('POST', '/api/project/generate-timeline', 'Sales/ProjectController@generateTimeline');
+route('POST', '/api/project/save-timeline-steps', 'Sales/ProjectController@apiSaveProjectTimeline');
+route('POST', '/api/project/mark-estimate-current', 'Sales/ProjectController@markEstimateAsCurrent');
 
 route('GET',  '/estimates/add', 'Sales/EstimateController@create');
 route('GET',  '/estimates/view/([a-f0-9]+)', 'Sales/EstimateController@view');

@@ -169,4 +169,68 @@ class PdfService extends FPDF
             $this->Cell(0, 7, chr(149) . ' ' . ($comp['name'] ?? $comp), 0, 1, 'L');
         }
     }
+
+    public function generateBookingFormPdf($project, $estimate, $items, $complimentaries = [])
+    {
+        $this->project = $project;
+        $this->estimate = $estimate;
+        $this->items = $items;
+        $this->complimentaries = $complimentaries;
+
+        $this->AddPage();
+        $this->drawTitlePage();
+
+        $this->AddPage();
+        $this->drawSummaryTable();
+
+        if (!empty($this->complimentaries)) {
+            $this->drawComplimentaries();
+        }
+
+        // Add Signature and Details Page
+        $this->AddPage();
+        $this->drawSignoffDetails();
+
+        return $this->Output('S');
+    }
+
+    private function drawSignoffDetails()
+    {
+        $this->SetFont('Arial', 'B', 14);
+        $this->Cell(0, 10, 'Booking Confirmation & Terms', 0, 1, 'C');
+        $this->Ln(5);
+
+        $this->SetFont('Arial', 'B', 11);
+        $this->Cell(40, 8, 'PAN Number:', 0, 0);
+        $this->SetFont('Arial', '', 11);
+        $this->Cell(0, 8, strtoupper($this->project['pan_number'] ?? 'N/A'), 0, 1);
+
+        $this->SetFont('Arial', 'B', 11);
+        $this->Cell(40, 8, 'GST Number:', 0, 0);
+        $this->SetFont('Arial', '', 11);
+        $this->Cell(0, 8, strtoupper($this->project['gst_number'] ?? 'N/A'), 0, 1);
+
+        $this->SetFont('Arial', 'B', 11);
+        $this->Cell(40, 8, 'Sign-off Date:', 0, 0);
+        $this->SetFont('Arial', '', 11);
+        $this->Cell(0, 8, ($this->project['signoff_date'] && $this->project['signoff_date'] !== '0000-00-00') ? date('d-M-Y', strtotime($this->project['signoff_date'])) : date('d-M-Y'), 0, 1);
+
+        $this->Ln(15);
+        $this->SetFont('Arial', 'B', 12);
+        $this->Cell(0, 8, 'Customer Signature:', 0, 1);
+
+        $sigPath = $this->project['client_signature_path'] ?? null;
+        if ($sigPath && file_exists(__DIR__ . '/../../../' . $sigPath)) {
+            $this->Image(__DIR__ . '/../../../' . $sigPath, $this->GetX(), $this->GetY(), 60);
+        } else {
+            $this->SetFont('Arial', 'I', 10);
+            $this->Cell(0, 10, '(Digitally Signed)', 0, 1);
+        }
+
+        $this->Ln(40);
+        $this->SetFont('Arial', 'B', 11);
+        $this->Cell(0, 8, 'For Homzinterio Design Pvt Ltd', 0, 1, 'R');
+        $this->SetFont('Arial', '', 10);
+        $this->Cell(0, 6, 'Authorized Signatory', 0, 1, 'R');
+    }
 }

@@ -79,28 +79,45 @@ class ProjectController
 
         $employees = $this->service->getEmployees();
 
-        view('sales.projects.view', [
+        view('sales.projects.view', array_merge($employees, [
             'project'   => $project,
             'estimates' => $estimates,
             'timeline'  => $timeline,
             'documents' => $dashboard['documents'],
             'receipts'  => $dashboard['receipts'],
-            'employees' => $employees,
             'title'     => 'Project Dashboard - ' . $project['name']
-        ], 'app');
+        ]), 'app');
     }
 
     public function generateTimeline()
     {
         AuthMiddleware::check();
-        $projectId = $_POST['project_id'] ?? null;
+        $projectId = $_POST['project_id'] ?? $_GET['project_id'] ?? null;
         if ($projectId) {
-            $res = $this->service->generateProjectTimeline($projectId);
+            $res = $this->service->getProposedTimeline($projectId);
+            header('Content-Type: application/json');
+            echo json_encode(['success' => true, 'steps' => $res]);
+            exit;
+        }
+        http_response_code(400);
+        exit;
+    }
+
+    public function apiSaveProjectTimeline()
+    {
+        AuthMiddleware::check();
+        $projectId = $_POST['project_id'] ?? null;
+        $steps = $_POST['steps'] ?? [];
+
+        if ($projectId && !empty($steps)) {
+            $res = $this->service->saveProjectTimeline($projectId, $steps);
             header('Content-Type: application/json');
             echo json_encode(['success' => (bool)$res]);
             exit;
         }
+
         http_response_code(400);
+        echo json_encode(['success' => false, 'message' => 'Invalid data']);
         exit;
     }
 
@@ -109,11 +126,38 @@ class ProjectController
         AuthMiddleware::check();
         $id = $_POST['id'] ?? null;
         $date = $_POST['date'] ?? null;
+        $moms = $_POST['moms'] ?? null;
+        $comments = $_POST['delay_comments'] ?? null;
+        $cascade = isset($_POST['cascade']) && $_POST['cascade'] == '1';
+        $status = $_POST['status'] ?? 'pending';
+        $paidAmount = $_POST['paid_amount'] ?? null;
+        $isPaid = isset($_POST['is_paid']) && $_POST['is_paid'] == '1' ? 1 : 0;
+        $paymentDate = ($isPaid && !empty($_POST['payment_date'])) ? $_POST['payment_date'] : null;
 
         if ($id && $date) {
-            $res = $this->service->rescheduleTimelineStep($id, $date);
+            $files = [];
+            $uploadDir = "public/uploads/projects/";
+            if (!is_dir($uploadDir)) mkdir($uploadDir, 0777, true);
+
+            foreach (['file_2d', 'file_3d', 'file_material_list'] as $fileKey) {
+                if (!empty($_FILES[$fileKey]['name'])) {
+                    $ext = pathinfo($_FILES[$fileKey]['name'], PATHINFO_EXTENSION);
+                    $fileName = $fileKey . "_" . $id . "_" . time() . "." . $ext;
+                    $targetFile = $uploadDir . $fileName;
+                    if (move_uploaded_file($_FILES[$fileKey]['tmp_name'], $targetFile)) {
+                        $files[$fileKey] = $fileName;
+                    }
+                }
+            }
+
+            $res = $this->service->rescheduleTimelineStep($id, $date, $moms, $comments, $cascade, $status, $paidAmount, $isPaid, $paymentDate, $files);
+
             header('Content-Type: application/json');
-            echo json_encode(['success' => (bool)$res]);
+            if (is_array($res) && isset($res['error'])) {
+                echo json_encode(['success' => false, 'message' => $res['error']]);
+            } else {
+                echo json_encode(['success' => (bool)$res]);
+            }
             exit;
         }
 
@@ -253,12 +297,94 @@ class ProjectController
     public function handleClientSubmission()
     {
         $token = $_POST['booking_token'] ?? '';
-        $res = $this->service->handleClientBookingFinalization($token);
+        $res = $this->service->handleClientBookingFinalization($token, $_POST);
 
         if ($res['success']) {
             redirect("/client/booking/{$token}"); // Refresh to show success state
         } else {
             die($res['error'] ?? 'Submission failed.');
         }
+    }
+
+    public function viewProposalPDF($token)
+    {
+        $project = $this->service->getProjectByBookingToken($token);
+        if (!$project) {
+            die("Invalid or expired proposal link.");
+        }
+
+        $estimates = $this->service->getProjectEstimates($project['id']);
+        $bookingEstimate = null;
+        foreach ($estimates as $e) {
+            if ($e['status'] === 'booked') {
+                $bookingEstimate = $e;
+                break;
+            }
+        }
+
+        if (!$bookingEstimate) {
+            die("Proposal details not found.");
+        }
+
+        $items = $this->service->getEstimateItems($bookingEstimate['id']);
+        $complimentaries = $this->service->getProjectComplimentaryDetails($project['id']);
+
+        // Inject PdfService (or get from container if possible, but constructor is already handling it in Service)
+        // Wait, ProjectController doesn't have PdfService. ProjectService DOES.
+        // I should probably move the PDF generation logic to ProjectService and just return binary here.
+        // Actually, PdfService is a class, I can just instantiate it here or pass from Service.
+
+        $pdfService = new PdfService();
+        $pdfBinary = $pdfService->generateProposalPdf($project, $bookingEstimate, $items, $complimentaries);
+
+        header('Content-Type: application/pdf');
+        header('Content-Disposition: inline; filename="proposal_' . $project['project_reference'] . '.pdf"');
+        echo $pdfBinary;
+        exit;
+    }
+
+    public function markEstimateAsCurrent()
+    {
+        AuthMiddleware::check();
+        $estimateId = $_POST['estimate_id'] ?? null;
+        $projectId = $_POST['project_id'] ?? null;
+
+        if ($estimateId && $projectId) {
+            $res = $this->service->markEstimateAsCurrent($estimateId, $projectId);
+            header('Content-Type: application/json');
+            echo json_encode(['success' => (bool)$res]);
+            exit;
+        }
+
+        http_response_code(400);
+        exit;
+    }
+
+    public function downloadBookingForm($token)
+    {
+        $project = $this->service->getProjectByToken($token);
+        if (!$project) die("Project not found.");
+
+        $estimates = $this->service->getProjectEstimates($project['id']);
+        $bookingEstimate = null;
+        foreach ($estimates as $e) {
+            if ($e['status'] === 'booked') {
+                $bookingEstimate = $e;
+                break;
+            }
+        }
+
+        if (!$bookingEstimate) die("No confirmed booking found.");
+
+        $items = $this->service->getEstimateItems($bookingEstimate['id']);
+        $complimentaries = $this->service->getProjectComplimentaryDetails($project['id']);
+
+        $pdfService = new PdfService();
+        $pdfBinary = $pdfService->generateBookingFormPdf($project, $bookingEstimate, $items, $complimentaries);
+
+        header('Content-Type: application/pdf');
+        header('Content-Disposition: attachment; filename="Booking_Form_' . $project['project_reference'] . '.pdf"');
+        echo $pdfBinary;
+        exit;
     }
 }

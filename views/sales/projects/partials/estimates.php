@@ -46,7 +46,12 @@
             <?php else: ?>
                 <?php foreach ($estimates as $e): ?>
                     <tr>
-                        <td class="ps-3 fw-medium col-ref"><?= $e['quote_reference'] ?></td>
+                        <td class="ps-3 fw-medium col-ref">
+                            <?= $e['quote_reference'] ?>
+                            <?php if (!empty($e['is_current'])): ?>
+                                <span class="badge bg-primary ms-1" style="font-size: 0.6rem;">Current</span>
+                            <?php endif; ?>
+                        </td>
                         <td class="col-date"><?= date('d M Y', strtotime($e['proposal_date'])) ?></td>
                         <td class="col-value">₹<?= number_format($e['project_cost'] ?? 0) ?></td>
                         <td class="col-team">
@@ -76,6 +81,9 @@
                                     <li><a class="dropdown-item py-2" href="<?= BASE_PATH ?>/estimates/add?project=<?= $project['token'] ?>&source=<?= $e['token'] ?>"><i class="bi bi-copy me-2"></i> Revise</a></li>
                                     <li><a class="dropdown-item py-2" href="javascript:void(0)" onclick="showDiscountSummary(<?= htmlspecialchars(json_encode($e)) ?>)"><i class="bi bi-calculator me-2"></i> Highlights</a></li>
                                     <li><a class="dropdown-item py-2" href="javascript:void(0)" onclick="raiseRequestModal(<?= htmlspecialchars(json_encode($e)) ?>)"><i class="bi bi-megaphone me-2"></i> Raise Request</a></li>
+                                    <?php if (empty($e['is_current'])): ?>
+                                        <li><a class="dropdown-item py-2 text-primary" href="javascript:void(0)" onclick="markAsCurrent(<?= $e['id'] ?>)"><i class="bi bi-check-circle me-2"></i> Set as Current</a></li>
+                                    <?php endif; ?>
                                     <li>
                                         <hr class="dropdown-divider">
                                     </li>
@@ -102,6 +110,31 @@
 
     function downloadPDF(token) {
         alert('PDF Generation service will be integrated here.');
+    }
+
+    function markAsCurrent(estimateId) {
+        if (!confirm('Are you sure you want to set this estimate as current for timeline calculations?')) return;
+
+        const formData = new FormData();
+        formData.append('estimate_id', estimateId);
+        formData.append('project_id', '<?= $project['id'] ?>');
+
+        fetch('<?= BASE_PATH ?>/api/project/mark-estimate-current', {
+                method: 'POST',
+                body: formData
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) {
+                    location.reload();
+                } else {
+                    alert('Failed to update current estimate.');
+                }
+            })
+            .catch(err => {
+                console.error(err);
+                alert('Error updating current estimate.');
+            });
     }
 </script>
 

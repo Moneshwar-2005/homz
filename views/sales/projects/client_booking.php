@@ -113,26 +113,103 @@
 
     <div class="text-center mt-5">
         <?php if ($project['status'] === 'booked'): ?>
-            <div class="alert alert-info py-4 rounded-4">
-                <i class="bi bi-info-circle h3 d-block text-primary"></i>
-                <h4 class="fw-bold mt-3">Thank You!</h4>
-                <p class="mb-0">Your project has been confirmed and moved to the design phase. <br>Our team will contact you shortly for the next steps.</p>
+            <div class="alert alert-info py-4 rounded-4 shadow-sm border-0">
+                <i class="bi bi-check-circle-fill h1 d-block text-success mb-3"></i>
+                <h3 class="fw-bold mt-3">Booking Confirmed!</h3>
+                <p class="mb-4">Thank you! Your project has been confirmed and moved to the design phase. <br>Our team will contact you shortly for the next steps.</p>
+                <div class="d-flex justify-content-center gap-3">
+                    <a href="<?= BASE_PATH ?>/client/proposal/<?= $project['booking_token'] ?>" target="_blank" class="btn btn-outline-dark">
+                        <i class="bi bi-file-earmark-pdf me-1"></i> View Proposal
+                    </a>
+                </div>
             </div>
         <?php else: ?>
-            <form action="<?= BASE_PATH ?>/client/confirm-booking" method="POST">
+            <form action="<?= BASE_PATH ?>/client/confirm-booking" method="POST" id="bookingConfirmationForm">
                 <input type="hidden" name="booking_token" value="<?= $project['booking_token'] ?>">
+                <input type="hidden" name="signature" id="signature_input">
+
+                <div class="card shadow-sm border-0 mb-4 text-start">
+                    <div class="card-body p-4">
+                        <h5 class="fw-bold mb-4 border-bottom pb-2">Client Information</h5>
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold">PAN Card Number <span class="text-danger">*</span></label>
+                                <input type="text" name="pan_number" class="form-control text-uppercase" placeholder="ABCDE1234F" value="<?= htmlspecialchars($project['pan_number'] ?? '') ?>" required maxlength="10">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold">GST Number (Optional)</label>
+                                <input type="text" name="gst_number" class="form-control text-uppercase" placeholder="29XXXXX..." maxlength="15">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card shadow-sm border-0 mb-4 text-start">
+                    <div class="card-body p-4">
+                        <h5 class="fw-bold mb-3 border-bottom pb-2">Digital Signature <span class="text-danger">*</span></h5>
+                        <p class="text-muted small mb-3">Please sign inside the box below.</p>
+                        <div class="signature-wrapper border rounded bg-light" style="width: 100%; max-width: 500px; height: 200px; position: relative; margin: 0 auto;">
+                            <canvas id="signature-pad" style="width: 100%; height: 100%; cursor: crosshair;"></canvas>
+                        </div>
+                        <div class="text-center mt-2">
+                            <button type="button" class="btn btn-link btn-sm text-danger" id="clear_signature">Clear Signature</button>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="mb-4 d-flex justify-content-center">
-                    <div class="form-check text-start" style="max-width: 400px;">
+                    <div class="form-check text-start" style="max-width: 450px;">
                         <input class="form-check-input" type="checkbox" required id="termsCheck">
                         <label class="form-check-label small" for="termsCheck">
-                            I have reviewed the proposal and agree to the terms and conditions mentioned in the attached PDF proposal.
+                            I hereby confirm the details provided and agree to the terms and conditions mentioned in the <a href="<?= BASE_PATH ?>/client/proposal/<?= $project['booking_token'] ?>" target="_blank" class="fw-bold text-decoration-none">PDF proposal</a>.
                         </label>
                     </div>
                 </div>
-                <button type="submit" class="btn btn-dark btn-lg shadow">
-                    Confirm & Complete Booking <i class="bi bi-arrow-right ms-2"></i>
-                </button>
+
+                <div class="d-grid gap-2 d-md-block">
+                    <button type="submit" class="btn btn-dark btn-lg px-5 shadow rounded-pill">
+                        Confirm & Complete Booking <i class="bi bi-arrow-right ms-2"></i>
+                    </button>
+                </div>
             </form>
         <?php endif; ?>
     </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/signature_pad@4.0.0/dist/signature_pad.umd.min.js"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const canvas = document.getElementById('signature-pad');
+        if (canvas) {
+            const signaturePad = new SignaturePad(canvas, {
+                backgroundColor: 'rgba(255, 255, 255, 0)',
+                penColor: 'rgb(0, 0, 0)'
+            });
+
+            function resizeCanvas() {
+                const ratio = Math.max(window.devicePixelRatio || 1, 1);
+                canvas.width = canvas.offsetWidth * ratio;
+                canvas.height = canvas.offsetHeight * ratio;
+                canvas.getContext("2d").scale(ratio, ratio);
+                signaturePad.clear();
+            }
+
+            window.addEventListener("resize", resizeCanvas);
+            resizeCanvas();
+
+            document.getElementById('clear_signature').addEventListener('click', function() {
+                signaturePad.clear();
+            });
+
+            document.getElementById('bookingConfirmationForm').addEventListener('submit', function(e) {
+                if (signaturePad.isEmpty()) {
+                    e.preventDefault();
+                    alert("Please provide a signature.");
+                    return;
+                }
+                document.getElementById('signature_input').value = signaturePad.toDataURL();
+            });
+        }
+    });
+</script>
 </div>

@@ -51,11 +51,13 @@ foreach ($rows as $pc): ?>
                         </li>
                     <?php endif; ?>
 
-                    <li>
-                        <a class="dropdown-item py-2" href="javascript:void(0)" onclick="assignTeam('<?= $pc['token'] ?>')">
-                            <i class="bi bi-people me-2 text-secondary"></i> Assign Team
-                        </a>
-                    </li>
+                    <?php if ($pc['status'] === 'booked'): ?>
+                        <li>
+                            <a class="dropdown-item py-2" href="javascript:void(0)" onclick="assignTeam('<?= $pc['token'] ?>')">
+                                <i class="bi bi-people me-2 text-secondary"></i> Assign Team
+                            </a>
+                        </li>
+                    <?php endif; ?>
                     <li>
                         <hr class="dropdown-divider">
                     </li>

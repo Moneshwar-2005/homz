@@ -225,11 +225,11 @@ include __DIR__ . '/partials/modals/booking_details.php';
                 </div>
                 <div class="col-md-6">
                     <label class="form-label">Contact No <span class="text-danger">*</span></label>
-                    <input type="text" name="contact_no" id="proj_contact" class="form-control" required>
+                    <input type="text" name="contact_no" id="proj_contact" class="form-control" required maxlength="10" minlength="10" pattern="[0-9]{10}" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
                 </div>
                 <div class="col-md-6">
                     <label class="form-label">Alternate No</label>
-                    <input type="text" name="alternate_no" id="proj_alternate" class="form-control">
+                    <input type="text" name="alternate_no" id="proj_alternate" class="form-control" maxlength="10" minlength="10" pattern="[0-9]{10}" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
                 </div>
                 <div class="col-md-12">
                     <label class="form-label">Project Name</label>
@@ -298,31 +298,8 @@ include __DIR__ . '/partials/modals/booking_details.php';
                 </div>
 
                 <div class="col-md-6">
-                    <label class="form-label">Relationship Manager</label>
-                    <select name="relationship_manager" id="proj_rm" class="form-select">
-                        <option value="">Select RM</option>
-                        <?php foreach ($data['rms'] as $emp): ?>
-                            <option value="<?= $emp['employee_id'] ?>"><?= $emp['full_name'] ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-                <div class="col-md-6">
-                    <label class="form-label">Designer</label>
-                    <select name="designer" id="proj_designer" class="form-select">
-                        <option value="">Select Designer</option>
-                        <?php foreach ($data['designers'] as $emp): ?>
-                            <option value="<?= $emp['employee_id'] ?>"><?= $emp['full_name'] ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-                <div class="col-md-6">
-                    <label class="form-label">QC Member</label>
-                    <select name="qc_team_member_id" id="proj_qc" class="form-select">
-                        <option value="">Select QC</option>
-                        <?php foreach ($data['qc_leads'] as $emp): ?>
-                            <option value="<?= $emp['employee_id'] ?>"><?= $emp['full_name'] ?></option>
-                        <?php endforeach; ?>
-                    </select>
+                    <label class="form-label">Signoff Date</label>
+                    <input type="date" name="signoff_date" id="proj_signoff_date" class="form-control">
                 </div>
                 <div class="mt-4 border-top pt-3 d-grid">
                     <button type="submit" class="btn btn-dark">Save Project</button>
@@ -367,9 +344,6 @@ include __DIR__ . '/partials/modals/booking_details.php';
                 document.getElementById('proj_gst').value = data.gst_percentage || '';
                 document.getElementById('proj_booking_date').value = data.booking_date || '';
                 document.getElementById('proj_signoff_date').value = data.signoff_date || '';
-                document.getElementById('proj_rm').value = data.relationship_manager || '';
-                document.getElementById('proj_designer').value = data.designer || '';
-                document.getElementById('proj_qc').value = data.qc_team_member_id || '';
 
                 document.getElementById('projectOffcanvasLabel').innerText = 'Edit Project';
 

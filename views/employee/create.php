@@ -1,4 +1,3 @@
-
 <div class="pagetitle mb-4">
     <h1>Register Employee</h1>
     <nav>
@@ -22,25 +21,25 @@
                     <div class="col-sm-6">
                         <label class="form-label">Employee ID</label>
                         <input type="text"
-                               name="employee_id"
-                               class="form-control"
-                               required
-                               pattern="[A-Z0-9]+"
-                               minlength="3"
-                               maxlength="20"
-                               placeholder="EMP001"
-                               title="Only uppercase letters and numbers, no spaces">
+                            name="employee_id"
+                            class="form-control"
+                            required
+                            pattern="[A-Z0-9]+"
+                            minlength="3"
+                            maxlength="20"
+                            placeholder="EMP001"
+                            title="Only uppercase letters and numbers, no spaces">
                     </div>
 
                     <div class="col-sm-6">
                         <label class="form-label">Full Name</label>
                         <input type="text"
-                               name="full_name"
-                               class="form-control"
-                               required
-                               pattern="[A-Za-z ]{3,}"
-                               placeholder="John Doe"
-                               title="Only letters and spaces, minimum 3 characters">
+                            name="full_name"
+                            class="form-control"
+                            required
+                            pattern="[A-Za-z ]{3,}"
+                            placeholder="John Doe"
+                            title="Only letters and spaces, minimum 3 characters">
                     </div>
                 </div>
 
@@ -49,22 +48,24 @@
                     <div class="col-sm-6">
                         <label class="form-label">Official Email</label>
                         <input type="email"
-                               name="official_email"
-                               class="form-control"
-                               required
-                               placeholder="name@company.in">
+                            name="official_email"
+                            class="form-control"
+                            required
+                            placeholder="name@company.in">
                     </div>
 
                     <div class="col-sm-6">
                         <label class="form-label">Official Number</label>
                         <input type="text"
-                               name="official_number"
-                               class="form-control"
-                               required
-                               pattern="[6-9][0-9]{9}"
-                               maxlength="10"
-                               placeholder="10 digit mobile number"
-                               title="Enter a valid 10-digit mobile number">
+                            name="official_number"
+                            class="form-control"
+                            required
+                            pattern="[0-9]{10}"
+                            maxlength="10"
+                            minlength="10"
+                            oninput="this.value = this.value.replace(/[^0-9]/g, '')"
+                            placeholder="10 digit mobile number"
+                            title="Enter a valid 10-digit mobile number">
                     </div>
                 </div>
 
@@ -73,19 +74,19 @@
                     <div class="col-sm-4">
                         <label class="form-label">Date of Joining</label>
                         <input type="date"
-                               name="date_of_joining"
-                               class="form-control"
-                               required value="<?= date('Y-m-d') ?>">
+                            name="date_of_joining"
+                            class="form-control"
+                            required value="<?= date('Y-m-d') ?>">
                     </div>
 
                     <div class="col-sm-4">
                         <label class="form-label">Job Position</label>
                         <input type="text"
-                               name="job_position"
-                               class="form-control"
-                               required
-                               minlength="2"
-                               placeholder="Sales Executive">
+                            name="job_position"
+                            class="form-control"
+                            required
+                            minlength="2"
+                            placeholder="Sales Executive">
                     </div>
 
                     <div class="col-sm-4">
