@@ -43,9 +43,6 @@ class ProjectController
             exit;
         }
 
-        // Auto-generate timeline if missing
-        $this->service->generateProjectTimeline($project['id']);
-
         // Use repo/service directly for estimates? 
         // We need to fetch estimates to show them in the list.
         // ProjectService has injected EstimateRepository, so we can access it via a new wrapper method 
@@ -91,6 +88,20 @@ class ProjectController
             'employees' => $employees,
             'title'     => 'Project Dashboard - ' . $project['name']
         ], 'app');
+    }
+
+    public function generateTimeline()
+    {
+        AuthMiddleware::check();
+        $projectId = $_POST['project_id'] ?? null;
+        if ($projectId) {
+            $res = $this->service->generateProjectTimeline($projectId);
+            header('Content-Type: application/json');
+            echo json_encode(['success' => (bool)$res]);
+            exit;
+        }
+        http_response_code(400);
+        exit;
     }
 
     public function updateTimelineDate()
@@ -185,5 +196,69 @@ class ProjectController
 
         http_response_code(400);
         exit;
+    }
+
+    public function getBookingInfo()
+    {
+        AuthMiddleware::check();
+        $token = $_GET['token'] ?? '';
+        $res = $this->service->getBookingInfo($token);
+        header('Content-Type: application/json');
+        echo json_encode($res);
+        exit;
+    }
+
+    public function confirmBooking()
+    {
+        AuthMiddleware::check();
+        $res = $this->service->confirmBooking($_POST, $_FILES);
+        header('Content-Type: application/json');
+        echo json_encode($res);
+        exit;
+    }
+
+    public function showClientBookingForm($token)
+    {
+        $project = $this->service->getProjectByBookingToken($token);
+        if (!$project) {
+            die("Invalid or expired booking link.");
+        }
+
+        // Fetch estimates to find the one marked as 'booked'
+        $estimates = $this->service->getProjectEstimates($project['id']);
+        $bookingEstimate = null;
+        foreach ($estimates as $e) {
+            if ($e['status'] === 'booked') {
+                $bookingEstimate = $e;
+                break;
+            }
+        }
+
+        if (!$bookingEstimate) {
+            die("Booking details not found or not yet confirmed by admin.");
+        }
+
+        $items = $this->service->getEstimateItems($bookingEstimate['id']);
+        $complimentaries = $this->service->getProjectComplimentaryDetails($project['id']);
+
+        view('sales.projects.client_booking', [
+            'project' => $project,
+            'estimate' => $bookingEstimate,
+            'items' => $items,
+            'complimentaries' => $complimentaries,
+            'title' => 'Confirm Your Booking - Homzinterio'
+        ], 'empty'); // Use empty layout for client-facing public page
+    }
+
+    public function handleClientSubmission()
+    {
+        $token = $_POST['booking_token'] ?? '';
+        $res = $this->service->handleClientBookingFinalization($token);
+
+        if ($res['success']) {
+            redirect("/client/booking/{$token}"); // Refresh to show success state
+        } else {
+            die($res['error'] ?? 'Submission failed.');
+        }
     }
 }

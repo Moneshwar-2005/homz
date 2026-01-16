@@ -376,4 +376,55 @@ class EstimateRepository
         // For safety, preventing crash, but logic might be needed.
         return true;
     }
+
+    public function duplicateEstimate($estimateId, $newName = null)
+    {
+        $estimate = $this->getEstimateById($estimateId);
+        if (!$estimate) return false;
+
+        $items = $this->getEstimateItems($estimateId);
+
+        // Prepare new estimate data
+        unset($estimate['id']);
+        if ($newName) {
+            $estimate['quote_reference'] = $newName; // Temporary, saveEstimate will generate its own ref anyway
+        }
+        $estimate['status'] = 'draft';
+        $estimate['token'] = bin2hex(random_bytes(16));
+        $estimate['created_at'] = date('Y-m-d H:i:s');
+        $estimate['updated_at'] = date('Y-m-d H:i:s');
+
+        $newEstimateId = $this->saveEstimate($estimate);
+        if (!$newEstimateId) return false;
+
+        // Clone items
+        foreach ($items as $item) {
+            unset($item['id']);
+            $item['estimate_id'] = $newEstimateId;
+            $this->saveEstimateItem($item);
+        }
+
+        return $newEstimateId;
+    }
+
+    public function markBookingEstimate($estimateId, $projectId)
+    {
+        try {
+            $this->db->beginTransaction();
+
+            // 1. Mark selected estimate as 'booked'
+            $stmt = $this->db->prepare("UPDATE estimates SET status = 'booked' WHERE id = ?");
+            $stmt->execute([$estimateId]);
+
+            // 2. Mark all other estimates for this project as 'inactive'
+            $stmt = $this->db->prepare("UPDATE estimates SET status = 'inactive' WHERE customer_id = ? AND id != ?");
+            $stmt->execute([$projectId, $estimateId]);
+
+            $this->db->commit();
+            return true;
+        } catch (Exception $e) {
+            $this->db->rollBack();
+            return false;
+        }
+    }
 }

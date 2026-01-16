@@ -29,6 +29,13 @@ class ProjectRepository
         return $stmt->fetch(PDO::FETCH_ASSOC);
     }
 
+    public function getProjectByBookingToken($token)
+    {
+        $stmt = $this->db->prepare("SELECT * FROM projects WHERE booking_token = ?");
+        $stmt->execute([$token]);
+        return $stmt->fetch(PDO::FETCH_ASSOC);
+    }
+
     public function getProjectById($id)
     {
         $stmt = $this->db->prepare("SELECT * FROM projects WHERE id = ?");
@@ -128,29 +135,10 @@ class ProjectRepository
             $data['customer_id'],
             $data['title'],
             $data['file_path'],
-        ]); // Missing uploaded_by in array? Wait, previous code had 3 params in execute but query has 4?
-        // Checking original code:
-        // 291: "INSERT INTO project_documents (customer_id, title, file_path, uploaded_by) VALUES (?, ?, ?, ?)"
-        // 292: return $stmt->execute([
-        // 293:     $data['customer_id'],
-        // 294:     $data['title'],
-        // 295:     $data['file_path'],
-        // 296: ]);
-        // The original code has a BUG! It has 4 placeholders but passes 3 params.
-        // It should match. I will fix it here by checking if 'uploaded_by' is in data, or use Auth::user()->id.
-    }
-
-    // Fixed saveDocument to actually match placeholders
-    public function saveDocumentFixed($data)
-    {
-        $stmt = $this->db->prepare("INSERT INTO project_documents (customer_id, title, file_path, uploaded_by) VALUES (?, ?, ?, ?)");
-        return $stmt->execute([
-            $data['customer_id'],
-            $data['title'],
-            $data['file_path'],
-            $data['uploaded_by'] ?? Auth::user()->id
+            $data['uploaded_by'] ?? ($_SESSION['user_id'] ?? 0)
         ]);
     }
+
 
 
     public function getDocumentById($id)
@@ -212,6 +200,18 @@ class ProjectRepository
         return $this->db->query("SELECT * FROM complimentaries ORDER BY name ASC")->fetchAll(PDO::FETCH_ASSOC);
     }
 
+    public function getProjectComplimentaryDetails($customer_id): array
+    {
+        $stmt = $this->db->prepare("
+            SELECT c.* 
+            FROM project_complimentaries pc
+            JOIN complimentaries c ON pc.complimentary_id = c.id
+            WHERE pc.customer_id = ?
+        ");
+        $stmt->execute([$customer_id]);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
     public function getProjectComplimentaries($customer_id): array
     {
         $stmt = $this->db->prepare("SELECT complimentary_id FROM project_complimentaries WHERE customer_id = ?");
@@ -229,5 +229,34 @@ class ProjectRepository
             $stmt->execute([$customer_id, $cid]);
         }
         return true;
+    }
+
+    public function saveBookingData($projectId, $data)
+    {
+        $sql = "UPDATE projects SET 
+                booking_date = ?, 
+                designer = ?, 
+                payment_proof_path = ?, 
+                plan_pdf_path = ?,
+                booking_token = ?,
+                proposal_pdf_path = ?,
+                status = 'booked'
+                WHERE id = ?";
+        $stmt = $this->db->prepare($sql);
+        return $stmt->execute([
+            $data['booking_date'],
+            $data['designer_id'],
+            $data['payment_proof_path'],
+            $data['plan_pdf_path'],
+            $data['booking_token'],
+            $data['proposal_pdf_path'],
+            $projectId
+        ]);
+    }
+
+    public function finalizeClientSignoff($projectId)
+    {
+        $stmt = $this->db->prepare("UPDATE projects SET signoff_date = NOW() WHERE id = ?");
+        return $stmt->execute([$projectId]);
     }
 }

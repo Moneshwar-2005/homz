@@ -12,10 +12,10 @@ class AuthService
 
     /* ======================
        LOGIN
-    ======================= */ 
+    ======================= */
 
     public function login(string $email, string $password): bool
-    { 
+    {
         $user = $this->repo->findActiveByEmail($email);
 
         if (!$user) return false;
@@ -66,5 +66,16 @@ class AuthService
         $this->repo->updatePassword((int)$user->id, $hash);
 
         return true;
+    }
+
+    public function changePassword($userId, $newPassword): array
+    {
+        $user = $this->repo->findById($userId);
+        if (!$user) return ['success' => false, 'message' => 'User not found'];
+
+        $hash = password_hash($newPassword, PASSWORD_BCRYPT);
+        $this->repo->updatePassword($userId, $hash);
+
+        return ['success' => true, 'message' => 'Password updated successfully'];
     }
 }

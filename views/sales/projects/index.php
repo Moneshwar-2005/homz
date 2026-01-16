@@ -117,6 +117,7 @@ $tableConfig = [
 include __DIR__ . '/../../components/advanced-table.php';
 include __DIR__ . '/partials/modals/assign_team.php';
 include __DIR__ . '/partials/modals/change_status.php';
+include __DIR__ . '/partials/modals/booking_details.php';
 
 ?>
 <script>

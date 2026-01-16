@@ -7,7 +7,7 @@ class UserRepository
     {
         $this->db = Database::getConnection();
     }
- 
+
     /* ====================== 
        LOGIN
     ======================= */
@@ -23,6 +23,14 @@ class UserRepository
         $stmt->execute([$email]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
 
+        return $row ? $this->mapToModel($row) : null;
+    }
+
+    public function findById(int $id): ?User
+    {
+        $stmt = $this->db->prepare("SELECT * FROM users WHERE id = ? LIMIT 1");
+        $stmt->execute([$id]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
         return $row ? $this->mapToModel($row) : null;
     }
 

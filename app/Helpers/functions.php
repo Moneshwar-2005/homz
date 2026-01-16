@@ -105,3 +105,11 @@ if (!function_exists('indian_number_format')) {
         return $formatted;
     }
 }
+
+if (!function_exists('send_email')) {
+    function send_email($to, $subject, $body, $attachments = [])
+    {
+        $mailService = new MailService();
+        return $mailService->sendEmail($to, $subject, $body, $attachments);
+    }
+}

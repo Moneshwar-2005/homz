@@ -70,7 +70,9 @@
                                 <button class="btn btn-sm btn-light border" type="button" data-bs-toggle="dropdown"><i class="bi bi-three-dots-vertical"></i></button>
                                 <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0">
                                     <li><a class="dropdown-item py-2" href="<?= BASE_PATH ?>/estimates/view/<?= $e['token'] ?>"><i class="bi bi-eye me-2"></i> View</a></li>
-                                    <li><a class="dropdown-item py-2" href="<?= BASE_PATH ?>/estimates/edit/<?= $e['token'] ?>"><i class="bi bi-pencil me-2"></i> Edit</a></li>
+                                    <?php if ($e['status'] !== 'booked'): ?>
+                                        <li><a class="dropdown-item py-2" href="<?= BASE_PATH ?>/estimates/edit/<?= $e['token'] ?>"><i class="bi bi-pencil me-2"></i> Edit</a></li>
+                                    <?php endif; ?>
                                     <li><a class="dropdown-item py-2" href="<?= BASE_PATH ?>/estimates/add?project=<?= $project['token'] ?>&source=<?= $e['token'] ?>"><i class="bi bi-copy me-2"></i> Revise</a></li>
                                     <li><a class="dropdown-item py-2" href="javascript:void(0)" onclick="showDiscountSummary(<?= htmlspecialchars(json_encode($e)) ?>)"><i class="bi bi-calculator me-2"></i> Highlights</a></li>
                                     <li><a class="dropdown-item py-2" href="javascript:void(0)" onclick="raiseRequestModal(<?= htmlspecialchars(json_encode($e)) ?>)"><i class="bi bi-megaphone me-2"></i> Raise Request</a></li>

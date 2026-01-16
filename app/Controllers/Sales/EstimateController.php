@@ -67,6 +67,10 @@ class EstimateController
             die("Estimate not found");
         }
 
+        if ($estimate['status'] === 'booked') {
+            die("This estimate is booked and locked from editing.");
+        }
+
         $project = $this->projectService->getProjectById($estimate['customer_id']);
         $items = $this->service->getEstimateItems($estimate['id']);
 
@@ -91,6 +95,10 @@ class EstimateController
             die("Estimate not found");
         }
 
+        if ($estimate['status'] === 'booked') {
+            die("This estimate is booked and locked from editing.");
+        }
+
         $project = $this->projectService->getProjectById($estimate['customer_id']);
         $items = $this->service->getEstimateItems($estimate['id']);
 
@@ -112,6 +120,10 @@ class EstimateController
 
         if (!$estimate) {
             die("Estimate not found");
+        }
+
+        if ($estimate['status'] === 'booked') {
+            die("This estimate is booked and locked from editing.");
         }
 
         $project = $this->projectService->getProjectById($estimate['customer_id']);

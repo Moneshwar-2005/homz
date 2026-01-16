@@ -131,7 +131,9 @@ if (!empty($projectComplimentaries)) {
         </div>
         <div>
             <a href="<?= BASE_PATH ?>/estimates/download/<?= $estimate['token'] ?>" target="_blank" class="btn btn-sm btn-secondary me-2"><i class="bi bi-file-earmark-pdf me-1"></i> PDF</a>
-            <a href="<?= BASE_PATH ?>/estimates/edit/<?= $estimate['token'] ?>" class="btn btn-sm btn-dark"><i class="bi bi-pencil me-1"></i> Edit</a>
+            <?php if ($estimate['status'] !== 'booked'): ?>
+                <a href="<?= BASE_PATH ?>/estimates/edit/<?= $estimate['token'] ?>" class="btn btn-sm btn-dark"><i class="bi bi-pencil me-1"></i> Edit</a>
+            <?php endif; ?>
         </div>
     </div>
 </div>
@@ -166,7 +168,7 @@ if (!empty($projectComplimentaries)) {
                         <div class="info-item">
                             <span class="info-label">Special Discount</span>
                             <span class="info-value"><?= $specialDisc ?>%</span>
-                            <?php if ($canEditSpecialDiscount && $addeditable && $editable): ?>
+                            <?php if ($canEditSpecialDiscount && $addeditable && $editable && $estimate['status'] !== 'booked'): ?>
                                 <button class="btn btn-sm btn-link text-warning p-0 ms-2"
                                     onclick="openDiscountModal('Special Discount', <?= $specialDisc ?>, 'special_discount', <?= $project['id'] ?>);event.stopPropagation();">
                                     <i class="bi bi-pencil-square"></i>
@@ -184,19 +186,19 @@ if (!empty($projectComplimentaries)) {
                             <div id="addDiscounts" class="d-none ps-3 small bg-light p-2 rounded">
                                 <div class="d-flex justify-content-between align-items-center mb-1">
                                     <span>Default: <?= $addDisc ?>%</span>
-                                    <?php if ($canEditDefaultDiscount && $addeditable && $editable): ?>
+                                    <?php if ($canEditDefaultDiscount && $addeditable && $editable && $estimate['status'] !== 'booked'): ?>
                                         <button class="btn btn-sm btn-link text-warning p-0" onclick="openDiscountModal('Default Discount', <?= $addDisc ?>, 'additional_discount', <?= $project['id'] ?>);"><i class="bi bi-pencil-square"></i></button>
                                     <?php endif; ?>
                                 </div>
                                 <div class="d-flex justify-content-between align-items-center mb-1">
                                     <span>Branch Head: <?= $estimate['branch_additional_discount'] ?? 0 ?>%</span>
-                                    <?php if ($canEditBranchDiscount && $addeditable && $editable): ?>
+                                    <?php if ($canEditBranchDiscount && $addeditable && $editable && $estimate['status'] !== 'booked'): ?>
                                         <button class="btn btn-sm btn-link text-warning p-0" onclick="openDiscountModal('Branch Head Discount', <?= $estimate['branch_additional_discount'] ?? 0 ?>, 'branch_additional_discount', <?= $project['id'] ?>);"><i class="bi bi-pencil-square"></i></button>
                                     <?php endif; ?>
                                 </div>
                                 <div class="d-flex justify-content-between align-items-center">
                                     <span>RM: <?= $estimate['rm_additional_discount'] ?? 0 ?>%</span>
-                                    <?php if ($canEditRmDiscount && $addeditable && $editable): ?>
+                                    <?php if ($canEditRmDiscount && $addeditable && $editable && $estimate['status'] !== 'booked'): ?>
                                         <button class="btn btn-sm btn-link text-warning p-0" onclick="openDiscountModal('RM Discount', <?= $estimate['rm_additional_discount'] ?? 0 ?>, 'rm_additional_discount', <?= $project['id'] ?>);"><i class="bi bi-pencil-square"></i></button>
                                     <?php endif; ?>
                                 </div>
@@ -209,7 +211,7 @@ if (!empty($projectComplimentaries)) {
             <div class="card border-0 shadow-sm">
                 <div class="card-header bg-white">
                     Complimentaries
-                    <?php if ($canEditComplimentaries && $addeditable && $editable): ?>
+                    <?php if ($canEditComplimentaries && $addeditable && $editable && $estimate['status'] !== 'booked'): ?>
                         <button class="btn btn-link text-warning btn-sm float-end p-0" data-bs-toggle="modal" data-bs-target="#complimentaryModal"><i class="bi bi-pencil-square"></i></button>
                     <?php endif; ?>
                 </div>

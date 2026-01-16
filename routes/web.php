@@ -48,6 +48,8 @@ route('GET',  '/dashboard', 'DashboardController@index');
 route('GET', '/notifications/read', 'NotificationController@read');
 route('GET',  '/forgot-password', 'AuthController@forgotForm');
 route('POST', '/forgot-password', 'AuthController@sendResetLink');
+route('GET',  '/change-password', 'AuthController@changePasswordForm');
+route('POST', '/update-password', 'AuthController@updatePassword');
 
 route('GET',  '/reset-password', 'AuthController@resetForm');
 route('POST', '/reset-password', 'AuthController@resetPassword');
@@ -65,6 +67,12 @@ route('POST', '/api/project/timeline/save', 'Sales/ProjectController@saveTimelin
 route('POST', '/api/project/receipt/save', 'Sales/ProjectController@saveReceipt');
 route('POST', '/api/project/document/save', 'Sales/ProjectController@saveDocument');
 route('POST', '/api/project/update-status', 'Sales/ProjectController@updateStatus');
+route('GET',  '/api/project/get-booking-info', 'Sales/ProjectController@getBookingInfo');
+route('POST', '/api/project/confirm-booking', 'Sales/ProjectController@confirmBooking');
+
+// Client Public Booking Flow
+route('GET', '/client/booking/([a-f0-9]+)', 'Sales/ProjectController@showClientBookingForm');
+route('POST', '/client/confirm-booking', 'Sales/ProjectController@handleClientSubmission');
 
 route('GET', '/api/project/get', 'Sales/ProjectController@apiGetProject');
 route('GET', '/projects/view/([a-f0-9]+)', 'Sales/ProjectController@viewProject');
@@ -75,6 +83,7 @@ route('POST', '/api/project/raise-request', 'Sales/RequestController@saveRaiseRe
 route('POST', '/api/project/update-request', 'Sales/RequestController@updateRequest');
 route('GET',  '/projects/requests', 'Sales/RequestController@requests');
 route('POST', '/api/project/update-request-status', 'Sales/RequestController@updateRequestStatus');
+route('POST', '/api/project/generate-timeline', 'Sales/ProjectController@generateTimeline');
 
 route('GET',  '/estimates/add', 'Sales/EstimateController@create');
 route('GET',  '/estimates/view/([a-f0-9]+)', 'Sales/EstimateController@view');

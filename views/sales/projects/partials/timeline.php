@@ -1,8 +1,20 @@
 <div class="row">
     <div class="col-12">
         <?php if (empty($timeline)): ?>
-            <div class="alert alert-info py-3">
-                <i class="bi bi-info-circle me-2"></i> Timeline will be generated once the project budget is defined.
+            <div class="alert alert-info py-4 text-center border-0 shadow-sm rounded-4">
+                <i class="bi bi-calendar-check h1 d-block text-primary mb-3"></i>
+                <h5 class="fw-bold">No Timeline Generated</h5>
+                <p class="text-muted mb-4">The project schedule hasn't been created yet. You can generate it based on the current project budget.</p>
+
+                <?php if (PermissionService::hasAction('projects.add')): ?>
+                    <button class="btn btn-primary px-4 py-2 fw-bold" onclick="generateTimeline()">
+                        <i class="bi bi-magic me-2"></i> Generate Project Timeline
+                    </button>
+                <?php else: ?>
+                    <span class="badge bg-light text-dark border p-2">
+                        <i class="bi bi-lock-fill me-1"></i> Contact Admin to generate timeline
+                    </span>
+                <?php endif; ?>
             </div>
         <?php else: ?>
             <div class="timeline-container">
@@ -113,6 +125,30 @@ include __DIR__ . '/../../../components/modal.php';
                         });
                 });
             }
+
+            window.generateTimeline = function() {
+                if (!confirm('Are you sure you want to generate the timeline? This will create scheduled steps based on the project budget.')) return;
+
+                const formData = new FormData();
+                formData.append('project_id', '<?= $project['id'] ?>');
+
+                fetch('<?= BASE_PATH ?>/api/project/generate-timeline', {
+                        method: 'POST',
+                        body: formData
+                    })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            location.reload();
+                        } else {
+                            alert('Failed to generate timeline. Please ensure the project has an active estimate.');
+                        }
+                    })
+                    .catch(error => {
+                        console.error('Error:', error);
+                        alert('An error occurred while generating the timeline.');
+                    });
+            };
         }
     });
 </script>

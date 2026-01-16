@@ -1,20 +1,24 @@
 <?php
 
-class AuthController {
+class AuthController
+{
     private $service;
 
-    public function __construct(AuthService $service) { 
+    public function __construct(AuthService $service)
+    {
         $this->service = $service;
     }
 
-    public function loginForm() { 
+    public function loginForm()
+    {
         if (isset($_SESSION['user_id'])) {
             redirect('/dashboard');
         }
         view('auth.login');
     }
 
-    public function login() {
+    public function login()
+    {
         $email = $_POST['email'] ?? '';
         $pass  = $_POST['password'] ?? '';
 
@@ -25,12 +29,13 @@ class AuthController {
         redirect('/');
     }
 
-    public function logout() {
+    public function logout()
+    {
         $this->service->logout();
         redirect('/');
     }
     public function forgotForm()
-    { 
+    {
         view('auth.forgot_password');
     }
 
@@ -62,5 +67,33 @@ class AuthController {
         }
 
         redirect('/');
+    }
+
+    public function changePasswordForm()
+    {
+        AuthMiddleware::check();
+        view('auth.change_password', ['title' => 'Change Password'], 'app');
+    }
+
+    public function updatePassword()
+    {
+        AuthMiddleware::check();
+        $newPassword = $_POST['new_password'] ?? '';
+        $confirmPassword = $_POST['confirm_password'] ?? '';
+
+        if ($newPassword !== $confirmPassword) {
+            $_SESSION['error'] = "New passwords do not match";
+            redirect('/change-password');
+        }
+
+        $res = $this->service->changePassword($_SESSION['user_id'], $newPassword);
+
+        if ($res['success']) {
+            $_SESSION['success'] = $res['message'];
+            redirect('/dashboard');
+        } else {
+            $_SESSION['error'] = $res['message'];
+            redirect('/change-password');
+        }
     }
 }

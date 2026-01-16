@@ -123,3 +123,16 @@ h6 {
     visibility: visible;
     opacity: 1;
 }
+
+/* Global Reset for List Markers */
+ul,
+ol,
+li {
+    list-style: none !important;
+    list-style-type: none !important;
+}
+
+li::marker {
+    display: none !important;
+    content: none !important;
+}
