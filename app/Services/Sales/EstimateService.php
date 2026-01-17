@@ -247,4 +247,14 @@ class EstimateService
     {
         return $this->repo->getGroupId($cityId, $createdDate);
     }
+
+    public function getUserBranches($slug)
+    {
+        return $this->repo->getUserBranches($slug);
+    }
+
+    public function getUserCities($slug)
+    {
+        return $this->repo->getUserCities($slug);
+    }
 }

@@ -46,7 +46,7 @@
                             <div class="col-6">
                                 <div class="form-check">
                                     <input class="form-check-input branch-scope-checkbox" type="checkbox" name="selected_branches[]" value="<?= $b['id'] ?>" id="scope_branch_<?= $b['id'] ?>" form="permissionsForm">
-                                    <label class="form-check-label small" for="scope_branch_<?= $b['id'] ?>"><?= htmlspecialchars($b['name']) ?></label>
+                                    <label class="form-check-label small" for="scope_branch_<?= $b['id'] ?>"><?= htmlspecialchars($b['branch_name']) ?></label>
                                 </div>
                             </div>
                         <?php endforeach; ?>

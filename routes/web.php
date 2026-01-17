@@ -45,6 +45,7 @@ route('GET',  '/',         'AuthController@loginForm');
 route('POST', '/login',    'AuthController@login');
 route('GET',  '/logout',   'AuthController@logout');
 route('GET',  '/dashboard', 'DashboardController@index');
+route('GET',  '/dashboard/analytics', 'DashboardController@projectAnalytics');
 route('GET', '/notifications/read', 'NotificationController@read');
 route('GET',  '/forgot-password', 'AuthController@forgotForm');
 route('POST', '/forgot-password', 'AuthController@sendResetLink');
@@ -88,6 +89,7 @@ route('POST', '/api/project/update-request-status', 'Sales/RequestController@upd
 route('POST', '/api/project/generate-timeline', 'Sales/ProjectController@generateTimeline');
 route('POST', '/api/project/save-timeline-steps', 'Sales/ProjectController@apiSaveProjectTimeline');
 route('POST', '/api/project/mark-estimate-current', 'Sales/ProjectController@markEstimateAsCurrent');
+route('GET',  '/sales/designer-availability', 'Sales/EstimateController@designerAvailability');
 
 route('GET',  '/estimates/add', 'Sales/EstimateController@create');
 route('GET',  '/estimates/view/([a-f0-9]+)', 'Sales/EstimateController@view');

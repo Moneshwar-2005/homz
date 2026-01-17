@@ -12,8 +12,11 @@ ob_start(); ?>
     <label class="form-label small fw-bold">Relationship Manager</label>
     <select name="relationship_manager" id="assign_rm" class="form-select">
         <option value="">Select RM</option>
-        <?php foreach ($rms as $emp): ?>
-            <option value="<?= $emp['employee_id'] ?>" data-city-id="<?= $emp['city_id'] ?>" data-branch-id="<?= $emp['branch_id'] ?>"><?= $emp['full_name'] ?></option>
+        <?php foreach ($rms as $emp):
+            $w = $emp['workload'];
+            $label = "{$emp['full_name']} ({$w['active']}A, {$w['hold']}H, {$w['booked']}B)";
+        ?>
+            <option value="<?= $emp['employee_id'] ?>" data-city-id="<?= $emp['city_id'] ?>" data-branch-id="<?= $emp['branch_id'] ?>"><?= $label ?></option>
         <?php endforeach; ?>
     </select>
 </div>
@@ -21,8 +24,11 @@ ob_start(); ?>
     <label class="form-label small fw-bold">Designer</label>
     <select name="designer" id="assign_designer" class="form-select">
         <option value="">Select Designer</option>
-        <?php foreach ($designers as $emp): ?>
-            <option value="<?= $emp['employee_id'] ?>" data-city-id="<?= $emp['city_id'] ?>" data-branch-id="<?= $emp['branch_id'] ?>"><?= $emp['full_name'] ?></option>
+        <?php foreach ($designers as $emp):
+            $w = $emp['workload'];
+            $label = "{$emp['full_name']} ({$w['active']}A, {$w['hold']}H, {$w['booked']}B)";
+        ?>
+            <option value="<?= $emp['employee_id'] ?>" data-city-id="<?= $emp['city_id'] ?>" data-branch-id="<?= $emp['branch_id'] ?>"><?= $label ?></option>
         <?php endforeach; ?>
     </select>
 </div>
@@ -30,8 +36,11 @@ ob_start(); ?>
     <label class="form-label small fw-bold">QC Lead</label>
     <select name="qc_team_member_id" id="assign_qc" class="form-select">
         <option value="">Select QC</option>
-        <?php foreach ($qc_leads as $emp): ?>
-            <option value="<?= $emp['employee_id'] ?>" data-city-id="<?= $emp['city_id'] ?>" data-branch-id="<?= $emp['branch_id'] ?>"><?= $emp['full_name'] ?></option>
+        <?php foreach ($qc_leads as $emp):
+            $w = $emp['workload'];
+            $label = "{$emp['full_name']} ({$w['active']}A, {$w['hold']}H, {$w['booked']}B)";
+        ?>
+            <option value="<?= $emp['employee_id'] ?>" data-city-id="<?= $emp['city_id'] ?>" data-branch-id="<?= $emp['branch_id'] ?>"><?= $label ?></option>
         <?php endforeach; ?>
     </select>
 </div>

@@ -92,12 +92,27 @@ $isBooked = ($project['status'] === 'booked') || (!empty($project['booking_date'
                             <?php endif; ?>
                         </div>
 
+                        <?php
+                        $getWorkloadLabel = function ($id, $list) {
+                            foreach ($list as $emp) {
+                                if ($emp['employee_id'] == $id) {
+                                    $w = $emp['workload'];
+                                    return "({$w['active']}A, {$w['hold']}H, {$w['booked']}B)";
+                                }
+                            }
+                            return '';
+                        };
+                        ?>
+
                         <div class="d-flex align-items-center mb-3">
                             <div class="avatar rounded-circle bg-primary bg-opacity-10 text-primary d-flex align-items-center justify-content-center fw-bold small flex-shrink-0" style="width: 36px; height: 36px;">
                                 <?= substr($project['rm_name'] ?? 'U', 0, 1) ?>
                             </div>
                             <div class="ms-3 overflow-hidden">
-                                <div class="small fw-bold text-dark text-truncate"><?= $project['rm_name'] ?: 'No Manager' ?></div>
+                                <div class="small fw-bold text-dark text-truncate">
+                                    <?= $project['rm_name'] ?: 'No Manager' ?>
+                                    <span class="text-muted fw-normal ms-1" style="font-size: 0.7rem;"><?= $getWorkloadLabel($project['relationship_manager'], $rms) ?></span>
+                                </div>
                                 <div class="text-muted small" style="font-size: 0.75rem;">Relationship Manager</div>
                             </div>
                         </div>
@@ -107,7 +122,10 @@ $isBooked = ($project['status'] === 'booked') || (!empty($project['booking_date'
                                 <?= substr($project['designer_name'] ?? 'U', 0, 1) ?>
                             </div>
                             <div class="ms-3 overflow-hidden">
-                                <div class="small fw-bold text-dark text-truncate"><?= $project['designer_name'] ?: 'No Designer' ?></div>
+                                <div class="small fw-bold text-dark text-truncate">
+                                    <?= $project['designer_name'] ?: 'No Designer' ?>
+                                    <span class="text-muted fw-normal ms-1" style="font-size: 0.7rem;"><?= $getWorkloadLabel($project['designer'], $designers) ?></span>
+                                </div>
                                 <div class="text-muted small" style="font-size: 0.75rem;">Designer</div>
                             </div>
                         </div>
@@ -117,7 +135,10 @@ $isBooked = ($project['status'] === 'booked') || (!empty($project['booking_date'
                                 <?= substr($project['qc_name'] ?? 'U', 0, 1) ?>
                             </div>
                             <div class="ms-3 overflow-hidden">
-                                <div class="small fw-bold text-dark text-truncate"><?= $project['qc_name'] ?: 'No QC Lead' ?></div>
+                                <div class="small fw-bold text-dark text-truncate">
+                                    <?= $project['qc_name'] ?: 'No QC Lead' ?>
+                                    <span class="text-muted fw-normal ms-1" style="font-size: 0.7rem;"><?= $getWorkloadLabel($project['qc_team_member_id'], $qc_leads) ?></span>
+                                </div>
                                 <div class="text-muted small" style="font-size: 0.75rem;">QC Lead</div>
                             </div>
                         </div>

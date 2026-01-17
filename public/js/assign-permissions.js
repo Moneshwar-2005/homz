@@ -20,7 +20,7 @@ function toggleSubs(id) {
 
 function toggleScopeInputs() {
   const scopeEl = document.querySelector(
-    'input[name="load_scope_type"]:checked'
+    'input[name="load_scope_type"]:checked',
   );
   if (!scopeEl) return;
   const scope = scopeEl.value;
@@ -163,8 +163,13 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       if (currentUserUserId && userCities && userBranches) {
-        const cities = userCities[currentUserUserId] || [];
-        const branches = userBranches[currentUserUserId] || [];
+        // userCities is { userId: { subId: [cityId, ...] } }
+        const cityObj = userCities[currentUserUserId] || {};
+        const branchObj = userBranches[currentUserUserId] || {};
+
+        // Flatten all scoped cities/branches for the shared modal inputs
+        const cities = Object.values(cityObj).flat();
+        const branches = Object.values(branchObj).flat();
 
         if (cities.length > 0) {
           const scopeCity = document.getElementById("scopeCity");
@@ -191,7 +196,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const page = p.dataset.page;
         const hasSub =
           document.querySelectorAll(
-            `.sub-checkbox[data-page="${page}"]:checked`
+            `.sub-checkbox[data-page="${page}"]:checked`,
           ).length > 0;
         if (hasSub) p.checked = true;
       });
@@ -220,7 +225,7 @@ document.addEventListener("DOMContentLoaded", () => {
           parseInt(s.value),
           subName,
           isCityScope,
-          isBranchScope
+          isBranchScope,
         );
       }
     };
@@ -232,7 +237,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (pageCb)
         pageCb.checked =
           document.querySelectorAll(
-            `.sub-checkbox[data-page="${page}"]:checked`
+            `.sub-checkbox[data-page="${page}"]:checked`,
           ).length > 0;
     };
 

@@ -16,8 +16,11 @@ ob_start(); ?>
         <label class="form-label small fw-bold">Select Designer <span class="text-danger">*</span></label>
         <select name="designer_id" id="book_designer" class="form-select" required>
             <option value="">Select Designer</option>
-            <?php foreach ($designers as $emp): ?>
-                <option value="<?= $emp['employee_id'] ?>" data-city-id="<?= $emp['city_id'] ?>" data-branch-id="<?= $emp['branch_id'] ?>"><?= $emp['full_name'] ?></option>
+            <?php foreach ($designers as $emp):
+                $w = $emp['workload'];
+                $label = "{$emp['full_name']} ({$w['active']}A, {$w['hold']}H, {$w['booked']}B)";
+            ?>
+                <option value="<?= $emp['employee_id'] ?>" data-city-id="<?= $emp['city_id'] ?>" data-branch-id="<?= $emp['branch_id'] ?>"><?= $label ?></option>
             <?php endforeach; ?>
         </select>
     </div>

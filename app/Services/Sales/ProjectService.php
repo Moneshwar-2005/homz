@@ -112,11 +112,32 @@ class ProjectService
 
     public function getEmployees(): array
     {
+        $rms = $this->empRepo->getEmployeesByPositions(['Relationship Manager']);
+        $designers = $this->empRepo->getEmployeesByPositions(['Interior Designer']);
+        $qcLeads = $this->empRepo->getEmployeesByPositions(['QC', '2D Designer']);
+
+        $allEmployees = array_merge($rms, $designers, $qcLeads);
+        $empIds = array_unique(array_column($allEmployees, 'employee_id'));
+        $workloads = $this->repo->getEmployeeWorkload($empIds);
+
+        $attachWorkload = function (&$emp) use ($workloads) {
+            $id = $emp['employee_id'];
+            $emp['workload'] = $workloads[$id] ?? ['active' => 0, 'hold' => 0, 'booked' => 0, 'total' => 0];
+        };
+
+        array_walk($rms, $attachWorkload);
+        array_walk($designers, $attachWorkload);
+        array_walk($qcLeads, $attachWorkload);
+
+        // Sort designers by total workload (least to most)
+        usort($designers, function ($a, $b) {
+            return $a['workload']['total'] <=> $b['workload']['total'];
+        });
+
         return [
-            'all' => $this->empRepo->getActiveEmployees(),
-            'rms' => $this->empRepo->getEmployeesByPositions(['Relationship Manager']),
-            'designers' => $this->empRepo->getEmployeesByPositions(['Interior Designer']),
-            'qc_leads' => $this->empRepo->getEmployeesByPositions(['QC', '2D Designer'])
+            'rms' => $rms,
+            'designers' => $designers,
+            'qc_leads' => $qcLeads
         ];
     }
 
@@ -455,5 +476,35 @@ class ProjectService
     public function markEstimateAsCurrent($estimateId, $projectId)
     {
         return $this->estRepo->markAsCurrent($estimateId, $projectId);
+    }
+
+    public function getDesignerAvailability($filters = [])
+    {
+        return $this->repo->getDesignerAvailability($filters);
+    }
+
+    public function getAllCities()
+    {
+        return $this->repo->getAllCities();
+    }
+
+    public function getFilteredCities(array $cityIds)
+    {
+        return $this->repo->getFilteredCities($cityIds);
+    }
+
+    public function getAllBranches()
+    {
+        return $this->repo->getAllBranches();
+    }
+
+    public function getFilteredBranches(array $branchIds)
+    {
+        return $this->repo->getFilteredBranches($branchIds);
+    }
+
+    public function getBranchCityId($branchId)
+    {
+        return $this->repo->getBranchCityId($branchId);
     }
 }

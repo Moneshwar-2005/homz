@@ -197,4 +197,59 @@ class EstimateController
         AuthMiddleware::check();
         die("PDF Download Service is not yet ported.");
     }
+
+    public function designerAvailability()
+    {
+        AuthMiddleware::check();
+        PermissionService::hasPage('projects');
+
+        $filters = [
+            'city' => $_GET['city'] ?? '',
+            'branch' => $_GET['branch'] ?? '',
+            'search' => $_GET['search'] ?? ''
+        ];
+
+        // Fetch user permissions for 'load'
+        $userBranches = $this->service->getUserBranches('load');
+        $userCities = $this->service->getUserCities('load');
+
+        $filters['user_branches'] = $userBranches;
+        $filters['user_cities'] = $userCities;
+
+        $designers = $this->projectService->getDesignerAvailability($filters);
+
+        // Filter dropdown options by permission scope
+        if (Auth::user()->role === 'Superadmin') {
+            $cities = $this->projectService->getAllCities();
+            $branches = $this->projectService->getAllBranches();
+        } else {
+            if (!empty($userBranches)) {
+                $branchIds = array_map(fn($b) => $b['branch_id'], $userBranches);
+                $branches = $this->projectService->getFilteredBranches($branchIds);
+                // For branches, we show cities they belong to
+                $cityIds = array_unique(array_map(fn($b) => $this->projectService->getBranchCityId($b['branch_id']), $userBranches));
+                $cities = $this->projectService->getFilteredCities($cityIds);
+            } elseif (!empty($userCities)) {
+                $cityIds = array_map(fn($c) => $c['city_id'], $userCities);
+                $cities = $this->projectService->getFilteredCities($cityIds);
+                // For cities, we show all branches in those cities
+                $allBranches = $this->projectService->getAllBranches();
+                $branches = array_filter($allBranches, function ($b) use ($cityIds) {
+                    $branchCityId = $this->projectService->getBranchCityId($b['id']);
+                    return in_array($branchCityId, $cityIds);
+                });
+            } else {
+                $cities = $this->projectService->getAllCities();
+                $branches = $this->projectService->getAllBranches();
+            }
+        }
+
+        view('sales.projects.designer_availability', [
+            'title' => 'Designer Availability & Workload',
+            'designers' => $designers,
+            'cities' => $cities,
+            'branches' => $branches,
+            'filters' => $filters
+        ], 'app');
+    }
 }

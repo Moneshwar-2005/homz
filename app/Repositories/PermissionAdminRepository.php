@@ -40,7 +40,7 @@ class PermissionAdminRepository
     // Get active employees
     public function getActiveEmployees(): array
     {
-        $stmt = $this->db->query("SELECT * FROM employee
+        $stmt = $this->db->query("SELECT employee.*, users.id as user_id FROM employee
         LEFT JOIN users ON employee.employee_id = users.employee_id
          WHERE users.status = 'active' ORDER BY full_name");
         return $stmt->fetchAll(PDO::FETCH_ASSOC);

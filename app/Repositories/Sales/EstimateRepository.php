@@ -67,12 +67,17 @@ class EstimateRepository
             $params[] = $p['qc_team_member_id'];
         }
 
-        if (!empty($p['user_branches'])) {
+        if (Auth::user()->role === 'Superadmin') {
+            // Superadmin sees everything, no extra where clause
+        } elseif (!empty($p['user_branches'])) {
             $where[] = "p.branch_id IN (" . implode(',', array_map(fn($b) => (int)$b['branch_id'], $p['user_branches'])) . ")";
         } elseif (!empty($p['user_cities'])) {
             $where[] = "p.city IN (" . implode(',', array_map(fn($c) => (int)$c['city_id'], $p['user_cities'])) . ")";
+        } elseif (PermissionService::hasAction('projects/load')) {
+            // Has global load permission but no specific branch/city restriction
+            // Can see everything 
         } else {
-            $where[] = "p.relationship_manager = ? OR p.designer = ? OR p.qc_team_member_id = ?";
+            $where[] = "(p.relationship_manager = ? OR p.designer = ? OR p.qc_team_member_id = ?)";
             $params[] = $p['user_employee_id'];
             $params[] = $p['user_employee_id'];
             $params[] = $p['user_employee_id'];
