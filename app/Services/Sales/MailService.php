@@ -99,4 +99,55 @@ class MailService
 
         return $this->sendEmail($clientEmail, $subject, $body);
     }
+
+    /**
+     * Send booking confirmation email with document links
+     */
+    public function sendBookingConfirmationEmail($clientEmail, $clientName, $projectName, $bookingToken, $estimateId, $planPdfUrl = null)
+    {
+        $bookingFormUrl = BASE_PATH . "/projects/booking-form/" . $bookingToken;
+        $estimateUrl = BASE_PATH . "/estimates/download/" . bin2hex($estimateId . "_est");
+
+        $planHtml = "";
+        if ($planPdfUrl) {
+            $fullPlanUrl = BASE_PATH . "/" . $planPdfUrl;
+            $planHtml = "
+        <li style='margin-bottom: 10px;'>
+            <a href='{$fullPlanUrl}' style='color: #007bff; text-decoration: none; font-weight: bold;'>
+                Download Project Plan
+            </a>
+        </li>";
+        }
+
+        $subject = "Booking Confirmed! - " . $projectName;
+        $body = "
+<div style='font-family: Arial, sans-serif; line-height: 1.6; color: #333;'>
+    <h2 style='color: #28a745;'>Your Booking is Confirmed!</h2>
+    <p>Hello {$clientName},</p>
+    <p>Thank you for choosing Homzinterio. Your project <strong>{$projectName}</strong> has been successfully booked!</p>
+    
+    <p>You can download your project documents using the links below:</p>
+    <ul style='list-style: none; padding-left: 0;'>
+        <li style='margin-bottom: 10px;'>
+            <a href='{$bookingFormUrl}' style='color: #007bff; text-decoration: none; font-weight: bold;'>
+                Download Signed Booking Form
+            </a>
+        </li>
+        <li style='margin-bottom: 10px;'>
+            <a href='{$estimateUrl}' style='color: #007bff; text-decoration: none; font-weight: bold;'>
+                Download Final Estimate
+            </a>
+        </li>
+        {$planHtml}
+    </ul>
+    
+    <p>Our team will contact you shortly to discuss the next steps in your design journey.</p>
+    
+    <hr style='border: 0; border-top: 1px solid #eee; margin: 30px 0;'>
+    <p style='font-size: 0.9em; color: #777;'>Best Regards,<br>Homzinterio Team</p>
+</div>
+";
+
+        return $this->sendEmail($clientEmail, $subject, $body);
+    }
 }

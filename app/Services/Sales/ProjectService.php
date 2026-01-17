@@ -47,10 +47,45 @@ class ProjectService
         }
 
         $res = $this->repo->finalizeClientSignoff($project['id'], [
+            'name' => $data['name'] ?? $project['name'],
+            'contact_no' => $data['contact_no'] ?? $project['contact_no'],
+            'alternate_no' => $data['alternate_no'] ?? $project['alternate_no'],
+            'present_address' => $data['present_address'] ?? $project['present_address'],
             'pan_number' => !empty($data['pan_number']) ? $data['pan_number'] : $project['pan_number'],
             'gst_number' => $data['gst_number'] ?? null,
-            'client_signature_path' => $signaturePath
+            'project_name' => $data['project_name'] ?? $project['project_name'],
+            'house_type' => $data['house_type'] ?? $project['house_type'],
+            'bhk_type' => $data['bhk_type'] ?? $project['bhk_type'],
+            'flat_no' => $data['flat_no'] ?? $project['flat_no'],
+            'project_address' => $data['project_address'] ?? $project['project_address'],
+            'client_signature_path' => $signaturePath,
+            'status' => 'booked' // Ensure status is updated
         ]);
+
+        if ($res) {
+            // Also mark the booked estimate (find the one with 'booked' status or registered)
+            $estimates = $this->estRepo->getProjectEstimates($project['id']);
+            $bookedEstimate = null;
+            foreach ($estimates as $e) {
+                if ($e['status'] == 'booked') {
+                    $this->estRepo->markAsCurrent($e['id'], $project['id']);
+                    $bookedEstimate = $e;
+                    break;
+                }
+            }
+
+            // Send confirmation mail with document links
+            if ($bookedEstimate) {
+                $this->mailService->sendBookingConfirmationEmail(
+                    $project['email'],
+                    $data['name'] ?? $project['name'],
+                    $data['project_name'] ?? $project['project_name'],
+                    $project['booking_token'],
+                    $bookedEstimate['id'],
+                    $project['plan_pdf_path']
+                );
+            }
+        }
 
         return ['success' => (bool)$res];
     }
@@ -387,7 +422,7 @@ class ProjectService
         ];
         $this->repo->saveBookingData($project['id'], $saveData);
 
-        // 5. Send Email to Client
+        // 6. Send Email to Client
         $this->mailService->sendProposalBookingLink(
             $project['email'],
             $project['name'],

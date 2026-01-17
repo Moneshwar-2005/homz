@@ -188,6 +188,13 @@ class ProjectController
         AuthMiddleware::check();
 
         if (isset($_FILES['file']) && $_FILES['file']['error'] === UPLOAD_ERR_OK) {
+            $maxSize = 5 * 1024 * 1024; // 5MB
+            if ($_FILES['file']['size'] > $maxSize) {
+                header('Content-Type: application/json');
+                echo json_encode(['success' => false, 'message' => 'File size exceeds 5MB limit']);
+                exit;
+            }
+
             $uploadDir = __DIR__ . '/../../../public/uploads/projects/';
             if (!is_dir($uploadDir)) mkdir($uploadDir, 0777, true);
 
@@ -362,7 +369,7 @@ class ProjectController
 
     public function downloadBookingForm($token)
     {
-        $project = $this->service->getProjectByToken($token);
+        $project = $this->service->getProjectByBookingToken($token);
         if (!$project) die("Project not found.");
 
         $estimates = $this->service->getProjectEstimates($project['id']);

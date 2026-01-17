@@ -31,8 +31,22 @@ class ProjectRepository
 
     public function getProjectByBookingToken($token)
     {
-        $stmt = $this->db->prepare("SELECT * FROM projects WHERE booking_token = ?");
-        $stmt->execute([$token]);
+        $stmt = $this->db->prepare("
+            SELECT p.*, 
+                   c.name as city_name, 
+                   b.branch_name,
+                   rm.full_name as rm_name,
+                   des.full_name as designer_name,
+                   qc.full_name as qc_name
+            FROM projects p
+            LEFT JOIN cities c ON p.city = c.id
+            LEFT JOIN branch b ON p.branch_id = b.id
+            LEFT JOIN employee rm ON p.relationship_manager = rm.employee_id
+            LEFT JOIN employee des ON p.designer = des.employee_id
+            LEFT JOIN employee qc ON p.qc_team_member_id = qc.employee_id
+            WHERE p.booking_token = ? OR p.token = ?
+        ");
+        $stmt->execute([$token, $token]);
         return $stmt->fetch(PDO::FETCH_ASSOC);
     }
 
@@ -296,14 +310,31 @@ class ProjectRepository
     public function finalizeClientSignoff($projectId, $data)
     {
         $stmt = $this->db->prepare("UPDATE projects SET 
+                name = ?,
+                contact_no = ?,
+                alternate_no = ?,
+                present_address = ?,
                 pan_number = ?, 
                 gst_number = ?, 
-                client_signature_path = ?, 
-                signoff_date = NOW() 
+                project_name = ?,
+                house_type = ?,
+                bhk_type = ?,
+                flat_no = ?,
+                project_address = ?,
+                client_signature_path = ?
                 WHERE id = ?");
         return $stmt->execute([
+            $data['name'] ?? null,
+            $data['contact_no'] ?? null,
+            $data['alternate_no'] ?? null,
+            $data['present_address'] ?? null,
             $data['pan_number'] ?? null,
             $data['gst_number'] ?? null,
+            $data['project_name'] ?? null,
+            $data['house_type'] ?? null,
+            $data['bhk_type'] ?? null,
+            $data['flat_no'] ?? null,
+            $data['project_address'] ?? null,
             $data['client_signature_path'] ?? null,
             $projectId
         ]);

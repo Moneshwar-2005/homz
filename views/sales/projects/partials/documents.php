@@ -4,7 +4,7 @@
 
 <div class="row">
     <?php
-    $hasSystemDocs = !empty($project['payment_proof_path']) || !empty($project['plan_pdf_path']) || !empty($project['client_signature_path']) || ($project['status'] === 'booked');
+    $hasSystemDocs = !empty($project['payment_proof_path']) || !empty($project['plan_pdf_path']) || ($project['status'] === 'booked');
     if (empty($documents) && !$hasSystemDocs):
     ?>
         <div class="col-12 text-center text-muted py-4">No documents uploaded.</div>
@@ -64,26 +64,6 @@
                         <div class="d-flex justify-content-end gap-2 mt-2">
                             <a href="<?= BASE_PATH ?>/<?= $project['plan_pdf_path'] ?>" target="_blank" class="btn btn-xs btn-outline-secondary" title="View"><i class="bi bi-eye"></i></a>
                             <a href="<?= BASE_PATH ?>/<?= $project['plan_pdf_path'] ?>" download class="btn btn-xs btn-outline-secondary" title="Download"><i class="bi bi-download"></i></a>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        <?php endif; ?>
-
-        <?php if (!empty($project['client_signature_path'])): ?>
-            <div class="col-md-4 mb-3">
-                <div class="card h-100 border shadow-sm">
-                    <div class="card-body p-3">
-                        <div class="d-flex align-items-center mb-2">
-                            <i class="bi bi-pen h1 text-dark mb-0 me-3"></i>
-                            <div class="overflow-hidden">
-                                <h6 class="mb-1 text-truncate">Client Signature</h6>
-                                <small class="text-muted">Confirmed on <?= ($project['signoff_date'] && $project['signoff_date'] !== '0000-00-00') ? date('d M Y', strtotime($project['signoff_date'])) : '-' ?></small>
-                            </div>
-                        </div>
-                        <div class="d-flex justify-content-end gap-2 mt-2">
-                            <a href="<?= BASE_PATH ?>/<?= $project['client_signature_path'] ?>" target="_blank" class="btn btn-xs btn-outline-secondary" title="View"><i class="bi bi-eye"></i></a>
-                            <a href="<?= BASE_PATH ?>/<?= $project['client_signature_path'] ?>" download class="btn btn-xs btn-outline-secondary" title="Download"><i class="bi bi-download"></i></a>
                         </div>
                     </div>
                 </div>

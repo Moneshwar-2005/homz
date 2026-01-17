@@ -3,18 +3,22 @@ $sno = $offset + 1;
 foreach ($rows as $pc): ?>
     <tr>
         <td class='col-sno'><?= $sno++ ?></td>
-        <td class='col-id'><?= $pc['project_reference'] ?></td>
+        <td class='col-id'><span class="project-ref-pill"><?= $pc['project_reference'] ?></span></td>
         <td class='col-name'>
-            <a class='btn btn-link text-black p-0 fw-bold' href="<?= BASE_PATH ?>/projects/view/<?= $pc['token'] ?>">
+            <a class='btn btn-link text-black p-0 fw-bold text-decoration-none' href="<?= BASE_PATH ?>/projects/view/<?= $pc['token'] ?>">
                 <?= $pc['name'] ?>
             </a>
         </td>
         <td class='col-email'><?= $pc['email'] ?></td>
         <td class='col-project_name'><?= $pc['project_name'] ?></td>
-        <td class='col-contact_no'><?= $pc['contact_no'] ?></td>
-        <td class='col-branch_name'><?= $pc['branch_name'] ?></td>
-        <td class='col-city_name'><?= $pc['city_name'] ?></td>
-        <td class='col-status'><?= $pc['status'] ?></td>
+        <td class='col-contact_no small'><?= $pc['contact_no'] ?></td>
+        <td class='col-branch_name small'><?= $pc['branch_name'] ?></td>
+        <td class='col-city_name small'><?= $pc['city_name'] ?></td>
+        <td class='col-status'>
+            <span class="badge rounded-pill bg-<?= $pc['status'] === 'active' ? 'success' : ($pc['status'] === 'booked' ? 'primary' : 'secondary') ?> bg-opacity-10 text-<?= $pc['status'] === 'active' ? 'success' : ($pc['status'] === 'booked' ? 'primary' : 'secondary') ?> border border-<?= $pc['status'] === 'active' ? 'success' : ($pc['status'] === 'booked' ? 'primary' : 'secondary') ?>-subtle px-3">
+                <?= ucfirst($pc['status']) ?>
+            </span>
+        </td>
         <td>
             <div class="dropdown">
                 <button class="btn btn-sm btn-outline-secondary dropdown-toggle p-1" type="button"

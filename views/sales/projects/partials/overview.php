@@ -39,3 +39,12 @@
     <div class="col-lg-3 col-md-4 label text-muted">Signoff Date</div>
     <div class="col-lg-9 col-md-8"><?= $project['signoff_date'] ? date('d M Y', strtotime($project['signoff_date'])) : '-' ?></div>
 </div>
+
+<?php if (!empty($project['client_signature_path'])): ?>
+    <div class="row mt-3">
+        <div class="col-lg-3 col-md-4 label text-muted">Client Signature</div>
+        <div class="col-lg-9 col-md-8">
+            <img src="<?= BASE_PATH ?>/<?= htmlspecialchars($project['client_signature_path']) ?>" alt="Client Signature" class="border rounded bg-white p-2" style="max-height: 80px;">
+        </div>
+    </div>
+<?php endif; ?>

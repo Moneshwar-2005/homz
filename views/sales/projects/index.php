@@ -21,15 +21,15 @@
     </div>
 </div>
 
-<ul class="nav nav-tabs mb-3" id="salesTabs" role="tablist">
+<ul class="nav nav-pills gap-2 mb-4" id="salesTabs" role="tablist">
     <li class="nav-item" role="presentation">
-        <button class="nav-link active" id="registered-tab" data-bs-toggle="tab" type="button" role="tab" onclick="switchTab('registered')">Active</button>
+        <button class="nav-link active px-4 py-2" id="registered-tab" data-bs-toggle="tab" type="button" role="tab" onclick="switchTab('registered')">Active</button>
     </li>
     <li class="nav-item" role="presentation">
-        <button class="nav-link" id="booked-tab" data-bs-toggle="tab" type="button" role="tab" onclick="switchTab('booked')">Booked</button>
+        <button class="nav-link px-4 py-2" id="booked-tab" data-bs-toggle="tab" type="button" role="tab" onclick="switchTab('booked')">Booked</button>
     </li>
     <li class="nav-item" role="presentation">
-        <button class="nav-link" id="hold-tab" data-bs-toggle="tab" type="button" role="tab" onclick="switchTab('hold')">Hold</button>
+        <button class="nav-link px-4 py-2" id="hold-tab" data-bs-toggle="tab" type="button" role="tab" onclick="switchTab('hold')">Hold</button>
     </li>
 </ul>
 
@@ -205,6 +205,39 @@ include __DIR__ . '/partials/modals/booking_details.php';
     });
 </script>
 
+<style>
+    /* Premium Nav Pills Style to match dashboard */
+    .nav-pills .nav-link {
+        color: #6c757d;
+        font-weight: 500;
+        border-radius: 8px;
+        transition: all 0.2s ease;
+    }
+
+    .nav-pills .nav-link:hover {
+        background-color: #f8f9fa;
+        color: #212529;
+    }
+
+    .nav-pills .nav-link.active {
+        background-color: #eef2ff;
+        color: #4154f1;
+        font-weight: 600;
+    }
+
+    /* Project Reference Pill */
+    .project-ref-pill {
+        background-color: #f3f6f9;
+        color: #495057;
+        font-weight: 600;
+        font-size: 0.75rem;
+        padding: 4px 10px;
+        border-radius: 6px;
+        display: inline-block;
+        border: 1px solid #e9ecef;
+    }
+</style>
+
 <!-- Project Offcanvas -->
 <div class="offcanvas offcanvas-end" tabindex="-1" id="projectOffcanvas" aria-labelledby="projectOffcanvasLabel" style="width: 500px;">
     <div class="offcanvas-header border-bottom">
@@ -230,6 +263,10 @@ include __DIR__ . '/partials/modals/booking_details.php';
                 <div class="col-md-6">
                     <label class="form-label">Alternate No</label>
                     <input type="text" name="alternate_no" id="proj_alternate" class="form-control" maxlength="10" minlength="10" pattern="[0-9]{10}" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
+                </div>
+                <div class="col-md-12">
+                    <label class="form-label">Present Address</label>
+                    <textarea name="present_address" id="proj_present_address" class="form-control" rows="2"></textarea>
                 </div>
                 <div class="col-md-12">
                     <label class="form-label">Project Name</label>
@@ -286,6 +323,21 @@ include __DIR__ . '/partials/modals/booking_details.php';
                     <label class="form-label">Floors</label>
                     <input type="number" name="floors" id="proj_floors" class="form-control">
                 </div>
+                <div class="col-md-6">
+                    <label class="form-label">Lead ID</label>
+                    <input type="text" name="lead_id" id="proj_lead_id" class="form-control">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Lead Source</label>
+                    <input type="text" name="lead_source" id="proj_lead_source" class="form-control" list="sourceOptions">
+                    <datalist id="sourceOptions">
+                        <option value="Ads">
+                        <option value="Reference">
+                        <option value="Walk-in">
+                        <option value="Social Media">
+                        <option value="Website">
+                    </datalist>
+                </div>
 
 
                 <div class="mt-4 border-top pt-3 d-grid">
@@ -329,6 +381,9 @@ include __DIR__ . '/partials/modals/booking_details.php';
                 document.getElementById('proj_flat_no').value = data.flat_no || '';
                 document.getElementById('proj_floors').value = data.floors || '';
                 document.getElementById('proj_gst').value = data.gst_percentage || '';
+                document.getElementById('proj_present_address').value = data.present_address || '';
+                document.getElementById('proj_lead_id').value = data.lead_id || '';
+                document.getElementById('proj_lead_source').value = data.lead_source || '';
 
                 document.getElementById('projectOffcanvasLabel').innerText = 'Edit Project';
 

@@ -276,4 +276,34 @@ $isBooked = ($project['status'] === 'booked') || (!empty($project['booking_date'
 <?php
 include __DIR__ . '/partials/modals/assign_team.php';
 ?>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const urlParams = new URLSearchParams(window.location.search);
+        const activeTab = urlParams.get('tab');
+        if (activeTab) {
+            const tabBtn = document.querySelector(`[data-bs-target="#${activeTab}"]`);
+            if (tabBtn) {
+                const tab = new bootstrap.Tab(tabBtn);
+                tab.show();
+            }
+        }
+    });
+</script>
+
+<!-- Global File Size Validation -->
+<script>
+    document.addEventListener('change', function(e) {
+        if (e.target && e.target.type === 'file') {
+            const maxSize = 5 * 1024 * 1024; // 5MB
+            if (e.target.files && e.target.files.length > 0) {
+                const file = e.target.files[0];
+                if (file.size > maxSize) {
+                    alert('File is too large! Maximum allowed size is 5MB.');
+                    e.target.value = ''; // Clear the input
+                }
+            }
+        }
+    }, true);
+</script>
 ```

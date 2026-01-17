@@ -38,15 +38,6 @@ ob_start(); ?>
         <label class="form-label small fw-bold">Upload Payment Proof <span class="text-danger">*</span></label>
         <input type="file" name="payment_proof" id="book_payment_proof" class="form-control" accept="image/*,.pdf" required>
     </div>
-    <div class="col-md-12 mt-3">
-        <div class="form-check">
-            <input class="form-check-input" type="checkbox" name="generate_timeline" id="book_generate_timeline" value="1" checked>
-            <label class="form-check-label small fw-bold" for="book_generate_timeline">
-                Generate project timeline now
-            </label>
-            <div class="form-text small">This will automatically create a schedule based on master steps and project budget.</div>
-        </div>
-    </div>
 </div>
 <?php $modalBody = ob_get_clean(); ?>
 
@@ -136,10 +127,7 @@ ob_start(); ?>
                         bootstrap.Modal.getInstance(document.getElementById('bookingDetailsModal')).hide();
                         erpTable.load('salesTable');
                         if (confirm('Booking successful! Client has been notified. Would you like to view the project dashboard?')) {
-                            let url = '<?= BASE_PATH ?>/projects/view/' + res.token;
-                            if (formData.get('generate_timeline')) {
-                                url += '?generate_timeline=1';
-                            }
+                            let url = '<?= BASE_PATH ?>/projects/view/' + res.token + '?tab=timeline';
                             window.location.href = url;
                         }
                     } else {
