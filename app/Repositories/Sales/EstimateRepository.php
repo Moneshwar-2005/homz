@@ -216,6 +216,13 @@ class EstimateRepository
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
+    public function getCurrentEstimate($customer_id)
+    {
+        $stmt = $this->db->prepare("SELECT * FROM estimates WHERE customer_id = ? AND is_current = 1 LIMIT 1");
+        $stmt->execute([$customer_id]);
+        return $stmt->fetch(PDO::FETCH_ASSOC);
+    }
+
 
 
     public function saveEstimate(array $data)

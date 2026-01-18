@@ -152,6 +152,58 @@ class EstimateService
             $bookingAmount = 50000;
         }
 
+        // --- Stage Payment Calculation with Locking ---
+        $totalWithGST = $finalCost * (1 + ($est['gst_percentage'] ?? 18) / 100);
+
+        // Fetch existing receipts for this project to check for locked stages
+        $receiptsStmt = Database::getConnection()->prepare("SELECT payment_stage, SUM(amount) as paid_total FROM project_receipts WHERE customer_id = ? AND payment_stage IS NOT NULL GROUP BY payment_stage");
+        $receiptsStmt->execute([$est['customer_id']]);
+        $receipts = $receiptsStmt->fetchAll(PDO::FETCH_KEY_PAIR);
+
+        $stages = [
+            1 => ['weight' => 0.10, 'amount' => (float)($est['booking_amount'] ?: $bookingAmount)],
+            2 => ['weight' => 0.10, 'amount' => (float)$est['stage2_amount']],
+            3 => ['weight' => 0.25, 'amount' => (float)$est['stage3_amount']],
+            4 => ['weight' => 0.25, 'amount' => (float)$est['stage4_amount']],
+            5 => ['weight' => 0.40, 'amount' => (float)$est['stage5_amount']]
+        ];
+
+        $lockedTotal = 0;
+        $unpaidWeights = 0;
+        foreach ($stages as $num => $data) {
+            if (isset($receipts[$num]) && $receipts[$num] > 0) {
+                $lockedTotal += $data['amount'];
+            } else {
+                $unpaidWeights += $data['weight'];
+            }
+        }
+
+        $remainingToDistribute = $totalWithGST - $lockedTotal;
+
+        // Redistribution
+        if ($unpaidWeights > 0) {
+            foreach ($stages as $num => &$data) {
+                if (!isset($receipts[$num]) || $receipts[$num] <= 0) {
+                    $data['amount'] = round(($data['weight'] / $unpaidWeights) * $remainingToDistribute, 2);
+                }
+            }
+        }
+
+        // Ensure total matches exactly (adjustment on last unpaid stage)
+        $lastUnpaid = null;
+        for ($i = 5; $i >= 1; $i--) {
+            if (!isset($receipts[$i]) || $receipts[$i] <= 0) {
+                $lastUnpaid = $i;
+                break;
+            }
+        }
+
+        if ($lastUnpaid) {
+            $sum = 0;
+            foreach ($stages as $num => $data) if ($num != $lastUnpaid) $sum += $data['amount'];
+            $stages[$lastUnpaid]['amount'] = round($totalWithGST - $sum, 2);
+        }
+
         // Auto-assign complimentaries based on finalCost (Matched staging's finalCost check)
         $this->autoAssignComplimentaries($estimateId, $finalCost);
 
@@ -159,7 +211,11 @@ class EstimateService
         return $this->repo->saveEstimate([
             'id' => $estimateId,
             'project_cost' => $finalCost,
-            'booking_amount' => $bookingAmount,
+            'booking_amount' => $stages[1]['amount'],
+            'stage2_amount' => $stages[2]['amount'],
+            'stage3_amount' => $stages[3]['amount'],
+            'stage4_amount' => $stages[4]['amount'],
+            'stage5_amount' => $stages[5]['amount'],
             'additional_discount' => $additional,
         ]);
     }

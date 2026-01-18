@@ -7,13 +7,13 @@ $count = $notificationService->unreadCount($_SESSION['user_id']);
 ?>
 
 <div class="dropdown">
-        <button class="btn btn-light position-relative" type="button" id="notificationDropdownBtn"
-            data-bs-toggle="dropdown" aria-expanded="false">
-            <i class="bi bi-bell-fill" style="color: #292a2b; font-size: 24px;"></i>
-            <?php if ($count > 0): ?>
-                <span class="notification-badge"><?= $count ?></span>
-            <?php endif; ?>
-        </button>
+    <button class="btn btn-light position-relative" type="button" id="notificationDropdownBtn"
+        data-bs-toggle="dropdown" aria-expanded="false">
+        <i class="bi bi-bell-fill" style="color: #292a2b; font-size: 24px;"></i>
+        <?php if ($count > 0): ?>
+            <span class="notification-badge"><?= $count ?></span>
+        <?php endif; ?>
+    </button>
 
     <ul class="dropdown-menu dropdown-menu-end shadow" aria-labelledby="notificationDropdownBtn"
         style="width: 320px; max-height: 400px; overflow-y: auto;">

@@ -7,18 +7,22 @@ class ProjectService
     private MailService $mailService;
     private PdfService $pdfService;
 
+    private EstimateService $estService;
+
     public function __construct(
         ProjectRepository $repo,
         EstimateRepository $estRepo,
         EmployeeRepository $empRepo,
         MailService $mailService,
-        PdfService $pdfService
+        PdfService $pdfService,
+        EstimateService $estService
     ) {
         $this->repo = $repo;
         $this->estRepo = $estRepo;
         $this->empRepo = $empRepo;
         $this->mailService = $mailService;
         $this->pdfService = $pdfService;
+        $this->estService = $estService;
     }
 
     public function getProjectByBookingToken($token)
@@ -290,7 +294,6 @@ class ProjectService
             try {
                 // Fetch all steps for this customer (ordered by stage/step)
                 $allSteps = $this->repo->getTrackingTimeline($customerId);
-
                 $foundAnchor = false;
                 $prevDate = new \DateTime($newDate);
 
@@ -301,27 +304,41 @@ class ProjectService
                     }
 
                     if ($foundAnchor) {
-                        // This is a subsequent step. Recalculate using master duration.
                         $gap = (int)$step['gap_days'];
                         $stepDt = clone $prevDate;
-                        if ($gap > 0) {
-                            $stepDt->modify("+$gap days");
-                        }
-
+                        if ($gap > 0) $stepDt->modify("+$gap days");
                         $newStepDate = $stepDt->format('Y-m-d');
-                        $prevDate = clone $stepDt; // Set for next iteration
+                        $prevDate = clone $stepDt;
 
-                        // Update only the date, preserve existing moms/comments/status/payment
                         $this->repo->updateTrackingDate($step['id'], $newStepDate, $step['moms'], $step['delay_comments'], $step['status'], $step['paid_amount'], $step['is_paid'], $step['payment_date']);
                     }
                 }
-            } catch (\Exception $e) {
-                // Log error or handle gracefully
-                return true; // Main step was updated
+            } catch (\Exception $e) { /* Log error */
             }
         }
 
-        return true;
+        if ($res) {
+            // New: If marked as paid, auto-create a receipt linked to the stage
+            if ($isPaid && $paidAmount > 0) {
+                $this->repo->saveReceipt([
+                    'customer_id' => $customerId,
+                    'amount' => $paidAmount,
+                    'payment_date' => $paymentDate ?: date('Y-m-d'),
+                    'payment_mode' => 'System (Timeline)',
+                    'transaction_ref' => 'Timeline Step: ' . ($entry['step_name'] ?? $trackingId),
+                    'remarks' => 'Auto-generated from timeline update',
+                    'payment_stage' => (isset($entry['stage_number']) ? $entry['stage_number'] : null)
+                ]);
+
+                // Recalculate to lock stage amounts
+                $timelineEstimate = $this->estRepo->getCurrentEstimate($customerId) ?: ($this->estRepo->getProjectEstimates($customerId)[0] ?? null);
+                if ($timelineEstimate) {
+                    $this->estService->recalculateEstimateTotal($timelineEstimate['id']);
+                }
+            }
+            return true;
+        }
+        return false;
     }
 
     public function getAdvancedTimeline($customerId)
@@ -442,6 +459,23 @@ class ProjectService
             'booking_token' => bin2hex(random_bytes(16)), // For client form
         ];
         $this->repo->saveBookingData($project['id'], $saveData);
+
+        // 5. Create Stage 1 Receipt
+        $estimate = $this->estRepo->getEstimateById($bookingEstimateId);
+        if ($estimate) {
+            $this->repo->saveReceipt([
+                'customer_id' => $project['id'],
+                'amount' => $estimate['booking_amount'],
+                'payment_date' => $data['booking_date'],
+                'payment_mode' => 'System (Booking)',
+                'transaction_ref' => 'Initial Booking',
+                'remarks' => 'Auto-generated during project booking',
+                'payment_stage' => 1
+            ]);
+
+            // Trigger recalculation to ensure everything is synced and locked
+            $this->estService->recalculateEstimateTotal($bookingEstimateId);
+        }
 
         // 6. Send Email to Client
         $this->mailService->sendProposalBookingLink(

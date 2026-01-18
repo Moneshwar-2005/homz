@@ -6,6 +6,7 @@
         <tr>
             <th>Date</th>
             <th>Ref</th>
+            <th>Stage</th>
             <th>Amount</th>
             <th>Mode</th>
         </tr>
@@ -15,6 +16,7 @@
             <tr>
                 <td><?= date('d M Y', strtotime($r['payment_date'])) ?></td>
                 <td><?= $r['transaction_ref'] ?></td>
+                <td><?= $r['payment_stage'] ? 'Stage-' . $r['payment_stage'] : '-' ?></td>
                 <td class="text-success fw-bold">₹<?= number_format($r['amount']) ?></td>
                 <td><?= $r['payment_mode'] ?></td>
             </tr>

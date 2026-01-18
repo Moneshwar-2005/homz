@@ -8,6 +8,16 @@
 body {
     font-family: "Open Sans", sans-serif;
     overflow-x: clip;
+    font-size: 0.9rem; /* Global reduction */
+}
+
+/* Reduced table content size */
+table td, table th {
+    font-size: 0.85rem !important;
+}
+
+.form-control, .form-select, .btn {
+    font-size: 0.85rem !important;
 }
 
 .gradient-body {

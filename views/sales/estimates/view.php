@@ -209,8 +209,7 @@ if (!empty($projectComplimentaries)) {
             </div>
 
             <div class="card border-0 shadow-sm">
-                <div class="card-header bg-white">
-                    Complimentaries
+                <div class="card-header bg-white">Complimentaries
                     <?php if ($canEditComplimentaries && $addeditable && $editable && $estimate['status'] !== 'booked'): ?>
                         <button class="btn btn-link text-warning btn-sm float-end p-0" data-bs-toggle="modal" data-bs-target="#complimentaryModal"><i class="bi bi-pencil-square"></i></button>
                     <?php endif; ?>
@@ -221,6 +220,48 @@ if (!empty($projectComplimentaries)) {
                             <?php foreach ($project_complimentaries as $comp): ?><li><?= htmlspecialchars($comp['name']) ?></li><?php endforeach; ?>
                         <?php else: ?><li>No complimentaries.</li><?php endif; ?>
                     </ul>
+                </div>
+            </div>
+
+            <div class="card border-0 shadow-sm mt-3">
+                <div class="card-header bg-white">Payment Schedule</div>
+                <div class="card-body p-0">
+                    <?php
+                    // Check for receipts to show locked status
+                    $db = Database::getConnection();
+                    $stmt = $db->prepare("SELECT payment_stage FROM project_receipts WHERE customer_id = ? AND payment_stage IS NOT NULL");
+                    $stmt->execute([$project['id']]);
+                    $paidStages = $stmt->fetchAll(PDO::FETCH_COLUMN);
+
+                    $schedule = [
+                        1 => ['label' => 'Stage-1 Booking', 'amount' => $estimate['booking_amount']],
+                        2 => ['label' => 'Stage-2 1st Design', 'amount' => $estimate['stage2_amount']],
+                        3 => ['label' => 'Stage-3 3D Model', 'amount' => $estimate['stage3_amount']],
+                        4 => ['label' => 'Stage-4 Contract', 'amount' => $estimate['stage4_amount']],
+                        5 => ['label' => 'Stage-5 Dispatch', 'amount' => $estimate['stage5_amount']],
+                    ];
+                    ?>
+                    <table class="table table-sm mb-0 small">
+                        <tbody>
+                            <?php foreach ($schedule as $num => $s): ?>
+                                <tr>
+                                    <td class="ps-3 py-2">
+                                        <?= $s['label'] ?>
+                                        <?php if (in_array($num, $paidStages)): ?>
+                                            <i class="bi bi-check-circle-fill text-success ms-1" title="Stage Paid (Locked)"></i>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td class="text-end pe-3 py-2 fw-bold">₹<?= $fmt->format((float)$s['amount']) ?></td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                        <tfoot class="bg-light">
+                            <tr>
+                                <th class="ps-3 py-2">Total Schedule</th>
+                                <th class="text-end pe-3 py-2">₹<?= $fmt->format((float)($estimate['stage1_amount'] + $estimate['stage2_amount'] + $estimate['stage3_amount'] + $estimate['stage4_amount'] + $estimate['stage5_amount'] ?: $totalProjectCost)) ?></th>
+                            </tr>
+                        </tfoot>
+                    </table>
                 </div>
             </div>
         </div>

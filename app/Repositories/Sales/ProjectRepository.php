@@ -136,14 +136,15 @@ class ProjectRepository
 
     public function saveReceipt($data)
     {
-        $stmt = $this->db->prepare("INSERT INTO project_receipts (customer_id, amount, payment_date, payment_mode, transaction_ref, remarks) VALUES (?, ?, ?, ?, ?, ?)");
+        $stmt = $this->db->prepare("INSERT INTO project_receipts (customer_id, amount, payment_date, payment_mode, transaction_ref, remarks, payment_stage) VALUES (?, ?, ?, ?, ?, ?, ?)");
         return $stmt->execute([
             $data['customer_id'],
             $data['amount'],
             $data['payment_date'],
             $data['payment_mode'],
             $data['transaction_ref'],
-            $data['remarks']
+            $data['remarks'],
+            $data['payment_stage'] ?? null
         ]);
     }
 

@@ -289,42 +289,13 @@ $isBooked = ($project['status'] === 'booked') || (!empty($project['booking_date'
 </style>
 
 <script>
-    function editProject(token) {
-        window.location.href = '<?= BASE_PATH ?>/projects?edit=' + token;
-    }
+    window.BASE_PATH = '<?= BASE_PATH ?>';
 </script>
+<script src="<?= BASE_PATH ?>/public/assets/js/sales/projects/view.js"></script>
 
 <?php
 include __DIR__ . '/partials/modals/assign_team.php';
+include __DIR__ . '/partials/modals/add_receipt.php';
 ?>
 
-<script>
-    document.addEventListener('DOMContentLoaded', function() {
-        const urlParams = new URLSearchParams(window.location.search);
-        const activeTab = urlParams.get('tab');
-        if (activeTab) {
-            const tabBtn = document.querySelector(`[data-bs-target="#${activeTab}"]`);
-            if (tabBtn) {
-                const tab = new bootstrap.Tab(tabBtn);
-                tab.show();
-            }
-        }
-    });
-</script>
-
-<!-- Global File Size Validation -->
-<script>
-    document.addEventListener('change', function(e) {
-        if (e.target && e.target.type === 'file') {
-            const maxSize = 5 * 1024 * 1024; // 5MB
-            if (e.target.files && e.target.files.length > 0) {
-                const file = e.target.files[0];
-                if (file.size > maxSize) {
-                    alert('File is too large! Maximum allowed size is 5MB.');
-                    e.target.value = ''; // Clear the input
-                }
-            }
-        }
-    }, true);
-</script>
 ```
