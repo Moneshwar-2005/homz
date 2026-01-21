@@ -29,7 +29,7 @@ $filters = $filters ?? [];
                     <a href="<?= BASE_PATH ?>/dashboard/designer-analytics" class="btn btn-sm btn-outline-light mt-3 rounded-pill px-3">
                         <i class="bi bi-person-badge me-2"></i> View Designer Analytics
                     </a>
-                </div>
+                </div> 
                 <div class="col-md-6">
                     <form action="" method="GET" class="d-flex justify-content-end gap-2 flex-wrap">
                         <select name="city" class="form-select form-select-sm filter-select" onchange="this.form.submit()">

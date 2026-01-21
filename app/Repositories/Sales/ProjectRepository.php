@@ -569,47 +569,37 @@ class ProjectRepository
 
     public function getDesignerAvailability($filters = [])
     {
-        $where = ["e.job_position LIKE '%Designer%'"];
-        $params = [];
+        // Use centralized employee fetching
+        $employeeRepo = new EmployeeRepository();
+        $filterOptions = [
+            'status' => 'Active',
+            'job_position_like' => '%Designer%',
+            'fields' => [
+                'e.full_name as designer_name',
+                'e.employee_id',
+                'b.branch_name',
+                'c.name as city_name',
+                'e.job_position'
+            ]
+        ];
 
         // Apply 'load' permission filtering if provided
         if (!empty($filters['user_branches'])) {
-            $where[] = "e.branch_id IN (" . implode(',', array_map(fn($b) => (int)$b['branch_id'], $filters['user_branches'])) . ")";
+            $branchIds = array_map(fn($b) => (int)$b['branch_id'], $filters['user_branches']);
+            $filterOptions['branch_ids'] = $branchIds;
         } elseif (!empty($filters['user_cities'])) {
-            $cityIds = implode(',', array_map(fn($c) => (int)$c['city_id'], $filters['user_cities']));
-            $where[] = "e.branch_id IN (SELECT id FROM branch WHERE city_id IN ($cityIds))";
+            $cityIds = array_map(fn($c) => (int)$c['city_id'], $filters['user_cities']);
+            $filterOptions['city_ids'] = $cityIds;
         }
 
         if (!empty($filters['city'])) {
-            $cityId = (int)$filters['city'];
-            $where[] = "e.branch_id IN (SELECT id FROM branch WHERE city_id = $cityId)";
+            $filterOptions['city_ids'] = [(int)$filters['city']];
         }
         if (!empty($filters['branch'])) {
-            $where[] = "e.branch_id = ?";
-            $params[] = $filters['branch'];
+            $filterOptions['branch_ids'] = [$filters['branch']];
         }
 
-        $where[] = "u.status = 'Active'";
-        $whereSql = "WHERE " . implode(" AND ", $where);
-
-        $sql = "
-            SELECT 
-                e.full_name as designer_name,
-                e.employee_id,
-                b.branch_name,
-                c.name as city_name,
-                e.job_position
-            FROM employee e
-            JOIN users u ON e.employee_id = u.employee_id
-            LEFT JOIN branch b ON e.branch_id = b.id
-            LEFT JOIN cities c ON b.city_id = c.id
-            $whereSql
-            ORDER BY e.full_name ASC
-        ";
-
-        $stmt = $this->db->prepare($sql);
-        $stmt->execute($params);
-        $employees = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $employees = $employeeRepo->fetchEmployees($filterOptions);
 
         if (empty($employees)) return [];
 

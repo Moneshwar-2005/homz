@@ -13,7 +13,7 @@
     </thead>
     <tbody>
         <?php foreach ($receipts as $r): ?>
-            <tr>
+            <tr> 
                 <td><?= date('d M Y', strtotime($r['payment_date'])) ?></td>
                 <td><?= $r['transaction_ref'] ?></td>
                 <td><?= $r['payment_stage'] ? 'Stage-' . $r['payment_stage'] : '-' ?></td>

@@ -20,7 +20,7 @@ $avgLoad = $totalDesigners > 0 ? array_sum(array_column($designers, 'active_coun
             <div class="d-flex justify-content-between align-items-start mb-4">
                 <div>
                     <nav aria-label="breadcrumb">
-                        <ol class="breadcrumb mb-1">
+                        <ol class="breadcrumb mb-1"> 
                             <li class="breadcrumb-item"><a href="<?= BASE_PATH ?>/projects" class="text-decoration-none text-primary fw-medium">Sales</a></li>
                             <li class="breadcrumb-item active fw-bold text-dark" aria-current="page">Designer Availability</li>
                         </ol>

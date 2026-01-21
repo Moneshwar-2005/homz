@@ -4,12 +4,14 @@ class EstimateController
     private EstimateService $service;
     private ProjectService $projectService;
     private RequestService $requestService;
+    private $qcService;
 
     public function __construct(EstimateService $service, ProjectService $projectService, RequestService $requestService)
     {
         $this->service = $service;
         $this->projectService = $projectService;
         $this->requestService = $requestService;
+        $this->qcService = new QCService();
     }
 
     public function index()
@@ -116,6 +118,13 @@ class EstimateController
     public function edit($token)
     {
         AuthMiddleware::check();
+
+        // Check permission
+        if (!PermissionMiddleware::hasAction('edit')) {
+            http_response_code(403);
+            die("You do not have permission to edit estimates.");
+        }
+
         $estimate = $this->service->getEstimateByToken($token);
 
         if (!$estimate) {
@@ -162,11 +171,11 @@ class EstimateController
         $requests = $this->requestService->getRequestsByEstimate($estimate['id']);
 
         // Permission-based checks (using sub-permissions)
-        $canEditSpecialDiscount = PermissionService::hasAction('estimates.edit_special_discount');
-        $canEditDefaultDiscount = PermissionService::hasAction('estimates.edit_default_discount');
-        $canEditBranchDiscount = PermissionService::hasAction('estimates.edit_branch_discount');
-        $canEditRmDiscount = PermissionService::hasAction('estimates.edit_rm_discount');
-        $canEditComplimentaries = PermissionService::hasAction('estimates.edit_complimentaries');
+        $canEditSpecialDiscount = PermissionService::hasAction('edit_special_discount');
+        $canEditDefaultDiscount = PermissionService::hasAction('edit_default_discount');
+        $canEditBranchDiscount = PermissionService::hasAction('edit_branch_discount');
+        $canEditRmDiscount = PermissionService::hasAction('edit_rm_discount');
+        $canEditComplimentaries = PermissionService::hasAction('edit_complimentaries');
 
         // Determine editability flags
         $finalCost = $estimate['project_cost'] ?? 0;
@@ -195,6 +204,13 @@ class EstimateController
     public function download($token)
     {
         AuthMiddleware::check();
+
+        // Check permission
+        if (!PermissionMiddleware::hasAction('download')) {
+            http_response_code(403);
+            die("You do not have permission to download estimate PDFs.");
+        }
+
         die("PDF Download Service is not yet ported.");
     }
 
@@ -251,5 +267,35 @@ class EstimateController
             'branches' => $branches,
             'filters' => $filters
         ], 'app');
+    }
+
+    /**
+     * Send estimate to QC for review
+     */
+    public function sendToQC()
+    {
+        AuthMiddleware::check();
+
+        // Check permission
+        if (!PermissionMiddleware::hasAction('send_to_qc')) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'You do not have permission to send estimates to QC']);
+            exit;
+        }
+
+        $estimateId = $_POST['estimate_id'] ?? null;
+        $userId = $_SESSION['user_id'] ?? null;
+
+        if (!$estimateId) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'Estimate ID is required']);
+            exit;
+        }
+
+        $result = $this->qcService->sendToQC($estimateId, $userId);
+
+        header('Content-Type: application/json');
+        echo json_encode($result);
+        exit;
     }
 }

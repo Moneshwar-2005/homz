@@ -120,7 +120,22 @@ if (!empty($projectComplimentaries)) {
 <div class="pagetitle mb-4">
     <div class="d-flex justify-content-between align-items-center">
         <div>
-            <h1>Estimate Details</h1>
+            <h1>Estimate Details
+                <?php
+                // QC Status Badge - default to 'pending' if NULL
+                $qcStatus = $estimate['qc_status'] ?? 'pending';
+                if (empty($qcStatus)) $qcStatus = 'pending';
+
+                $statusBadges = [
+                    'pending' => '<span class="badge bg-secondary ms-2">Not Sent to QC</span>',
+                    'sent_to_qc' => '<span class="badge bg-warning text-dark ms-2"><i class="bi bi-hourglass-split me-1"></i>Pending QC Assignment</span>',
+                    'qc_in_progress' => '<span class="badge bg-info ms-2"><i class="bi bi-gear-fill me-1"></i>QC In Progress</span>',
+                    'qc_approved' => '<span class="badge bg-success ms-2"><i class="bi bi-check-circle-fill me-1"></i>QC Approved</span>',
+                    'qc_rejected' => '<span class="badge bg-danger ms-2"><i class="bi bi-x-circle-fill me-1"></i>QC Rejected</span>'
+                ];
+                echo $statusBadges[$qcStatus] ?? '';
+                ?>
+            </h1>
             <nav>
                 <ol class="breadcrumb">
                     <li class="breadcrumb-item"><a href="<?= BASE_PATH ?>/dashboard">Dashboard</a></li>
@@ -130,9 +145,33 @@ if (!empty($projectComplimentaries)) {
             </nav>
         </div>
         <div>
-            <a href="<?= BASE_PATH ?>/estimates/download/<?= $estimate['token'] ?>" target="_blank" class="btn btn-sm btn-secondary me-2"><i class="bi bi-file-earmark-pdf me-1"></i> PDF</a>
+            <?php if ($qcStatus === 'pending' && $estimate['status'] !== 'booked'): ?>
+                <button class="btn btn-sm btn-warning me-2" onclick="sendToQC(<?= $estimate['id'] ?>)">
+                    <i class="bi bi-send me-1"></i>Send to QC
+                </button>
+            <?php endif; ?>
+
+            <?php
+            // Check if download is allowed (QC approved or not in QC process)
+            $canDownload = in_array($qcStatus, ['pending', 'qc_approved']);
+            ?>
+            <a href="<?= BASE_PATH ?>/estimates/download/<?= $estimate['token'] ?>"
+                target="_blank"
+                class="btn btn-sm btn-secondary me-2 <?= !$canDownload ? 'disabled' : '' ?>"
+                <?= !$canDownload ? 'onclick="alert(\'Download blocked: QC approval required\'); return false;"' : '' ?>>
+                <i class="bi bi-file-earmark-pdf me-1"></i> PDF
+            </a>
+
             <?php if ($estimate['status'] !== 'booked'): ?>
-                <a href="<?= BASE_PATH ?>/estimates/edit/<?= $estimate['token'] ?>" class="btn btn-sm btn-dark"><i class="bi bi-pencil me-1"></i> Edit</a>
+                <?php
+                // Check if edit is allowed
+                $canEdit = !in_array($qcStatus, ['sent_to_qc', 'qc_in_progress']);
+                ?>
+                <a href="<?= BASE_PATH ?>/estimates/edit/<?= $estimate['token'] ?>"
+                    class="btn btn-sm btn-dark <?= !$canEdit ? 'disabled' : '' ?>"
+                    <?= !$canEdit ? 'onclick="alert(\'Editing locked: Estimate is under QC review\'); return false;"' : '' ?>>
+                    <i class="bi bi-pencil me-1"></i> Edit
+                </a>
             <?php endif; ?>
         </div>
     </div>
@@ -258,7 +297,7 @@ if (!empty($projectComplimentaries)) {
                         <tfoot class="bg-light">
                             <tr>
                                 <th class="ps-3 py-2">Total Schedule</th>
-                                <th class="text-end pe-3 py-2">₹<?= $fmt->format((float)($estimate['stage1_amount'] + $estimate['stage2_amount'] + $estimate['stage3_amount'] + $estimate['stage4_amount'] + $estimate['stage5_amount'] ?: $totalProjectCost)) ?></th>
+                                <th class="text-end pe-3 py-2">₹<?= $fmt->format((float)($estimate['booking_amount'] + $estimate['stage2_amount'] + $estimate['stage3_amount'] + $estimate['stage4_amount'] + $estimate['stage5_amount'] ?: $totalProjectCost)) ?></th>
                             </tr>
                         </tfoot>
                     </table>
@@ -436,5 +475,33 @@ if (!empty($projectComplimentaries)) {
 <?php include 'partials/view-modals.php'; ?>
 <script>
     window.BASE_PATH = "<?= BASE_PATH ?>";
+
+    // Send Estimate to QC
+    function sendToQC(estimateId) {
+        if (!confirm('Are you sure you want to send this estimate to QC for review?')) {
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append('estimate_id', estimateId);
+
+        fetch(window.BASE_PATH + '/api/estimate/send-to-qc', {
+                method: 'POST',
+                body: formData
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) {
+                    alert('Estimate sent to QC successfully');
+                    location.reload();
+                } else {
+                    alert(data.message || 'Failed to send estimate to QC');
+                }
+            })
+            .catch(err => {
+                console.error(err);
+                alert('An error occurred');
+            });
+    }
 </script>
 <script src="<?= BASE_PATH ?>/public/js/estimate-view.js?v=<?= time() ?>"></script>

@@ -224,7 +224,7 @@
                                 <textarea name="project_address" class="form-control" rows="2" required><?= htmlspecialchars($project['project_address'] ?? '') ?></textarea>
                             </div>
                         </div>
-                    </div>
+                    </div> 
                 </div>
 
                 <div class="card shadow-sm border-0 mb-4 text-start">

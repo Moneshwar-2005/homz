@@ -69,25 +69,59 @@
                                 default => 'warning'
                             }; ?>
                             <span class="badge bg-<?= $cls ?> rounded-pill px-2"><?= ucfirst($s) ?></span>
+
+                            <?php
+                            // Show QC Status Badge
+                            $qcStatus = $e['qc_status'] ?? 'pending';
+                            if (empty($qcStatus)) $qcStatus = 'pending';
+
+                            $qcBadges = [
+                                'sent_to_qc' => '<span class="badge bg-warning text-dark ms-1" style="font-size: 0.65rem;"><i class="bi bi-hourglass-split"></i> QC Pending</span>',
+                                'qc_in_progress' => '<span class="badge bg-info ms-1" style="font-size: 0.65rem;"><i class="bi bi-gear-fill"></i> QC Review</span>',
+                                'qc_approved' => '<span class="badge bg-success ms-1" style="font-size: 0.65rem;"><i class="bi bi-check-circle-fill"></i> QC OK</span>',
+                                'qc_rejected' => '<span class="badge bg-danger ms-1" style="font-size: 0.65rem;"><i class="bi bi-x-circle-fill"></i> QC Rejected</span>'
+                            ];
+                            if (isset($qcBadges[$qcStatus])) {
+                                echo $qcBadges[$qcStatus];
+                            }
+                            ?>
                         </td>
                         <td class="text-end pe-3">
+                            <?php
+                            // Check if estimate is locked for editing/downloading
+                            $isLocked = in_array($qcStatus, ['sent_to_qc', 'qc_in_progress']);
+                            ?>
                             <div class="dropdown">
                                 <button class="btn btn-sm btn-light border" type="button" data-bs-toggle="dropdown"><i class="bi bi-three-dots-vertical"></i></button>
                                 <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0">
                                     <li><a class="dropdown-item py-2" href="<?= BASE_PATH ?>/estimates/view/<?= $e['token'] ?>"><i class="bi bi-eye me-2"></i> View</a></li>
-                                    <?php if ($e['status'] !== 'booked'): ?>
+                                    <?php if ($e['status'] !== 'booked' && !$isLocked): ?>
                                         <li><a class="dropdown-item py-2" href="<?= BASE_PATH ?>/estimates/edit/<?= $e['token'] ?>"><i class="bi bi-pencil me-2"></i> Edit</a></li>
+                                    <?php elseif ($isLocked): ?>
+                                        <li><a class="dropdown-item py-2 text-muted disabled" href="javascript:void(0)" onclick="alert('Editing locked: Estimate is under QC review'); return false;"><i class="bi bi-lock me-2"></i> Edit (Locked)</a></li>
                                     <?php endif; ?>
                                     <li><a class="dropdown-item py-2" href="<?= BASE_PATH ?>/estimates/add?project=<?= $project['token'] ?>&source=<?= $e['token'] ?>"><i class="bi bi-copy me-2"></i> Revise</a></li>
                                     <li><a class="dropdown-item py-2" href="javascript:void(0)" onclick="showDiscountSummary(<?= htmlspecialchars(json_encode($e)) ?>)"><i class="bi bi-calculator me-2"></i> Highlights</a></li>
                                     <li><a class="dropdown-item py-2" href="javascript:void(0)" onclick="raiseRequestModal(<?= htmlspecialchars(json_encode($e)) ?>)"><i class="bi bi-megaphone me-2"></i> Raise Request</a></li>
+                                    <?php
+                                    // Show Send to QC option if not already sent
+                                    if ($qcStatus === 'pending' && $e['status'] !== 'booked'):
+                                    ?>
+                                        <li><a class="dropdown-item py-2 text-warning" href="javascript:void(0)" onclick="sendEstimateToQC(<?= $e['id'] ?>)"><i class="bi bi-send me-2"></i> Send to QC</a></li>
+                                    <?php endif; ?>
                                     <?php if (empty($e['is_current'])): ?>
                                         <li><a class="dropdown-item py-2 text-primary" href="javascript:void(0)" onclick="markAsCurrent(<?= $e['id'] ?>)"><i class="bi bi-check-circle me-2"></i> Set as Current</a></li>
                                     <?php endif; ?>
                                     <li>
                                         <hr class="dropdown-divider">
                                     </li>
-                                    <li><a class="dropdown-item py-2 text-primary" href="javascript:void(0)" onclick="downloadPDF('<?= $e['token'] ?>')"><i class="bi bi-file-pdf me-2"></i> Download PDF</a></li>
+                                    <?php if (!$isLocked && $qcStatus === 'qc_approved'): ?>
+                                        <li><a class="dropdown-item py-2 text-primary" href="javascript:void(0)" onclick="downloadPDF('<?= $e['token'] ?>')"><i class="bi bi-file-pdf me-2"></i> Download PDF</a></li>
+                                    <?php elseif ($isLocked): ?>
+                                        <li><a class="dropdown-item py-2 text-muted disabled" href="javascript:void(0)" onclick="alert('Download blocked: QC approval required'); return false;"><i class="bi bi-lock me-2"></i> Download (Locked)</a></li>
+                                    <?php else: ?>
+                                        <li><a class="dropdown-item py-2 text-primary" href="javascript:void(0)" onclick="downloadPDF('<?= $e['token'] ?>')"><i class="bi bi-file-pdf me-2"></i> Download PDF</a></li>
+                                    <?php endif; ?>
                                 </ul>
                             </div>
                         </td>
@@ -134,6 +168,31 @@
             .catch(err => {
                 console.error(err);
                 alert('Error updating current estimate.');
+            });
+    }
+
+    function sendEstimateToQC(estimateId) {
+        if (!confirm('Are you sure you want to send this estimate to QC for review?')) return;
+
+        const formData = new FormData();
+        formData.append('estimate_id', estimateId);
+
+        fetch('<?= BASE_PATH ?>/api/estimate/send-to-qc', {
+                method: 'POST',
+                body: formData
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) {
+                    alert('Estimate sent to QC successfully');
+                    location.reload();
+                } else {
+                    alert(data.message || 'Failed to send estimate to QC');
+                }
+            })
+            .catch(err => {
+                console.error(err);
+                alert('Error sending estimate to QC');
             });
     }
 </script>

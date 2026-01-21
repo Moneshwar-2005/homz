@@ -25,7 +25,7 @@
     <div class="col-lg-3 col-md-4 label text-muted">Designer</div>
     <div class="col-lg-9 col-md-8"><?= $project['designer_name'] ?: 'Not Assigned' ?></div>
 </div>
-<div class="row mt-2">
+<div class="row mt-2"> 
     <div class="col-lg-3 col-md-4 label text-muted">QC Lead</div>
     <div class="col-lg-9 col-md-8"><?= $project['qc_name'] ?: 'Not Assigned' ?></div>
 </div>

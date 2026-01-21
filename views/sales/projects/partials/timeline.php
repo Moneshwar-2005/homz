@@ -2,11 +2,13 @@
     <div class="col-12">
         <div id="timeline-display-area">
             <?php if (empty($timeline)): ?>
-                <div class="d-flex justify-content-end mb-3">
-                    <button class="btn btn-sm btn-dark" onclick="generateTimelinePreview()">
-                        <i class="bi bi-calendar-plus me-1"></i> Create Timeline
-                    </button>
-                </div>
+                <?php if (PermissionMiddleware::hasAction('create_timeline')): ?>
+                    <div class="d-flex justify-content-end mb-3">
+                        <button class="btn btn-sm btn-dark" onclick="generateTimelinePreview()">
+                            <i class="bi bi-calendar-plus me-1"></i> Create Timeline
+                        </button>
+                    </div>
+                <?php endif; ?>
             <?php endif; ?>
 
             <div class="row mb-4">
@@ -105,86 +107,93 @@
                             <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3" id="current_action_stage"><?= $nextPendingStep['stage_label'] ?></span>
                         </div>
 
-                        <form id="timelineUpdateForm" enctype="multipart/form-data">
-                            <input type="hidden" name="id" id="form_step_id" value="<?= $nextPendingStep['id'] ?>">
-                            <div class="row g-3">
-                                <div class="col-md-2">
-                                    <label class="form-label small fw-bold">Planned Date</label>
-                                    <input type="date" class="form-control form-control-sm" name="date" id="form_date" value="<?= $nextPendingStep['rescheduled_date'] ?: $nextPendingStep['planned_date'] ?>" required>
-                                </div>
-                                <div class="col-md-3">
-                                    <label class="form-label small fw-bold">Step Status</label>
-                                    <select class="form-select form-select-sm" name="status" id="form_status">
-                                        <option value="pending">Pending</option>
-                                        <option value="completed">Completed</option>
-                                        <option value="skipped">Skipped</option>
-                                    </select>
-                                </div>
-                                <div class="col-md-4">
-                                    <label class="form-label small fw-bold">MOMs / Summary</label>
-                                    <input type="text" class="form-control form-control-sm" name="moms" id="form_moms" value="<?= htmlspecialchars($nextPendingStep['moms'] ?? '') ?>" placeholder="Meeting summary...">
-                                </div>
-                                <div class="col-md-3 d-flex align-items-end gap-2">
-                                    <div class="form-check mb-1">
-                                        <input class="form-check-input" type="checkbox" name="cascade" id="form_cascade" value="1" checked>
-                                        <label class="form-check-label small fw-medium" for="form_cascade">Cascade</label>
-                                    </div>
-                                    <button type="submit" class="btn btn-primary btn-sm px-3 shadow-sm" id="form_submit_btn">
-                                        Update
-                                    </button>
-                                    <button type="button" class="btn btn-outline-danger btn-sm px-3" onclick="skipCurrentStep()">
-                                        Skip
-                                    </button>
-                                </div>
+                        <?php if (PermissionMiddleware::hasAction('edit_timeline')): ?>
+                            <form id="timelineUpdateForm" enctype="multipart/form-data">
 
-                                <!-- Upload Section (Dynamic) -->
-                                <div class="col-md-12 mt-3" id="upload_form_section" style="display: none;">
-                                    <div class="row g-2 p-3 bg-light rounded-3 border">
-                                        <div class="col-md-4" id="div_file_2d" style="display: none;">
-                                            <label class="form-label small fw-bold">2D Design <span class="text-danger">*</span></label>
-                                            <input type="file" class="form-control form-control-sm" name="file_2d" id="form_file_2d">
-                                            <div id="exist_file_2d" class="small mt-1"></div>
+                                <input type="hidden" name="id" id="form_step_id" value="<?= $nextPendingStep['id'] ?>">
+                                <div class="row g-3">
+                                    <div class="col-md-2">
+                                        <label class="form-label small fw-bold">Planned Date</label>
+                                        <input type="date" class="form-control form-control-sm" name="date" id="form_date" value="<?= $nextPendingStep['rescheduled_date'] ?: $nextPendingStep['planned_date'] ?>" required>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label small fw-bold">Step Status</label>
+                                        <select class="form-select form-select-sm" name="status" id="form_status">
+                                            <option value="pending">Pending</option>
+                                            <option value="completed">Completed</option>
+                                            <option value="skipped">Skipped</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label small fw-bold">MOMs / Summary</label>
+                                        <input type="text" class="form-control form-control-sm" name="moms" id="form_moms" value="<?= htmlspecialchars($nextPendingStep['moms'] ?? '') ?>" placeholder="Meeting summary...">
+                                    </div>
+                                    <div class="col-md-3 d-flex align-items-end gap-2">
+                                        <div class="form-check mb-1">
+                                            <input class="form-check-input" type="checkbox" name="cascade" id="form_cascade" value="1" checked>
+                                            <label class="form-check-label small fw-medium" for="form_cascade">Cascade</label>
                                         </div>
-                                        <div class="col-md-4" id="div_file_3d" style="display: none;">
-                                            <label class="form-label small fw-bold">3D Design <span class="text-danger">*</span></label>
-                                            <input type="file" class="form-control form-control-sm" name="file_3d" id="form_file_3d">
-                                            <div id="exist_file_3d" class="small mt-1"></div>
+                                        <button type="submit" class="btn btn-primary btn-sm px-3 shadow-sm" id="form_submit_btn">
+                                            Update
+                                        </button>
+                                        <button type="button" class="btn btn-outline-danger btn-sm px-3" onclick="skipCurrentStep()">
+                                            Skip
+                                        </button>
+                                    </div>
+
+                                    <!-- Upload Section (Dynamic) -->
+                                    <?php if (PermissionMiddleware::hasAction('edit_timeline')): ?>
+                                        <div class="col-md-12 mt-3" id="upload_form_section" style="display: none;">
+                                            <div class="row g-2 p-3 bg-light rounded-3 border">
+                                                <div class="col-md-4" id="div_file_2d" style="display: none;">
+                                                    <label class="form-label small fw-bold">2D Design <span class="text-danger">*</span></label>
+                                                    <input type="file" class="form-control form-control-sm" name="file_2d" id="form_file_2d">
+                                                    <div id="exist_file_2d" class="small mt-1"></div>
+                                                </div>
+                                                <div class="col-md-4" id="div_file_3d" style="display: none;">
+                                                    <label class="form-label small fw-bold">3D Design <span class="text-danger">*</span></label>
+                                                    <input type="file" class="form-control form-control-sm" name="file_3d" id="form_file_3d">
+                                                    <div id="exist_file_3d" class="small mt-1"></div>
+                                                </div>
+                                                <div class="col-md-4" id="div_file_material_list" style="display: none;">
+                                                    <label class="form-label small fw-bold">Material List <span class="text-danger">*</span></label>
+                                                    <input type="file" class="form-control form-control-sm" name="file_material_list" id="form_file_material_list">
+                                                    <div id="exist_file_material_list" class="small mt-1"></div>
+                                                </div>
+                                            </div>
                                         </div>
-                                        <div class="col-md-4" id="div_file_material_list" style="display: none;">
-                                            <label class="form-label small fw-bold">Material List <span class="text-danger">*</span></label>
-                                            <input type="file" class="form-control form-control-sm" name="file_material_list" id="form_file_material_list">
-                                            <div id="exist_file_material_list" class="small mt-1"></div>
+                                    <?php endif; ?>
+
+                                    <!-- Payment Section (Visible only for payment steps) -->
+                                    <div class="col-md-12 pt-2 mt-2 border-top" id="payment_form_section" style="display: <?= ($nextPendingStep['payment_percentage'] > 0 || strpos($nextPendingStep['step_name'], 'Booking') !== false) ? 'block' : 'none' ?>;">
+                                        <div class="d-flex align-items-center gap-4 py-2 bg-light px-3 rounded-3">
+                                            <div class="form-check">
+                                                <input class="form-check-input" type="checkbox" name="is_paid" id="form_is_paid" value="1" <?= $nextPendingStep['is_paid'] ? 'checked' : '' ?>>
+                                                <label class="form-check-label small fw-bold" for="form_is_paid text-success">Mark Paid</label>
+                                            </div>
+                                            <div class="d-flex align-items-center gap-2">
+                                                <span class="small text-muted">Amount:</span>
+                                                <input type="number" step="0.01" class="form-control form-control-sm" name="paid_amount" id="form_paid_amount" value="<?= $nextPendingStep['paid_amount'] ?: $nextPendingStep['expected_amount'] ?>" style="width: 130px;">
+                                            </div>
+                                            <div class="d-flex align-items-center gap-2" id="form_payment_date_wrapper" style="display: <?= $nextPendingStep['is_paid'] ? 'flex' : 'none' ?>;">
+                                                <span class="small text-muted">Paid On:</span>
+                                                <input type="date" class="form-control form-control-sm" name="payment_date" id="form_payment_date" value="<?= $nextPendingStep['payment_date'] ?: date('Y-m-d') ?>" style="width: 140px;">
+                                            </div>
+                                            <input type="hidden" name="payment_stage" id="form_payment_stage" value="<?= $nextPendingStep['stage_number'] ?>">
+                                            <div class="ms-auto">
+                                                <span class="small text-muted">Expected: <span class="fw-bold text-dark">₹<?= number_format($nextPendingStep['expected_amount'], 2) ?></span></span>
+                                            </div>
                                         </div>
                                     </div>
-                                </div>
 
-                                <!-- Payment Section (Visible only for payment steps) -->
-                                <div class="col-md-12 pt-2 mt-2 border-top" id="payment_form_section" style="display: <?= ($nextPendingStep['payment_percentage'] > 0 || strpos($nextPendingStep['step_name'], 'Booking') !== false) ? 'block' : 'none' ?>;">
-                                    <div class="d-flex align-items-center gap-4 py-2 bg-light px-3 rounded-3">
-                                        <div class="form-check">
-                                            <input class="form-check-input" type="checkbox" name="is_paid" id="form_is_paid" value="1" <?= $nextPendingStep['is_paid'] ? 'checked' : '' ?>>
-                                            <label class="form-check-label small fw-bold" for="form_is_paid text-success">Mark Paid</label>
-                                        </div>
-                                        <div class="d-flex align-items-center gap-2">
-                                            <span class="small text-muted">Amount:</span>
-                                            <input type="number" step="0.01" class="form-control form-control-sm" name="paid_amount" id="form_paid_amount" value="<?= $nextPendingStep['paid_amount'] ?: $nextPendingStep['expected_amount'] ?>" style="width: 130px;">
-                                        </div>
-                                        <div class="d-flex align-items-center gap-2" id="form_payment_date_wrapper" style="display: <?= $nextPendingStep['is_paid'] ? 'flex' : 'none' ?>;">
-                                            <span class="small text-muted">Paid On:</span>
-                                            <input type="date" class="form-control form-control-sm" name="payment_date" id="form_payment_date" value="<?= $nextPendingStep['payment_date'] ?: date('Y-m-d') ?>" style="width: 140px;">
-                                        </div>
-                                        <input type="hidden" name="payment_stage" id="form_payment_stage" value="<?= $nextPendingStep['stage_number'] ?>">
-                                        <div class="ms-auto">
-                                            <span class="small text-muted">Expected: <span class="fw-bold text-dark">₹<?= number_format($nextPendingStep['expected_amount'], 2) ?></span></span>
-                                        </div>
+                                    <div class="col-md-12 mt-2">
+                                        <input type="text" class="form-control form-control-sm bg-light border-0" name="delay_comments" id="form_comments" value="<?= htmlspecialchars($nextPendingStep['delay_comments'] ?? '') ?>" placeholder="Additional notes or delay reasons..." style="font-size: 0.75rem;">
                                     </div>
                                 </div>
-
-                                <div class="col-md-12 mt-2">
-                                    <input type="text" class="form-control form-control-sm bg-light border-0" name="delay_comments" id="form_comments" value="<?= htmlspecialchars($nextPendingStep['delay_comments'] ?? '') ?>" placeholder="Additional notes or delay reasons..." style="font-size: 0.75rem;">
-                                </div>
-                            </div>
-                        </form>
+                            </form>
+                        <?php else: ?>
+                            <div class="alert alert-info">You do not have permission to update the timeline.</div>
+                        <?php endif; ?>
                     </div>
                 </div>
             <?php endif; ?>

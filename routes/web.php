@@ -107,6 +107,16 @@ route('GET', '/estimates/products/search', 'Sales/ProductController@apiSearch');
 route('POST', '/estimates/update-discount', 'Sales/EstimateAjaxController@updateDiscount');
 route('POST', '/estimates/update-complimentaries', 'Sales/EstimateAjaxController@updateComplimentaries');
 
+// QC Workflow Routes
+route('GET',  '/sales/qc', 'Sales/QCController@dashboard');
+route('GET',  '/api/qc/pending-estimates', 'Sales/QCController@getPendingEstimates');
+route('POST', '/api/estimate/send-to-qc', 'Sales/EstimateController@sendToQC');
+route('POST', '/api/qc/assign', 'Sales/QCController@assignQC');
+route('POST', '/api/qc/reassign', 'Sales/QCController@reassignQC');
+route('POST', '/api/qc/approve', 'Sales/QCController@approveEstimate');
+route('POST', '/api/qc/reject', 'Sales/QCController@rejectEstimate');
+route('GET',  '/api/qc/activity-log', 'Sales/QCController@viewActivityLog');
+
 
 
 route('GET',  '/sales/products', 'Sales/ProductController@index');

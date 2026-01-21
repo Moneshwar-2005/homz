@@ -11,6 +11,16 @@ class ProjectController
     public function saveProject()
     {
         AuthMiddleware::check();
+
+        $isEdit = !empty($_POST['id']);
+        $permission = $isEdit ? 'edit' : 'create';
+
+        if (!PermissionMiddleware::hasAction($permission)) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => "You do not have permission to " . ($isEdit ? "edit" : "create") . " projects"]);
+            exit;
+        }
+
         $res = $this->service->saveProject($_POST);
         header('Content-Type: application/json');
 
@@ -25,6 +35,13 @@ class ProjectController
     public function apiGetProject()
     {
         AuthMiddleware::check();
+
+        if (!PermissionMiddleware::hasAction('view')) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'Permission denied']);
+            exit;
+        }
+
         $token = $_GET['token'] ?? $_GET['id'] ?? '';
         $project = $this->service->getProjectByToken($token);
         header('Content-Type: application/json');
@@ -35,6 +52,11 @@ class ProjectController
     public function viewProject($token)
     {
         AuthMiddleware::check();
+
+        if (!PermissionMiddleware::hasAction('view')) {
+            http_response_code(403);
+            die("You do not have permission to view projects.");
+        }
 
         $project = $this->service->getProjectByToken($token);
         if (!$project) {
@@ -92,6 +114,13 @@ class ProjectController
     public function generateTimeline()
     {
         AuthMiddleware::check();
+
+        if (!PermissionMiddleware::hasAction('create_timeline')) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'Permission denied']);
+            exit;
+        }
+
         $projectId = $_POST['project_id'] ?? $_GET['project_id'] ?? null;
         if ($projectId) {
             $res = $this->service->getProposedTimeline($projectId);
@@ -106,6 +135,13 @@ class ProjectController
     public function apiSaveProjectTimeline()
     {
         AuthMiddleware::check();
+
+        if (!PermissionMiddleware::hasAction('edit_timeline')) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'Permission denied']);
+            exit;
+        }
+
         $projectId = $_POST['project_id'] ?? null;
         $steps = $_POST['steps'] ?? [];
 
@@ -124,6 +160,13 @@ class ProjectController
     public function updateTimelineDate()
     {
         AuthMiddleware::check();
+
+        if (!PermissionMiddleware::hasAction('edit_timeline')) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'Permission denied']);
+            exit;
+        }
+
         $id = $_POST['id'] ?? null;
         $date = $_POST['date'] ?? null;
         $moms = $_POST['moms'] ?? null;
@@ -168,6 +211,13 @@ class ProjectController
     public function saveTimeline()
     {
         AuthMiddleware::check();
+
+        if (!PermissionMiddleware::hasAction('edit_timeline')) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'Permission denied']);
+            exit;
+        }
+
         $res = $this->service->saveTimeline($_POST);
         header('Content-Type: application/json');
         echo json_encode(['success' => (bool)$res]);
@@ -177,6 +227,13 @@ class ProjectController
     public function saveReceipt()
     {
         AuthMiddleware::check();
+
+        if (!PermissionMiddleware::hasAction('upload_receipts')) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'Permission denied']);
+            exit;
+        }
+
         $res = $this->service->saveReceipt($_POST);
         header('Content-Type: application/json');
         echo json_encode(['success' => (bool)$res]);
@@ -186,6 +243,12 @@ class ProjectController
     public function saveDocument()
     {
         AuthMiddleware::check();
+
+        if (!PermissionMiddleware::hasAction('upload_documents')) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'Permission denied']);
+            exit;
+        }
 
         if (isset($_FILES['file']) && $_FILES['file']['error'] === UPLOAD_ERR_OK) {
             $maxSize = 5 * 1024 * 1024; // 5MB
@@ -221,6 +284,13 @@ class ProjectController
     public function deleteDocument()
     {
         AuthMiddleware::check();
+
+        if (!PermissionMiddleware::hasAction('delete_document')) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'Permission denied']);
+            exit;
+        }
+
         $id = $_POST['id'] ?? null;
         if ($id) {
             $res = $this->service->deleteDocument($id);
@@ -235,6 +305,13 @@ class ProjectController
     public function updateStatus()
     {
         AuthMiddleware::check();
+
+        if (!PermissionMiddleware::hasAction('edit')) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'Permission denied']);
+            exit;
+        }
+
         $token = $_POST['token'] ?? '';
         $status = $_POST['status'] ?? '';
 
@@ -252,6 +329,13 @@ class ProjectController
     public function getBookingInfo()
     {
         AuthMiddleware::check();
+
+        if (!PermissionMiddleware::hasAction('view')) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'Permission denied']);
+            exit;
+        }
+
         $token = $_GET['token'] ?? '';
         $res = $this->service->getBookingInfo($token);
         header('Content-Type: application/json');
@@ -262,6 +346,13 @@ class ProjectController
     public function confirmBooking()
     {
         AuthMiddleware::check();
+
+        if (!PermissionMiddleware::hasAction('edit')) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'Permission denied']);
+            exit;
+        }
+
         $res = $this->service->confirmBooking($_POST, $_FILES);
         header('Content-Type: application/json');
         echo json_encode($res);
@@ -353,6 +444,13 @@ class ProjectController
     public function markEstimateAsCurrent()
     {
         AuthMiddleware::check();
+
+        if (!PermissionMiddleware::hasAction('mark_current')) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'Permission denied']);
+            exit;
+        }
+
         $estimateId = $_POST['estimate_id'] ?? null;
         $projectId = $_POST['project_id'] ?? null;
 

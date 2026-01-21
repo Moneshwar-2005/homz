@@ -26,15 +26,8 @@ class PermissionService
 
     public static function hasAction(string $slug): bool
     {
-        //slug format: estimate.add
-        $slug = str_replace('.', '/', $slug);
-        $page = explode('/', $slug)[0];
-        $action = explode('/', $slug)[1];
-        if (in_array($page, self::$pages)) {
-            return in_array($action, self::$actions);
-        } else {
-            return false;
-        }
+        self::load();
+        return in_array($slug, self::$actions, true);
     }
 
     public static function getCityFilters(string $employeeId): array

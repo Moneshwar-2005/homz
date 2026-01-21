@@ -73,7 +73,7 @@ class EstimateRepository
             $where[] = "p.branch_id IN (" . implode(',', array_map(fn($b) => (int)$b['branch_id'], $p['user_branches'])) . ")";
         } elseif (!empty($p['user_cities'])) {
             $where[] = "p.city IN (" . implode(',', array_map(fn($c) => (int)$c['city_id'], $p['user_cities'])) . ")";
-        } elseif (PermissionService::hasAction('projects/load')) {
+        } elseif (PermissionService::hasAction('load')) {
             // Has global load permission but no specific branch/city restriction
             // Can see everything 
         } else {
@@ -216,7 +216,7 @@ class EstimateRepository
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    public function getCurrentEstimate($customer_id)
+    public function getCurrentEstimate($customer_id) 
     {
         $stmt = $this->db->prepare("SELECT * FROM estimates WHERE customer_id = ? AND is_current = 1 LIMIT 1");
         $stmt->execute([$customer_id]);
