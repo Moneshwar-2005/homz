@@ -433,12 +433,12 @@ class QCService
 
         // If no users found with page permission, fallback to job position
         if (empty($qcUsers)) {
-            $stmt = $db->query("SELECT e.employee_id 
-                               FROM employee e
-                               INNER JOIN users u ON e.employee_id = u.employee_id
-                               WHERE u.status = 'Active' 
-                               AND (e.job_position LIKE '%QC%' OR e.job_position LIKE '%Quality%')");
-            $qcUsers = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            $employeeRepo = new EmployeeRepository();
+            $qcUsers = $employeeRepo->fetchEmployees([
+                'status' => 'Active',
+                'job_position_like_in' => ['%QC%', '%Quality%'],
+                'fields' => ['e.employee_id']
+            ]);
         }
 
         if (empty($qcUsers)) return; // No QC users found

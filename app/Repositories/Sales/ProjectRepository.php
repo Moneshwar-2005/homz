@@ -569,37 +569,50 @@ class ProjectRepository
 
     public function getDesignerAvailability($filters = [])
     {
-        // Use centralized employee fetching
-        $employeeRepo = new EmployeeRepository();
-        $filterOptions = [
+        $repo = new \EmployeeRepository();
+        $params = [
             'status' => 'Active',
             'job_position_like' => '%Designer%',
-            'fields' => [
-                'e.full_name as designer_name',
-                'e.employee_id',
-                'b.branch_name',
-                'c.name as city_name',
-                'e.job_position'
-            ]
+            'fields' => ['e.full_name as designer_name', 'e.employee_id', 'b.branch_name', 'c.name as city_name', 'e.job_position'],
+            'order_by' => 'e.full_name ASC'
         ];
 
-        // Apply 'load' permission filtering if provided
+        // Handle Branch/City Permissions
         if (!empty($filters['user_branches'])) {
-            $branchIds = array_map(fn($b) => (int)$b['branch_id'], $filters['user_branches']);
-            $filterOptions['branch_ids'] = $branchIds;
+            $allowedBranches = array_column($filters['user_branches'], 'branch_id');
+            if (!empty($filters['branch'])) {
+                // Intersect permission branches with selected branch
+                $params['branch_ids'] = array_intersect($allowedBranches, [$filters['branch']]);
+            } else {
+                $params['branch_ids'] = $allowedBranches;
+            }
         } elseif (!empty($filters['user_cities'])) {
-            $cityIds = array_map(fn($c) => (int)$c['city_id'], $filters['user_cities']);
-            $filterOptions['city_ids'] = $cityIds;
+            $allowedCities = array_column($filters['user_cities'], 'city_id');
+            if (!empty($filters['city'])) {
+                $params['city_ids'] = array_intersect($allowedCities, [$filters['city']]);
+            } else {
+                $params['city_ids'] = $allowedCities;
+            }
+        } else {
+            // No permissions set, just use filters
+            if (!empty($filters['city'])) {
+                $params['city_ids'] = [$filters['city']];
+            }
+            if (!empty($filters['branch'])) { // Logic change: originally AND if both set? Original was additive.
+                $params['branch_ids'] = [$filters['branch']];
+                // fetchEmployees ANDs branch_ids and city_ids if both present.
+                // Original: branch_id IN (city_branches) AND branch_id = filter
+                // fetch: WHERE b.city_id IN (...) AND e.branch_id IN (...)
+                // This is correct.
+            }
         }
 
-        if (!empty($filters['city'])) {
-            $filterOptions['city_ids'] = [(int)$filters['city']];
-        }
-        if (!empty($filters['branch'])) {
-            $filterOptions['branch_ids'] = [$filters['branch']];
+        // Handle explicit branch filter if not handled by permissions above (e.g. admin view)
+        if (empty($filters['user_branches']) && !empty($filters['branch'])) {
+            $params['branch_ids'] = [$filters['branch']];
         }
 
-        $employees = $employeeRepo->fetchEmployees($filterOptions);
+        $employees = $repo->fetchEmployees($params);
 
         if (empty($employees)) return [];
 

@@ -207,12 +207,12 @@ class QCController
      */
     private function getQCTeamMembers()
     {
-        $employeeRepo = new EmployeeRepository();
-
-        return $employeeRepo->fetchEmployees([
+        $repo = new EmployeeRepository();
+        return $repo->fetchEmployees([
             'status' => 'Active',
-            'job_position_like' => '%QC%',  // Matches QC, Quality Control, etc.
-            'fields' => ['e.employee_id', 'e.full_name', 'e.job_position']
+            'job_position_like_in' => ['%QC%', '%Quality%', '%2D Designer%'],
+            'fields' => ['e.employee_id', 'e.full_name', 'e.job_position'],
+            'order_by' => 'e.full_name ASC'
         ]);
     }
 }

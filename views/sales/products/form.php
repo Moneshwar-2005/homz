@@ -47,22 +47,22 @@
                             <div class="col-md-3">
                                 <label for="finish" class="form-label">Finish</label>
                                 <input type="text" class="form-control" id="finish" name="finish"
-                                    value="<?= htmlspecialchars($product['variants'][0]['finish'] ?? '') ?>">
+                                    value="<?= htmlspecialchars($product['finish'] ?? '') ?>">
                             </div>
                             <div class="col-md-3">
                                 <label for="rate" class="form-label">Rate</label>
                                 <input type="number" step="0.01" class="form-control" id="rate" name="rate"
-                                    value="<?= htmlspecialchars($product['variants'][0]['rate'] ?? 0) ?>" required>
+                                    value="<?= htmlspecialchars($product['rate'] ?? 0) ?>" required>
                             </div>
                             <div class="col-md-3">
                                 <label for="discount" class="form-label">Discount %</label>
                                 <input type="number" step="0.01" class="form-control" id="discount" name="discount"
-                                    value="<?= htmlspecialchars($product['variants'][0]['discount'] ?? 0) ?>">
+                                    value="<?= htmlspecialchars($product['discount'] ?? 0) ?>">
                             </div>
                             <div class="col-md-3">
                                 <label for="discounted_rate" class="form-label">Discounted Rate</label>
                                 <input type="number" step="0.01" class="form-control" id="discounted_rate" name="discounted_rate"
-                                    value="<?= htmlspecialchars($product['variants'][0]['discounted_rate'] ?? 0) ?>" readonly>
+                                    value="<?= htmlspecialchars($product['discounted_rate'] ?? 0) ?>" readonly>
                             </div>
                         </div>
 

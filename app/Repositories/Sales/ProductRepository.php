@@ -11,48 +11,21 @@ class ProductRepository
 
     public function getAllProducts()
     {
-        $stmt = $this->pdo->query("SELECT * FROM products ORDER BY name ASC");
+        $stmt = $this->pdo->query("SELECT * FROM product_catalog ORDER BY name ASC");
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
     public function getProductById($id)
     {
-        $stmt = $this->pdo->prepare("SELECT * FROM products WHERE id = ?");
+        $stmt = $this->pdo->prepare("SELECT * FROM product_catalog WHERE id = ?");
         $stmt->execute([$id]);
         $product = $stmt->fetch(PDO::FETCH_ASSOC);
-
-        if ($product) {
-            $product['variants'] = $this->getProductVariants($id);
-            $product['rooms'] = $this->getProductRooms($id);
-        }
 
         return $product;
     }
 
-    public function getProductVariants($productId)
-    {
-        $stmt = $this->pdo->prepare("SELECT * FROM product_variants WHERE product_id = ?");
-        $stmt->execute([$productId]);
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
-    }
-
-    public function getProductRooms($productId)
-    {
-        $stmt = $this->pdo->prepare("
-            SELECT rt.id, rt.name 
-            FROM room_types rt
-            JOIN product_variant_rooms pvr ON rt.id = pvr.room_type_id
-            WHERE pvr.product_id = ?
-            GROUP BY rt.id
-        ");
-        $stmt->execute([$productId]);
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
-    }
-
     public function searchProducts($filters = [])
     {
-        // This query mimics the flat 'product_catalog' structure for the API
-        // Query product_catalog table
         $sql = "
             SELECT 
                 id, 
@@ -83,7 +56,7 @@ class ProductRepository
         }
 
         if (!empty($filters['city_id'])) {
-            $sql .= " AND (city_id = ? OR city_id IS NULL)"; // Assess global vs city specific
+            $sql .= " AND (city_id = ? OR city_id IS NULL)";
             $params[] = $filters['city_id'];
         }
 
@@ -106,7 +79,6 @@ class ProductRepository
 
             $id = $data['id'] ?? null;
 
-            // 1. Save Base Product
             if ($id) {
                 // Update
                 $sql = "UPDATE product_catalog SET 
@@ -146,9 +118,6 @@ class ProductRepository
                 ]);
                 $id = $this->pdo->lastInsertId();
             }
-
-            // 3. Save Rooms (Skipped for flat structure or need adaptation)
-            // if (isset($data['rooms'])) { ... }
 
             $this->pdo->commit();
             return $id;

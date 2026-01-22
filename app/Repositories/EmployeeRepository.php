@@ -278,6 +278,7 @@ class EmployeeRepository
      *   - 'status' => string|array User status(es), default ['Active']
      *   - 'job_positions' => array Job positions to filter
      *   - 'job_position_like' => string LIKE pattern for job position
+     *   - 'job_position_like_in' => array Array of LIKE patterns (OR condition)
      *   - 'branch_ids' => array Branch IDs to filter
      *   - 'city_ids' => array City IDs to filter (joins through branch)
      *   - 'department_ids' => array Department IDs to filter
@@ -360,10 +361,23 @@ class EmployeeRepository
             $params = array_merge($params, $positions);
         }
 
-        // Job position LIKE filter
+        // Job position LIKE filter (single)
         if (!empty($filters['job_position_like'])) {
             $where[] = "e.job_position LIKE ?";
             $params[] = $filters['job_position_like'];
+        }
+
+        // Job position LIKE filter (multiple/array)
+        if (!empty($filters['job_position_like_in'])) {
+            $likes = (array)$filters['job_position_like_in'];
+            $likeClauses = [];
+            foreach ($likes as $like) {
+                $likeClauses[] = "e.job_position LIKE ?";
+                $params[] = $like;
+            }
+            if ($likeClauses) {
+                $where[] = "(" . implode(' OR ', $likeClauses) . ")";
+            }
         }
 
         // Branch filter
