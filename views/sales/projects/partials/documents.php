@@ -4,9 +4,10 @@
 
 <div class="row">
     <?php
+    $documents = $documents ?? [];
     $hasSystemDocs = !empty($project['payment_proof_path']) || !empty($project['plan_pdf_path']) || ($project['status'] === 'booked');
     if (empty($documents) && !$hasSystemDocs):
-    ?>
+        ?>
         <div class="col-12 text-center text-muted py-4">No documents uploaded.</div>
     <?php else: ?>
         <!-- System Generated / Booking Documents -->
@@ -23,7 +24,9 @@
                             </div>
                         </div>
                         <div class="d-flex justify-content-end gap-2 mt-2">
-                            <a href="<?= BASE_PATH ?>/projects/booking-form/<?= $project['token'] ?>" target="_blank" class="btn btn-xs btn-outline-primary" title="View/Download"><i class="bi bi-download"></i> Download</a>
+                            <a href="<?= BASE_PATH ?>/projects/booking-form/<?= $project['token'] ?>" target="_blank"
+                                class="btn btn-xs btn-outline-primary" title="View/Download"><i class="bi bi-download"></i>
+                                Download</a>
                         </div>
                     </div>
                 </div>
@@ -42,8 +45,10 @@
                             </div>
                         </div>
                         <div class="d-flex justify-content-end gap-2 mt-2">
-                            <a href="<?= BASE_PATH ?>/<?= $project['payment_proof_path'] ?>" target="_blank" class="btn btn-xs btn-outline-secondary" title="View"><i class="bi bi-eye"></i></a>
-                            <a href="<?= BASE_PATH ?>/<?= $project['payment_proof_path'] ?>" download class="btn btn-xs btn-outline-secondary" title="Download"><i class="bi bi-download"></i></a>
+                            <a href="<?= BASE_PATH ?>/<?= $project['payment_proof_path'] ?>" target="_blank"
+                                class="btn btn-xs btn-outline-secondary" title="View"><i class="bi bi-eye"></i></a>
+                            <a href="<?= BASE_PATH ?>/<?= $project['payment_proof_path'] ?>" download
+                                class="btn btn-xs btn-outline-secondary" title="Download"><i class="bi bi-download"></i></a>
                         </div>
                     </div>
                 </div>
@@ -62,8 +67,10 @@
                             </div>
                         </div>
                         <div class="d-flex justify-content-end gap-2 mt-2">
-                            <a href="<?= BASE_PATH ?>/<?= $project['plan_pdf_path'] ?>" target="_blank" class="btn btn-xs btn-outline-secondary" title="View"><i class="bi bi-eye"></i></a>
-                            <a href="<?= BASE_PATH ?>/<?= $project['plan_pdf_path'] ?>" download class="btn btn-xs btn-outline-secondary" title="Download"><i class="bi bi-download"></i></a>
+                            <a href="<?= BASE_PATH ?>/<?= $project['plan_pdf_path'] ?>" target="_blank"
+                                class="btn btn-xs btn-outline-secondary" title="View"><i class="bi bi-eye"></i></a>
+                            <a href="<?= BASE_PATH ?>/<?= $project['plan_pdf_path'] ?>" download
+                                class="btn btn-xs btn-outline-secondary" title="Download"><i class="bi bi-download"></i></a>
                         </div>
                     </div>
                 </div>
@@ -82,9 +89,12 @@
                             </div>
                         </div>
                         <div class="d-flex justify-content-end gap-2 mt-2">
-                            <a href="<?= BASE_PATH ?>/<?= $d['file_path'] ?>" target="_blank" class="btn btn-xs btn-outline-secondary" title="View"><i class="bi bi-eye"></i></a>
-                            <a href="<?= BASE_PATH ?>/<?= $d['file_path'] ?>" download class="btn btn-xs btn-outline-secondary" title="Download"><i class="bi bi-download"></i></a>
-                            <button class="btn btn-xs btn-outline-danger" onclick="deleteDocument(<?= $d['id'] ?>)" title="Delete"><i class="bi bi-trash"></i></button>
+                            <a href="<?= BASE_PATH ?>/<?= $d['file_path'] ?>" target="_blank"
+                                class="btn btn-xs btn-outline-secondary" title="View"><i class="bi bi-eye"></i></a>
+                            <a href="<?= BASE_PATH ?>/<?= $d['file_path'] ?>" download class="btn btn-xs btn-outline-secondary"
+                                title="Download"><i class="bi bi-download"></i></a>
+                            <button class="btn btn-xs btn-outline-danger" onclick="deleteDocument(<?= $d['id'] ?>)"
+                                title="Delete"><i class="bi bi-trash"></i></button>
                         </div>
                     </div>
                 </div>
@@ -128,24 +138,24 @@ include __DIR__ . '/../../../components/modal.php';
 ?>
 
 <script>
-    document.addEventListener('DOMContentLoaded', function() {
+    document.addEventListener('DOMContentLoaded', function () {
         if (typeof bootstrap !== 'undefined') {
             const uploadModal = new bootstrap.Modal(document.getElementById('uploadModal'));
 
-            window.openUploadModal = function() {
+            window.openUploadModal = function () {
                 uploadModal.show();
             }
 
             const uploadForm = document.querySelector('#uploadModal form');
             if (uploadForm) {
-                uploadForm.addEventListener('submit', function(e) {
+                uploadForm.addEventListener('submit', function (e) {
                     e.preventDefault();
                     const formData = new FormData(this);
 
                     fetch('<?= BASE_PATH ?>/projects/documents/upload', {
-                            method: 'POST',
-                            body: formData
-                        })
+                        method: 'POST',
+                        body: formData
+                    })
                         .then(response => response.json())
                         .then(data => {
                             if (data.success) {
@@ -157,16 +167,16 @@ include __DIR__ . '/../../../components/modal.php';
                 });
             }
 
-            window.deleteDocument = function(id) {
+            window.deleteDocument = function (id) {
                 if (!confirm('Are you sure?')) return;
 
                 const formData = new FormData();
                 formData.append('id', id);
 
                 fetch('<?= BASE_PATH ?>/projects/documents/delete', {
-                        method: 'POST',
-                        body: formData
-                    })
+                    method: 'POST',
+                    body: formData
+                })
                     .then(response => response.json())
                     .then(data => {
                         if (data.success) {

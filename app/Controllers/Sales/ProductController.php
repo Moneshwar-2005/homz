@@ -2,11 +2,13 @@
 
 class ProductController
 {
-    protected $service;
+    protected ProductService $service;
+    protected ProjectService $projectService;
 
-    public function __construct()
+    public function __construct(ProductService $service, ProjectService $projectService)
     {
-        $this->service = new ProductService();
+        $this->service = $service;
+        $this->projectService = $projectService;
     }
 
     public function index()
@@ -90,18 +92,8 @@ class ProductController
         $products = $this->service->searchProducts($filters);
 
         if ($mode === 'contract' && $customerId) {
-            // Manual instantiation to access Project/Estimate logic
-            global $pdo;
-            $projectRepo = new ProjectRepository();
-            $estRepo = new EstimateRepository();
-            $empRepo = new EmployeeRepository();
-            $projectService = new ProjectService($projectRepo, $estRepo, $empRepo);
-
-            $projectCompIds = $projectService->getProjectComplimentaries($customerId);
-
-            // Get all complimentaries from ProjectRepo (using helper method or raw query if needed, 
-            // but we added getComplimentaries to ProjectRepo earlier)
-            $allComps = $projectRepo->getComplimentaries();
+            $projectCompIds = $this->projectService->getProjectComplimentaries($customerId);
+            $allComps = $this->projectService->getComplimentaries();
 
             foreach ($allComps as $comp) {
                 if (in_array($comp['id'], $projectCompIds)) {

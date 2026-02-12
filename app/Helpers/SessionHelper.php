@@ -13,8 +13,9 @@
 
 /**
  * Ensure session is started only once
+ * Skip if headers already sent (e.g., in CLI tests)
  */
-if (session_status() === PHP_SESSION_NONE) {
+if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
     session_start();
 }
 
@@ -40,9 +41,9 @@ function displayFlash(): void
 
     $typeMap = [
         'success' => 'alert-success',
-        'error'   => 'alert-danger',
+        'error' => 'alert-danger',
         'warning' => 'alert-warning',
-        'info'    => 'alert-info',
+        'info' => 'alert-info',
     ];
 
     foreach ($_SESSION['flash'] as $type => $message) {

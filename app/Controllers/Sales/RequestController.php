@@ -20,10 +20,12 @@ class RequestController
     public function requests()
     {
         AuthMiddleware::check();
-        $requests = $this->service->getPendingRequests();
+        $status = $_GET['status'] ?? 'pending';
+        $requests = $this->service->getRequests($status);
         view('sales.requests', [
             'requests' => $requests,
-            'title'    => 'Pending Requests'
+            'status'   => $status,
+            'title'    => ucfirst($status) . ' Requests'
         ], 'app');
     }
 

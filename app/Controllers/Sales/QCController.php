@@ -2,11 +2,13 @@
 
 class QCController
 {
-    private $qcService;
+    private QCService $qcService;
+    private EstimateActivityLogService $logger;
 
-    public function __construct()
+    public function __construct(QCService $qcService, EstimateActivityLogService $logger)
     {
-        $this->qcService = new QCService();
+        $this->qcService = $qcService;
+        $this->logger = $logger;
     }
 
     /**
@@ -143,6 +145,10 @@ class QCController
 
         $result = $this->qcService->approveQC($estimateId, $qcMemberId, $remarks);
 
+        if ($result['success']) {
+            $this->logger->logQCApproved($estimateId, $qcMemberId, $remarks);
+        }
+
         header('Content-Type: application/json');
         echo json_encode($result);
         exit;
@@ -173,6 +179,10 @@ class QCController
         }
 
         $result = $this->qcService->rejectQC($estimateId, $qcMemberId, $remarks);
+
+        if ($result['success']) {
+            $this->logger->logQCRejected($estimateId, $qcMemberId, $remarks);
+        }
 
         header('Content-Type: application/json');
         echo json_encode($result);

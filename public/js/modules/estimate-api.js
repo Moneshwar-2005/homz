@@ -13,8 +13,24 @@ async function postData(url = "", data = {}) {
   return response.json();
 }
 
-function saveProductAuto(product, roomName, floorName, row) {
-  const estimateId = document.getElementById("estimateIdInput")?.value || "";
+async function saveProductAuto(product, roomName, floorName, row) {
+  const estimateId = document.getElementById("estimateId")?.value || "";
+
+  // Extract the item ID correctly:
+  // 1. First try from the product object itself (passed from modal)
+  // 2. Then try from the row's productData JSON
+  // 3. Finally fall back to the estimateId dataset attribute
+  let itemId = product.id || null;
+  if (!itemId && row) {
+    try {
+      const rowData = JSON.parse(row.dataset.productData || "{}");
+      itemId = rowData.id || null;
+    } catch (e) {
+      // Fall back to dataset.estimateId if JSON parsing fails
+      itemId = row.dataset.estimateId || null;
+    }
+  }
+
   const data = {
     estimate_id: estimateId,
     area: product.area,
@@ -29,17 +45,30 @@ function saveProductAuto(product, roomName, floorName, row) {
     discounted_rate: product.discounted_rate,
     finish: product.finish,
     note: product.note,
+    dimensions: product.dimensions,
     product_name: product.name,
     product_description: product.description,
     category: product.category,
-    id: row?.dataset.estimateId || null,
+    id: itemId,
   };
 
   postData(`${BASE_URL}/estimates/save-product`, data).then((res) => {
-    if (res?.status === "success" || res?.id) {
-      if (res.id || res.insert_id) {
-        row.dataset.estimateId = res.id || res.insert_id;
+    if (res?.status === "success" || res?.id || res?.insert_id) {
+      const newId = res.id || res.insert_id;
+      if (newId && row) {
+        row.dataset.estimateId = newId;
+
+        // CRITICAL: Update the embedded JSON data so handleFinalSubmit sees the ID
+        try {
+          const currentData = JSON.parse(row.dataset.productData || "{}");
+          currentData.id = newId;
+          row.dataset.productData = JSON.stringify(currentData);
+        } catch (e) {
+          console.error("Error updating product data JSON:", e);
+        }
       }
+    } else {
+      console.error('[Auto-Save Failed]', res);
     }
   });
 }
@@ -50,19 +79,29 @@ async function fetchProducts(query) {
   const groupId = document.getElementById("group_id")?.value || "";
   const category = window.currentCategoryRaw || "room";
 
-  if (!query || query.length < 2) {
+  console.log('[Product Filter]', {
+    query,
+    category,
+    cityId,
+    groupId
+  });
+
+  // Allow empty query to fetch all products in category
+  if (query === null || query === undefined) {
     productSearchList.innerHTML = "";
     return;
   }
 
   try {
-    let url = `/estimates/products/search?search=${encodeURIComponent(
-      query
+    let url = `/api/products/search?search=${encodeURIComponent(
+      query,
     )}&category=${category}&city_id=${cityId}&group=${groupId}`;
     if (typeof BASE_URL !== "undefined") {
       const base = BASE_URL.replace(/\/$/, "");
       url = base + url;
     }
+
+    console.log('[Product API]', url);
 
     const response = await fetch(url);
     if (!response.ok) throw new Error("Network response was not ok");
@@ -82,11 +121,19 @@ async function fetchProducts(query) {
       const item = document.createElement("a");
       item.href = "#";
       item.className = "list-group-item list-group-item-action";
-      item.innerHTML = `<strong>${
-        product.name
-      }</strong> <small class='text-muted'>(${
-        product.description || ""
-      })</small>`;
+      item.innerHTML = `
+        <div class="d-flex justify-content-between align-items-start">
+            <div>
+                <div class="fw-bold text-dark">${product.name}</div>
+                <div class="small text-secondary">${product.description || '-'}</div>
+                <div class="small text-muted fst-italic">Finish: ${product.finish || 'N/A'}</div>
+            </div>
+            <div class="text-end ms-2">
+                <div class="fw-bold text-success">₹${(parseFloat(product.discounted_rate) || parseFloat(product.rate) || 0).toFixed(2)}</div>
+                ${(parseFloat(product.rate) || 0) > (parseFloat(product.discounted_rate) || 0) ?
+          `<div class="small text-decoration-line-through text-muted">₹${(parseFloat(product.rate) || 0).toFixed(2)}</div>` : ''}
+            </div>
+        </div>`;
       item.addEventListener("click", (e) => {
         e.preventDefault();
         selectProduct(product);

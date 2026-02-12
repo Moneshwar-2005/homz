@@ -27,7 +27,7 @@ class ProjectController
         if (is_array($res)) {
             echo json_encode(['success' => true, 'id' => $res['id'], 'token' => $res['token']]);
         } else {
-            echo json_encode(['success' => (bool)$res]);
+            echo json_encode(['success' => (bool) $res]);
         }
         exit;
     }
@@ -102,12 +102,12 @@ class ProjectController
         $employees = $this->service->getEmployees();
 
         view('sales.projects.view', array_merge($employees, [
-            'project'   => $project,
+            'project' => $project,
             'estimates' => $estimates,
-            'timeline'  => $timeline,
+            'timeline' => $timeline,
             'documents' => $dashboard['documents'],
-            'receipts'  => $dashboard['receipts'],
-            'title'     => 'Project Dashboard - ' . $project['name']
+            'receipts' => $dashboard['receipts'],
+            'title' => 'Project Dashboard - ' . $project['name']
         ]), 'app');
     }
 
@@ -148,7 +148,7 @@ class ProjectController
         if ($projectId && !empty($steps)) {
             $res = $this->service->saveProjectTimeline($projectId, $steps);
             header('Content-Type: application/json');
-            echo json_encode(['success' => (bool)$res]);
+            echo json_encode(['success' => (bool) $res]);
             exit;
         }
 
@@ -173,16 +173,20 @@ class ProjectController
         $comments = $_POST['delay_comments'] ?? null;
         $cascade = isset($_POST['cascade']) && $_POST['cascade'] == '1';
         $status = $_POST['status'] ?? 'pending';
+        if ($status === 'reschedule')
+            $status = 'pending';
         $paidAmount = $_POST['paid_amount'] ?? null;
         $isPaid = isset($_POST['is_paid']) && $_POST['is_paid'] == '1' ? 1 : 0;
         $paymentDate = ($isPaid && !empty($_POST['payment_date'])) ? $_POST['payment_date'] : null;
+        $estimateId = $_POST['estimate_id'] ?? null;
 
         if ($id && $date) {
             $files = [];
             $uploadDir = "public/uploads/projects/";
-            if (!is_dir($uploadDir)) mkdir($uploadDir, 0777, true);
+            if (!is_dir($uploadDir))
+                mkdir($uploadDir, 0777, true);
 
-            foreach (['file_2d', 'file_3d', 'file_material_list'] as $fileKey) {
+            foreach (['file_2d', 'file_3d', 'file_material_list', 'payment_proof'] as $fileKey) {
                 if (!empty($_FILES[$fileKey]['name'])) {
                     $ext = pathinfo($_FILES[$fileKey]['name'], PATHINFO_EXTENSION);
                     $fileName = $fileKey . "_" . $id . "_" . time() . "." . $ext;
@@ -193,13 +197,20 @@ class ProjectController
                 }
             }
 
-            $res = $this->service->rescheduleTimelineStep($id, $date, $moms, $comments, $cascade, $status, $paidAmount, $isPaid, $paymentDate, $files);
+            $newMOMText = $_POST['new_mom_text'] ?? null;
+            $newMOMDate = $_POST['new_mom_date'] ?? null;
+
+            $res = $this->service->rescheduleTimelineStep($id, $date, $moms, $comments, $cascade, $status, $paidAmount, $isPaid, $paymentDate, $files, $newMOMText, $newMOMDate, $estimateId);
 
             header('Content-Type: application/json');
-            if (is_array($res) && isset($res['error'])) {
-                echo json_encode(['success' => false, 'message' => $res['error']]);
+            if (is_array($res)) {
+                if (isset($res['error'])) {
+                    echo json_encode(['success' => false, 'message' => $res['error']]);
+                } else {
+                    echo json_encode($res);
+                }
             } else {
-                echo json_encode(['success' => (bool)$res]);
+                echo json_encode(['success' => (bool) $res]);
             }
             exit;
         }
@@ -220,7 +231,7 @@ class ProjectController
 
         $res = $this->service->saveTimeline($_POST);
         header('Content-Type: application/json');
-        echo json_encode(['success' => (bool)$res]);
+        echo json_encode(['success' => (bool) $res]);
         exit;
     }
 
@@ -236,7 +247,7 @@ class ProjectController
 
         $res = $this->service->saveReceipt($_POST);
         header('Content-Type: application/json');
-        echo json_encode(['success' => (bool)$res]);
+        echo json_encode(['success' => (bool) $res]);
         exit;
     }
 
@@ -259,7 +270,8 @@ class ProjectController
             }
 
             $uploadDir = __DIR__ . '/../../../public/uploads/projects/';
-            if (!is_dir($uploadDir)) mkdir($uploadDir, 0777, true);
+            if (!is_dir($uploadDir))
+                mkdir($uploadDir, 0777, true);
 
             $fileName = time() . '_' . basename($_FILES['file']['name']);
             $targetPath = $uploadDir . $fileName;
@@ -271,7 +283,7 @@ class ProjectController
                 $res = $this->service->saveDocument($data);
 
                 header('Content-Type: application/json');
-                echo json_encode(['success' => (bool)$res]);
+                echo json_encode(['success' => (bool) $res]);
                 exit;
             }
         }
@@ -295,7 +307,7 @@ class ProjectController
         if ($id) {
             $res = $this->service->deleteDocument($id);
             header('Content-Type: application/json');
-            echo json_encode(['success' => (bool)$res]);
+            echo json_encode(['success' => (bool) $res]);
             exit;
         }
         http_response_code(400);
@@ -318,7 +330,7 @@ class ProjectController
         if ($token && $status) {
             $res = $this->service->updateProjectStatus($token, $status);
             header('Content-Type: application/json');
-            echo json_encode(['success' => (bool)$res]);
+            echo json_encode(['success' => (bool) $res]);
             exit;
         }
 
@@ -457,7 +469,7 @@ class ProjectController
         if ($estimateId && $projectId) {
             $res = $this->service->markEstimateAsCurrent($estimateId, $projectId);
             header('Content-Type: application/json');
-            echo json_encode(['success' => (bool)$res]);
+            echo json_encode(['success' => (bool) $res]);
             exit;
         }
 
@@ -468,7 +480,8 @@ class ProjectController
     public function downloadBookingForm($token)
     {
         $project = $this->service->getProjectByBookingToken($token);
-        if (!$project) die("Project not found.");
+        if (!$project)
+            die("Project not found.");
 
         $estimates = $this->service->getProjectEstimates($project['id']);
         $bookingEstimate = null;
@@ -479,7 +492,8 @@ class ProjectController
             }
         }
 
-        if (!$bookingEstimate) die("No confirmed booking found.");
+        if (!$bookingEstimate)
+            die("No confirmed booking found.");
 
         $items = $this->service->getEstimateItems($bookingEstimate['id']);
         $complimentaries = $this->service->getProjectComplimentaryDetails($project['id']);
@@ -490,6 +504,80 @@ class ProjectController
         header('Content-Type: application/pdf');
         header('Content-Disposition: attachment; filename="Booking_Form_' . $project['project_reference'] . '.pdf"');
         echo $pdfBinary;
+        exit;
+    }
+    // MOM & Comments API
+    public function addMOM()
+    {
+        header('Content-Type: application/json');
+        $trackingId = $_POST['tracking_id'] ?? null;
+        $text = $_POST['text'] ?? null;
+        $date = $_POST['date'] ?? date('Y-m-d');
+        if (!$trackingId || !$text) {
+            echo json_encode(['success' => false, 'message' => 'Missing ID or Text']);
+            exit;
+        }
+        $this->service->addMOM($trackingId, $text, $date, $_SESSION['user_id'] ?? null);
+        echo json_encode(['success' => true]);
+        exit;
+    }
+
+    public function getMOMs()
+    {
+        header('Content-Type: application/json');
+        $trackingId = $_GET['tracking_id'] ?? null;
+        if (!$trackingId) {
+            echo json_encode(['success' => false]);
+            exit;
+        }
+        $moms = $this->service->getMOMs($trackingId);
+        echo json_encode(['success' => true, 'data' => $moms]);
+        exit;
+    }
+
+    public function addComment()
+    {
+        header('Content-Type: application/json');
+        $trackingId = $_POST['tracking_id'] ?? null;
+        $text = $_POST['text'] ?? null;
+        if (!$trackingId || !$text) {
+            echo json_encode(['success' => false, 'message' => 'Missing ID or Text']);
+            exit;
+        }
+        $this->service->addComment($trackingId, $text, $_SESSION['user_id'] ?? null);
+        echo json_encode(['success' => true]);
+        exit;
+    }
+
+    public function getComments()
+    {
+        header('Content-Type: application/json');
+        $trackingId = $_GET['tracking_id'] ?? null;
+        if (!$trackingId) {
+            echo json_encode(['success' => false]);
+            exit;
+        }
+        $comments = $this->service->getComments($trackingId);
+        echo json_encode(['success' => true, 'data' => $comments]);
+        exit;
+    }
+    public function resetTimeline()
+    {
+        AuthMiddleware::check();
+        if (!PermissionMiddleware::hasAction('edit_timeline')) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'Permission denied']);
+            exit;
+        }
+
+        $projectId = $_POST['project_id'] ?? null;
+        if ($projectId) {
+            $res = $this->service->resetProjectTimeline($projectId);
+            header('Content-Type: application/json');
+            echo json_encode(['success' => (bool) $res]);
+            exit;
+        }
+        http_response_code(400);
         exit;
     }
 }

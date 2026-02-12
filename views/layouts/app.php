@@ -18,6 +18,15 @@
 
   <!-- Main CSS -->
   <link href="<?= BASE_PATH ?>/public/assets/css/style.css" rel="stylesheet">
+  <!-- Custom Alerts CSS -->
+  <link href="<?= BASE_PATH ?>/public/assets/css/custom-alerts.css" rel="stylesheet">
+
+  <!-- jQuery UI CSS for sortable styling -->
+  <link rel="stylesheet" href="https://code.jquery.com/ui/1.13.2/themes/base/jquery-ui.css">
+
+  <!-- jQuery and jQuery UI for drag-and-drop functionality -->
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+  <script src="https://code.jquery.com/ui/1.13.2/jquery-ui.min.js"></script>
 </head>
 
 <body class="toggle-sidebar gradient-body">
@@ -31,17 +40,21 @@
   </main>
   <?php include __DIR__ . '/footer.php'; ?>
 
+  <!-- Custom Alerts JS -->
+  <script src="<?= BASE_PATH ?>/public/assets/js/custom-alerts.js"></script>
+
   <script>
     const togglePassword = document.getElementById("togglePassword");
     const passwordInput = document.getElementById("yourPassword");
     const toggleIcon = document.getElementById("toggleIcon");
 
-    togglePassword.addEventListener("click", function() {
-      const type = passwordInput.getAttribute("type") === "password" ? "text" : "password";
-      passwordInput.setAttribute("type", type);
-      toggleIcon.classList.toggle("bi-eye");
-      toggleIcon.classList.toggle("bi-eye-slash");
-    });
+    if (togglePassword && passwordInput && toggleIcon) {
+      togglePassword.addEventListener("click", function () {
+        const type = passwordInput.getAttribute("type") === "password" ? "text" : "password";
+        passwordInput.setAttribute("type", type);
+        toggleIcon.classList.toggle("bi-eye");
+        toggleIcon.classList.toggle("bi-eye-slash");
+      });   }
   </script>
 </body>
 

@@ -12,8 +12,12 @@ class PdfService extends FPDF
     public function __construct()
     {
         parent::__construct('P', 'mm', 'A4');
-        $this->fmt = new NumberFormatter('en_IN', NumberFormatter::DECIMAL);
-        $this->fmt->setAttribute(NumberFormatter::FRACTION_DIGITS, 0);
+        if (class_exists('NumberFormatter')) {
+            $this->fmt = new NumberFormatter('en_IN', NumberFormatter::DECIMAL);
+            $this->fmt->setAttribute(NumberFormatter::FRACTION_DIGITS, 0);
+        } else {
+            $this->fmt = null;
+        }
     }
 
     public function Header()
@@ -121,8 +125,8 @@ class PdfService extends FPDF
             if (!isset($rooms[$roomName])) {
                 $rooms[$roomName] = ['actual' => 0, 'offer' => 0];
             }
-            $rooms[$roomName]['actual'] += (float)$item['actual_price'];
-            $rooms[$roomName]['offer'] += (float)$item['offer_price'];
+            $rooms[$roomName]['actual'] += (float) $item['actual_price'];
+            $rooms[$roomName]['offer'] += (float) $item['offer_price'];
         }
 
         $totalActual = 0;
@@ -132,9 +136,9 @@ class PdfService extends FPDF
             $disc = ($vals['actual'] > 0) ? round((($vals['actual'] - $vals['offer']) / $vals['actual']) * 100) . '%' : '-';
 
             $this->Cell(80, 8, $name, 1, 0, 'L');
-            $this->Cell(35, 8, $this->fmt->format($vals['actual']), 1, 0, 'R');
+            $this->Cell(35, 8, $this->formatNumber($vals['actual']), 1, 0, 'R');
             $this->Cell(30, 8, $disc, 1, 0, 'C');
-            $this->Cell(45, 8, $this->fmt->format($vals['offer']), 1, 1, 'R');
+            $this->Cell(45, 8, $this->formatNumber($vals['offer']), 1, 1, 'R');
 
             $totalActual += $vals['actual'];
             $totalOffer += $vals['offer'];
@@ -143,9 +147,9 @@ class PdfService extends FPDF
         // Totals
         $this->SetFont('Arial', 'B', 10);
         $this->Cell(80, 8, 'Total Cost', 1, 0, 'L', true);
-        $this->Cell(35, 8, $this->fmt->format($totalActual), 1, 0, 'R', true);
+        $this->Cell(35, 8, $this->formatNumber($totalActual), 1, 0, 'R', true);
         $this->Cell(30, 8, '-', 1, 0, 'C', true);
-        $this->Cell(45, 8, $this->fmt->format($totalOffer), 1, 1, 'R', true);
+        $this->Cell(45, 8, $this->formatNumber($totalOffer), 1, 1, 'R', true);
 
         // Additional Logic (GST etc)
         $gstPercent = $this->estimate['gst_percentage'] ?? 18;
@@ -154,11 +158,11 @@ class PdfService extends FPDF
 
         $this->Ln(5);
         $this->Cell(145, 8, 'GST @ ' . $gstPercent . '%', 0, 0, 'R');
-        $this->Cell(45, 8, $this->fmt->format($gstAmount), 1, 1, 'R');
+        $this->Cell(45, 8, $this->formatNumber($gstAmount), 1, 1, 'R');
 
         $this->SetFillColor(230, 230, 230);
         $this->Cell(145, 10, 'Total Project Cost (Incl. GST)', 0, 0, 'R', true);
-        $this->Cell(45, 10, $this->fmt->format($totalProjectCost), 1, 1, 'R', true);
+        $this->Cell(45, 10, $this->formatNumber($totalProjectCost), 1, 1, 'R', true);
     }
 
     private function drawComplimentaries()
@@ -298,13 +302,14 @@ class PdfService extends FPDF
 
         // Calculate Project Cost
         $totalActual = 0;
-        foreach ($this->items as $item) $totalActual += (float)$item['offer_price'];
+        foreach ($this->items as $item)
+            $totalActual += (float) $item['offer_price'];
         $gstAmount = $totalActual * (($this->estimate['gst_percentage'] ?? 18) / 100);
         $totalCost = $totalActual + $gstAmount;
 
         $this->Cell(40, $lineHeight, 'PROJECT VALUE', 0, 0);
         $this->Cell(5, $lineHeight, ':', 0, 0);
-        $this->Cell(0, $lineHeight, $this->fmt->format($totalCost), 'B', 1);
+        $this->Cell(0, $lineHeight, $this->formatNumber($totalCost), 'B', 1);
         $this->Ln(1.5);
 
         $this->Cell(40, $lineHeight, 'PROJECT ADDRESS', 0, 0);
@@ -326,7 +331,7 @@ class PdfService extends FPDF
         $this->Cell(5, $lineHeight, ':', 0, 0);
         $this->Cell(50, $lineHeight, '10,000', 'B', 0);
         $this->Cell(40, $lineHeight, '  BOOKING VALUE :', 0, 0);
-        $this->Cell(0, $lineHeight, $this->fmt->format($totalCost), 'B', 1);
+        $this->Cell(0, $lineHeight, $this->formatNumber($totalCost), 'B', 1);
         $this->Ln(1.5);
 
         $this->Cell(40, $lineHeight, 'RELATIONSHIP MANAGER', 0, 0);
@@ -392,5 +397,13 @@ class PdfService extends FPDF
         $this->Cell(0, 8, 'For Homzinterio Design Pvt Ltd', 0, 1, 'R');
         $this->SetFont('Arial', '', 9);
         $this->Cell(0, 6, 'Authorized Signatory', 0, 1, 'R');
+    }
+
+    private function formatNumber($value)
+    {
+        if ($this->fmt) {
+            return $this->fmt->format($value);
+        }
+        return number_format((float) $value, 0, '.', ',');
     }
 }

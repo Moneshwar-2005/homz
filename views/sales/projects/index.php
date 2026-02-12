@@ -23,13 +23,16 @@
 
 <ul class="nav nav-pills gap-2 mb-4" id="salesTabs" role="tablist">
     <li class="nav-item" role="presentation">
-        <button class="nav-link active px-4 py-2" id="registered-tab" data-bs-toggle="tab" type="button" role="tab" onclick="switchTab('registered')">Active</button>
+        <button class="nav-link active px-4 py-2" id="registered-tab" data-bs-toggle="tab" type="button" role="tab"
+            onclick="switchTab('registered')">Active</button>
     </li>
     <li class="nav-item" role="presentation">
-        <button class="nav-link px-4 py-2" id="booked-tab" data-bs-toggle="tab" type="button" role="tab" onclick="switchTab('booked')">Booked</button>
+        <button class="nav-link px-4 py-2" id="booked-tab" data-bs-toggle="tab" type="button" role="tab"
+            onclick="switchTab('booked')">Booked</button>
     </li>
     <li class="nav-item" role="presentation">
-        <button class="nav-link px-4 py-2" id="hold-tab" data-bs-toggle="tab" type="button" role="tab" onclick="switchTab('hold')">Hold</button>
+        <button class="nav-link px-4 py-2" id="hold-tab" data-bs-toggle="tab" type="button" role="tab"
+            onclick="switchTab('hold')">Hold</button>
     </li>
 </ul>
 
@@ -63,7 +66,8 @@ $tableConfig = [
                 'value' => $c['id'],
                 'label' => $c['name']
             ], array_filter($data['cities'], function ($c) use ($data) {
-                if (empty($data['user_cities'])) return true;
+                if (empty($data['user_cities']))
+                    return true;
                 return in_array($c['id'], array_column($data['user_cities'], 'city_id'));
             }))
         ],
@@ -75,7 +79,8 @@ $tableConfig = [
                 'label' => $b['branch_name'],
                 'dataset' => ['city-id' => $b['city_id']]
             ], array_filter($data['branches'], function ($b) use ($data) {
-                if (empty($data['user_branches'])) return true;
+                if (empty($data['user_branches']))
+                    return true;
                 return in_array($b['id'], array_column($data['user_branches'], 'branch_id'));
             }))
         ],
@@ -129,7 +134,7 @@ include __DIR__ . '/partials/modals/booking_details.php';
         document.getElementById(tab + '-tab').classList.add('active');
     }
 
-    document.addEventListener('DOMContentLoaded', function() {
+    document.addEventListener('DOMContentLoaded', function () {
         const cityFilter = document.getElementById('filter_city_id');
         const branchFilter = document.getElementById('filter_branch_id');
         const rmFilter = document.getElementById('filter_relationship_manager');
@@ -147,20 +152,20 @@ include __DIR__ . '/partials/modals/booking_details.php';
                 const branchId = branchFilter.value;
 
                 const groups = [{
-                        el: rmFilter,
-                        all: allRMs,
-                        key: 'relationship_manager'
-                    },
-                    {
-                        el: designerFilter,
-                        all: allDesigners,
-                        key: 'designer'
-                    },
-                    {
-                        el: qcFilter,
-                        all: allQCs,
-                        key: 'qc_team_member_id'
-                    }
+                    el: rmFilter,
+                    all: allRMs,
+                    key: 'relationship_manager'
+                },
+                {
+                    el: designerFilter,
+                    all: allDesigners,
+                    key: 'designer'
+                },
+                {
+                    el: qcFilter,
+                    all: allQCs,
+                    key: 'qc_team_member_id'
+                }
                 ];
 
                 groups.forEach(g => {
@@ -183,7 +188,7 @@ include __DIR__ . '/partials/modals/booking_details.php';
                 });
             }
 
-            cityFilter.addEventListener('change', function() {
+            cityFilter.addEventListener('change', function () {
                 const selectedCityId = this.value;
                 branchFilter.innerHTML = '';
                 branchFilter.appendChild(allBranches[0]);
@@ -239,7 +244,8 @@ include __DIR__ . '/partials/modals/booking_details.php';
 </style>
 
 <!-- Project Offcanvas -->
-<div class="offcanvas offcanvas-end" tabindex="-1" id="projectOffcanvas" aria-labelledby="projectOffcanvasLabel" style="width: 500px;">
+<div class="offcanvas offcanvas-end" tabindex="-1" id="projectOffcanvas" aria-labelledby="projectOffcanvasLabel"
+    style="width: 500px;">
     <div class="offcanvas-header border-bottom">
         <h5 id="projectOffcanvasLabel">Project Details</h5>
         <button type="button" class="btn-close text-reset" data-bs-dismiss="offcanvas" aria-label="Close"></button>
@@ -258,11 +264,13 @@ include __DIR__ . '/partials/modals/booking_details.php';
                 </div>
                 <div class="col-md-6">
                     <label class="form-label">Contact No <span class="text-danger">*</span></label>
-                    <input type="text" name="contact_no" id="proj_contact" class="form-control" required maxlength="10" minlength="10" pattern="[0-9]{10}" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
+                    <input type="text" name="contact_no" id="proj_contact" class="form-control" required maxlength="10"
+                        minlength="10" pattern="[0-9]{10}" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
                 </div>
                 <div class="col-md-6">
                     <label class="form-label">Alternate No</label>
-                    <input type="text" name="alternate_no" id="proj_alternate" class="form-control" maxlength="10" minlength="10" pattern="[0-9]{10}" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
+                    <input type="text" name="alternate_no" id="proj_alternate" class="form-control" maxlength="10"
+                        minlength="10" pattern="[0-9]{10}" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
                 </div>
                 <div class="col-md-12">
                     <label class="form-label">Present Address</label>
@@ -329,7 +337,8 @@ include __DIR__ . '/partials/modals/booking_details.php';
                 </div>
                 <div class="col-md-6">
                     <label class="form-label">Lead Source</label>
-                    <input type="text" name="lead_source" id="proj_lead_source" class="form-control" list="sourceOptions">
+                    <input type="text" name="lead_source" id="proj_lead_source" class="form-control"
+                        list="sourceOptions">
                     <datalist id="sourceOptions">
                         <option value="Ads">
                         <option value="Reference">
@@ -393,13 +402,13 @@ include __DIR__ . '/partials/modals/booking_details.php';
             });
     }
 
-    projectForm.onsubmit = function(e) {
+    projectForm.onsubmit = function (e) {
         e.preventDefault();
         const formData = new FormData(this);
         fetch('<?= BASE_PATH ?>/api/project/save', {
-                method: 'POST',
-                body: formData
-            })
+            method: 'POST',
+            body: formData
+        })
             .then(r => r.json())
             .then(res => {
                 if (res.success) {

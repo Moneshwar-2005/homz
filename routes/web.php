@@ -10,7 +10,8 @@ function route($method, $path, $handler)
         $uri = substr($uri, strlen(BASE_PATH));
     }
 
-    if ($uri === '') $uri = '/';
+    if ($uri === '')
+        $uri = '/';
     $uri = rtrim($uri, '/') ?: '/';
 
     // Check for exact match
@@ -41,25 +42,25 @@ function dispatch($handler, $params = [])
 }
 
 /* ROUTES */
-route('GET',  '/',         'AuthController@loginForm');
-route('POST', '/login',    'AuthController@login');
-route('GET',  '/logout',   'AuthController@logout');
-route('GET',  '/dashboard', 'DashboardController@index');
-route('GET',  '/dashboard/analytics', 'DashboardController@projectAnalytics');
-route('GET', '/notifications/read', 'NotificationController@read');
-route('GET',  '/forgot-password', 'AuthController@forgotForm');
-route('POST', '/forgot-password', 'AuthController@sendResetLink');
-route('GET',  '/change-password', 'AuthController@changePasswordForm');
-route('POST', '/update-password', 'AuthController@updatePassword');
+route('GET', '/', 'Auth/AuthController@loginForm');
+route('POST', '/login', 'Auth/AuthController@login');
+route('GET', '/logout', 'Auth/AuthController@logout');
+route('GET', '/dashboard', 'Shared/DashboardController@index');
+route('GET', '/dashboard/analytics', 'Shared/DashboardController@projectAnalytics');
+route('GET', '/notifications/read', 'Shared/NotificationController@read');
+route('GET', '/forgot-password', 'Auth/AuthController@forgotForm');
+route('POST', '/forgot-password', 'Auth/AuthController@sendResetLink');
+route('GET', '/change-password', 'Auth/AuthController@changePasswordForm');
+route('POST', '/update-password', 'Auth/AuthController@updatePassword');
 
-route('GET',  '/reset-password', 'AuthController@resetForm');
-route('POST', '/reset-password', 'AuthController@resetPassword');
-route('GET',  '/employees/create', 'EmployeeController@create');
-route('POST', '/employees/store',  'EmployeeController@store');
-route('POST', '/employees/statusupdate', 'EmployeeController@statusUpdate');
-route('GET',  '/employees', 'EmployeeController@index');
-route('GET', '/employees/view/{id}', 'EmployeeController@view');
-route('GET', '/api/employees', 'EmployeeController@apiEmployees');
+route('GET', '/reset-password', 'Auth/AuthController@resetForm');
+route('POST', '/reset-password', 'Auth/AuthController@resetPassword');
+route('GET', '/employees/create', 'HR/EmployeeController@create');
+route('POST', '/employees/store', 'HR/EmployeeController@store');
+route('POST', '/employees/statusupdate', 'HR/EmployeeController@statusUpdate');
+route('GET', '/employees', 'HR/EmployeeController@index');
+route('GET', '/employees/view/{id}', 'HR/EmployeeController@view');
+route('GET', '/api/employees', 'HR/EmployeeController@apiEmployees');
 route('GET', '/projects', 'Sales/EstimateController@index');
 route('GET', '/api/estimates', 'Sales/EstimateAjaxController@apiEstimates');
 route('POST', '/api/project/save', 'Sales/ProjectController@saveProject');
@@ -68,7 +69,7 @@ route('POST', '/api/project/timeline/save', 'Sales/ProjectController@saveTimelin
 route('POST', '/api/project/receipt/save', 'Sales/ProjectController@saveReceipt');
 route('POST', '/api/project/document/save', 'Sales/ProjectController@saveDocument');
 route('POST', '/api/project/update-status', 'Sales/ProjectController@updateStatus');
-route('GET',  '/api/project/get-booking-info', 'Sales/ProjectController@getBookingInfo');
+route('GET', '/api/project/get-booking-info', 'Sales/ProjectController@getBookingInfo');
 route('POST', '/api/project/confirm-booking', 'Sales/ProjectController@confirmBooking');
 
 // Client Public Booking Flow
@@ -78,25 +79,35 @@ route('POST', '/client/confirm-booking', 'Sales/ProjectController@handleClientSu
 
 route('GET', '/api/project/get', 'Sales/ProjectController@apiGetProject');
 route('GET', '/projects/view/([a-f0-9]+)', 'Sales/ProjectController@viewProject');
+route('POST', '/projects/view/([a-f0-9]+)', 'Sales/ProjectController@viewProject');
 route('POST', '/estimates/update-timeline-date', 'Sales/ProjectController@updateTimelineDate');
+route('POST', '/api/project/timeline/reset', 'Sales/ProjectController@resetTimeline');
 route('POST', '/projects/documents/upload', 'Sales/ProjectController@saveDocument');
 route('POST', '/projects/documents/delete', 'Sales/ProjectController@deleteDocument');
 route('GET', '/projects/booking-form/([a-f0-9]+)', 'Sales/ProjectController@downloadBookingForm');
 route('POST', '/api/project/raise-request', 'Sales/RequestController@saveRaiseRequest');
 route('POST', '/api/project/update-request', 'Sales/RequestController@updateRequest');
-route('GET',  '/projects/requests', 'Sales/RequestController@requests');
+route('GET', '/projects/requests', 'Sales/RequestController@requests');
 route('POST', '/api/project/update-request-status', 'Sales/RequestController@updateRequestStatus');
 route('POST', '/api/project/generate-timeline', 'Sales/ProjectController@generateTimeline');
 route('POST', '/api/project/save-timeline-steps', 'Sales/ProjectController@apiSaveProjectTimeline');
-route('POST', '/api/project/mark-estimate-current', 'Sales/ProjectController@markEstimateAsCurrent');
-route('GET',  '/sales/designer-availability', 'Sales/EstimateController@designerAvailability');
 
-route('GET',  '/estimates/add', 'Sales/EstimateController@create');
-route('GET',  '/estimates/view/([a-f0-9]+)', 'Sales/EstimateController@view');
-route('GET',  '/estimates/download/([a-f0-9]+)', 'Sales/EstimateController@download');
-route('GET',  '/estimates/edit/([a-f0-9]+)', 'Sales/EstimateController@edit');
-route('GET',  '/estimates/contract/([a-f0-9]+)', 'Sales/EstimateController@contract');
-route('GET',  '/estimates/interim/([a-f0-9]+)', 'Sales/EstimateController@interim');
+// MOM & Comments Routes
+route('POST', '/api/project/timeline/mom/add', 'Sales/ProjectController@addMOM');
+route('GET', '/api/project/timeline/moms', 'Sales/ProjectController@getMOMs');
+route('POST', '/api/project/timeline/comment/add', 'Sales/ProjectController@addComment');
+route('GET', '/api/project/timeline/comments', 'Sales/ProjectController@getComments');
+route('POST', '/api/project/mark-estimate-current', 'Sales/ProjectController@markEstimateAsCurrent');
+route('GET', '/sales/designer-availability', 'Sales/EstimateController@designerAvailability');
+
+route('GET', '/estimates/add', 'Sales/EstimateController@create');
+route('POST', '/estimates/save', 'Sales/EstimateController@save');
+route('POST', '/estimates/duplicate-option', 'Sales/EstimateController@duplicateOption');
+route('GET', '/estimates/view/([a-f0-9]+)', 'Sales/EstimateController@view');
+route('GET', '/estimates/download/([a-f0-9]+)', 'Sales/EstimateController@download');
+route('GET', '/estimates/edit/([a-f0-9]+)', 'Sales/EstimateController@edit');
+route('GET', '/estimates/contract/([a-f0-9]+)', 'Sales/EstimateController@contract');
+route('GET', '/estimates/interim/([a-f0-9]+)', 'Sales/EstimateController@interim');
 route('POST', '/estimates/autosave', 'Sales/EstimateAjaxController@autoSave');
 route('GET', '/estimates/branches', 'Sales/EstimateAjaxController@getBranches');
 route('POST', '/estimates/get-group-id', 'Sales/EstimateAjaxController@fetchGroupId');
@@ -106,34 +117,45 @@ route('GET', '/estimates/floors', 'Sales/EstimateAjaxController@getFloorNames');
 route('GET', '/estimates/products/search', 'Sales/ProductController@apiSearch');
 route('POST', '/estimates/update-discount', 'Sales/EstimateAjaxController@updateDiscount');
 route('POST', '/estimates/update-complimentaries', 'Sales/EstimateAjaxController@updateComplimentaries');
+route('GET', '/api/estimates/activity-log', 'Sales/EstimateController@getActivityLog');
 
 // QC Workflow Routes
-route('GET',  '/sales/qc', 'Sales/QCController@dashboard');
-route('GET',  '/api/qc/pending-estimates', 'Sales/QCController@getPendingEstimates');
+route('GET', '/sales/qc', 'Sales/QCController@dashboard');
+route('GET', '/api/qc/pending-estimates', 'Sales/QCController@getPendingEstimates');
 route('POST', '/api/estimate/send-to-qc', 'Sales/EstimateController@sendToQC');
 route('POST', '/api/qc/assign', 'Sales/QCController@assignQC');
 route('POST', '/api/qc/reassign', 'Sales/QCController@reassignQC');
 route('POST', '/api/qc/approve', 'Sales/QCController@approveEstimate');
 route('POST', '/api/qc/reject', 'Sales/QCController@rejectEstimate');
-route('GET',  '/api/qc/activity-log', 'Sales/QCController@viewActivityLog');
+route('GET', '/api/qc/activity-log', 'Sales/QCController@viewActivityLog');
 
 
 
-route('GET',  '/sales/products', 'Sales/ProductController@index');
-route('GET',  '/sales/products/create', 'Sales/ProductController@create');
-route('POST', '/sales/products/store',  'Sales/ProductController@store');
-route('GET',  '/sales/products/edit', 'Sales/ProductController@edit');
+route('GET', '/sales/products', 'Sales/ProductController@index');
+route('GET', '/sales/products/create', 'Sales/ProductController@create');
+route('POST', '/sales/products/store', 'Sales/ProductController@store');
+route('GET', '/sales/products/edit', 'Sales/ProductController@edit');
 route('POST', '/sales/products/update', 'Sales/ProductController@update');
 route('POST', '/sales/products/delete', 'Sales/ProductController@delete');
-route('GET',  '/api/products/search', 'Sales/ProductController@apiSearch');
+route('GET', '/api/products/search', 'Sales/ProductController@apiSearch');
 
-route('GET',  '/superadmin/assign-permissions', 'SuperAdminPermissionController@index');
-route('POST', '/superadmin/assign-permissions', 'SuperAdminPermissionController@store');
+route('GET', '/superadmin/assign-permissions', 'Admin/SuperAdminPermissionController@index');
+route('POST', '/superadmin/assign-permissions', 'Admin/SuperAdminPermissionController@store');
 
-route('GET',  '/superadmin/manage-permissions', 'SuperAdminManagePermissionController@index');
-route('POST', '/superadmin/manage-permissions/page', 'SuperAdminManagePermissionController@pageAction');
-route('POST', '/superadmin/manage-permissions/sub',  'SuperAdminManagePermissionController@subAction');
+route('GET', '/superadmin/manage-permissions', 'Admin/SuperAdminManagePermissionController@index');
+route('POST', '/superadmin/manage-permissions/page', 'Admin/SuperAdminManagePermissionController@pageAction');
+route('POST', '/superadmin/manage-permissions/sub', 'Admin/SuperAdminManagePermissionController@subAction');
 
+
+route('GET', '/complimentaries', 'Admin/ComplimentaryController@index');
+route('GET', '/complimentaries/edit', 'Admin/ComplimentaryController@edit');
+route('POST', '/complimentaries/update', 'Admin/ComplimentaryController@update');
+route('POST', '/complimentaries/status', 'Admin/ComplimentaryController@toggleStatus');
+
+route('GET', '/hr/holidays', 'HR/HolidayController@index');
+route('POST', '/hr/holidays/store', 'HR/HolidayController@store');
+route('POST', '/hr/holidays/delete', 'HR/HolidayController@delete');
+route('GET', '/api/holidays', 'HR/HolidayController@apiGetHolidays');
 
 http_response_code(404);
 echo "404 - Page Not Found";

@@ -29,8 +29,11 @@ $role = $user->role ?? 'employee';
                     <div class="card border-0 bg-gradient-brand text-white overflow-hidden position-relative">
                         <div class="card-body p-4 d-flex justify-content-between align-items-center">
                             <div class="z-1">
-                                <h4 class="mb-1 fw-bold">Good Morning, <?= explode(' ', $user->name)[0] ?>!</h4>
-                                <p class="mb-0 opacity-75">You have <?= $pendingTasks ?? 0 ?> tasks and <?= $pendingRequests ?? 0 ?> approvals pending today.</p>
+                                <h4 class="mb-1 fw-bold">Good Morning,
+                                    <?= htmlspecialchars(explode(' ', $_SESSION['employee_name'] ?? 'User')[0]) ?>!</h4>
+                                <p class="mb-0 opacity-75">You have <?= $pendingTasks ?? 0 ?> tasks and
+                                    <?= $pendingRequests ?? 0 ?> approvals pending today.
+                                </p>
                             </div>
                             <div class="d-none d-md-block z-1 text-end">
                                 <p class="mb-0 opacity-75 small text-uppercase">Total Revenue</p>
@@ -45,7 +48,8 @@ $role = $user->role ?? 'employee';
                     <a href="<?= BASE_PATH ?>/employees" class="text-decoration-none">
                         <div class="card border-0 h-100 hover-lift">
                             <div class="card-body p-3 d-flex align-items-center">
-                                <div class="stat-icon bg-purple-light text-purple rounded-3 me-3"><i class="bi bi-people"></i></div>
+                                <div class="stat-icon bg-purple-light text-purple rounded-3 me-3"><i
+                                        class="bi bi-people"></i></div>
                                 <div>
                                     <h6 class="mb-0 fw-bold text-dark">Employees</h6>
                                     <small class="text-muted"><?= $totalEmployees ?? 0 ?> Active</small>
@@ -58,7 +62,8 @@ $role = $user->role ?? 'employee';
                     <a href="<?= BASE_PATH ?>/projects" class="text-decoration-none">
                         <div class="card border-0 h-100 hover-lift">
                             <div class="card-body p-3 d-flex align-items-center">
-                                <div class="stat-icon bg-info-light text-info rounded-3 me-3"><i class="bi bi-cone-striped"></i></div>
+                                <div class="stat-icon bg-info-light text-info rounded-3 me-3"><i
+                                        class="bi bi-cone-striped"></i></div>
                                 <div>
                                     <h6 class="mb-0 fw-bold text-dark">Active Projects</h6>
                                     <small class="text-muted"><?= $activeProjects ?? 0 ?> Projects</small>
@@ -70,7 +75,8 @@ $role = $user->role ?? 'employee';
                 <div class="col-md-3">
                     <div class="card border-0 h-100">
                         <div class="card-body p-3 d-flex align-items-center">
-                            <div class="stat-icon bg-danger-light text-danger rounded-3 me-3"><i class="bi bi-list-check"></i></div>
+                            <div class="stat-icon bg-danger-light text-danger rounded-3 me-3"><i
+                                    class="bi bi-list-check"></i></div>
                             <div>
                                 <h6 class="mb-0 fw-bold text-dark">Pending Tasks</h6>
                                 <small class="text-muted"><?= $pendingTasks ?? 0 ?> Tasks</small>
@@ -83,7 +89,8 @@ $role = $user->role ?? 'employee';
                 <div class="col-md-4">
                     <div class="card border-0 h-100">
                         <div class="card-body p-3 d-flex align-items-center">
-                            <div class="stat-icon bg-success-light text-success rounded-3 me-3"><i class="bi bi-currency-rupee"></i></div>
+                            <div class="stat-icon bg-success-light text-success rounded-3 me-3"><i
+                                    class="bi bi-currency-rupee"></i></div>
                             <div>
                                 <h6 class="mb-0 fw-bold text-dark">Monthly Revenue</h6>
                                 <small class="text-muted">₹<?= number_format($thisMonthRevenue ?? 0) ?></small>
@@ -94,7 +101,8 @@ $role = $user->role ?? 'employee';
                 <div class="col-md-4">
                     <div class="card border-0 h-100">
                         <div class="card-body p-3 d-flex align-items-center">
-                            <div class="stat-icon bg-warning-light text-warning rounded-3 me-3"><i class="bi bi-file-text"></i></div>
+                            <div class="stat-icon bg-warning-light text-warning rounded-3 me-3"><i
+                                    class="bi bi-file-text"></i></div>
                             <div>
                                 <h6 class="mb-0 fw-bold text-dark">Requests</h6>
                                 <small class="text-muted"><?= $pendingRequests ?? 0 ?> Pending</small>
@@ -105,7 +113,8 @@ $role = $user->role ?? 'employee';
                 <div class="col-md-4">
                     <div class="card border-0 h-100">
                         <div class="card-body p-3 d-flex align-items-center">
-                            <div class="stat-icon bg-primary-light text-primary rounded-3 me-3"><i class="bi bi-calendar-event"></i></div>
+                            <div class="stat-icon bg-primary-light text-primary rounded-3 me-3"><i
+                                    class="bi bi-calendar-event"></i></div>
                             <div>
                                 <h6 class="mb-0 fw-bold text-dark">Upcoming</h6>
                                 <small class="text-muted"><?= count($upcomingDeadlines ?? []) ?> Deadlines</small>
@@ -135,7 +144,8 @@ $role = $user->role ?? 'employee';
                                 </div>
                                 <div>
                                     <small class="text-muted d-block">Average</small>
-                                    <span class="fw-bold">₹<?= number_format(($thisMonthRevenue ?? 0) / max(date('d'), 1)) ?></span>
+                                    <span
+                                        class="fw-bold">₹<?= number_format(($thisMonthRevenue ?? 0) / max(date('d'), 1)) ?></span>
                                 </div>
                             </div>
                         </div>
@@ -154,14 +164,16 @@ $role = $user->role ?? 'employee';
                                 <div class="col-6">
                                     <div class="mb-2">
                                         <div class="d-flex align-items-center mb-1">
-                                            <span class="badge bg-success me-2" style="width: 12px; height: 12px;"></span>
+                                            <span class="badge bg-success me-2"
+                                                style="width: 12px; height: 12px;"></span>
                                             <small class="text-muted">Active</small>
                                         </div>
                                         <h6 class="mb-0 ms-3"><?= $projectStatus['active'] ?? 0 ?></h6>
                                     </div>
                                     <div class="mb-2">
                                         <div class="d-flex align-items-center mb-1">
-                                            <span class="badge bg-warning me-2" style="width: 12px; height: 12px;"></span>
+                                            <span class="badge bg-warning me-2"
+                                                style="width: 12px; height: 12px;"></span>
                                             <small class="text-muted">Booked</small>
                                         </div>
                                         <h6 class="mb-0 ms-3"><?= $projectStatus['booked'] ?? 0 ?></h6>
@@ -187,10 +199,13 @@ $role = $user->role ?? 'employee';
                             <div class="mb-3">
                                 <div class="d-flex justify-content-between mb-1">
                                     <small class="text-muted">Projects Completed</small>
-                                    <small class="fw-bold"><?= $projectStatus['completed'] ?? 0 ?> / <?= ($projectStatus['active'] ?? 0) + ($projectStatus['completed'] ?? 0) ?></small>
+                                    <small class="fw-bold"><?= $projectStatus['completed'] ?? 0 ?> /
+                                        <?= ($projectStatus['active'] ?? 0) + ($projectStatus['completed'] ?? 0) ?></small>
                                 </div>
                                 <div class="progress" style="height: 8px;">
-                                    <div class="progress-bar bg-success" role="progressbar" style="width: <?= (($projectStatus['completed'] ?? 0) / max((($projectStatus['active'] ?? 0) + ($projectStatus['completed'] ?? 0)), 1)) * 100 ?>%"></div>
+                                    <div class="progress-bar bg-success" role="progressbar"
+                                        style="width: <?= (($projectStatus['completed'] ?? 0) / max((($projectStatus['active'] ?? 0) + ($projectStatus['completed'] ?? 0)), 1)) * 100 ?>%">
+                                    </div>
                                 </div>
                             </div>
                             <div class="mb-3">
@@ -199,16 +214,21 @@ $role = $user->role ?? 'employee';
                                     <small class="fw-bold">₹<?= number_format($thisMonthRevenue ?? 0) ?> / ₹50L</small>
                                 </div>
                                 <div class="progress" style="height: 8px;">
-                                    <div class="progress-bar bg-warning" role="progressbar" style="width: <?= min((($thisMonthRevenue ?? 0) / 5000000) * 100, 100) ?>%"></div>
+                                    <div class="progress-bar bg-warning" role="progressbar"
+                                        style="width: <?= min((($thisMonthRevenue ?? 0) / 5000000) * 100, 100) ?>%">
+                                    </div>
                                 </div>
                             </div>
                             <div>
                                 <div class="d-flex justify-content-between mb-1">
                                     <small class="text-muted">Lead Conversion</small>
-                                    <small class="fw-bold"><?= round((($activeProjects ?? 0) / max(($pendingEstimates ?? 0) + ($activeProjects ?? 0), 1)) * 100) ?>%</small>
+                                    <small
+                                        class="fw-bold"><?= round((($activeProjects ?? 0) / max(($pendingEstimates ?? 0) + ($activeProjects ?? 0), 1)) * 100) ?>%</small>
                                 </div>
                                 <div class="progress" style="height: 8px;">
-                                    <div class="progress-bar bg-info" role="progressbar" style="width: <?= round((($activeProjects ?? 0) / max(($pendingEstimates ?? 0) + ($activeProjects ?? 0), 1)) * 100) ?>%"></div>
+                                    <div class="progress-bar bg-info" role="progressbar"
+                                        style="width: <?= round((($activeProjects ?? 0) / max(($pendingEstimates ?? 0) + ($activeProjects ?? 0), 1)) * 100) ?>%">
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -217,7 +237,8 @@ $role = $user->role ?? 'employee';
 
                 <!-- Quick Actions Card -->
                 <div class="col-md-6">
-                    <div class="card border-0 h-100" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);">
+                    <div class="card border-0 h-100"
+                        style="background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);">
                         <div class="card-body p-4 text-white">
                             <h6 class="fw-bold mb-3">Quick Actions</h6>
                             <div class="d-grid gap-2">
@@ -227,7 +248,8 @@ $role = $user->role ?? 'employee';
                                 <a href="<?= BASE_PATH ?>/projects" class="btn btn-light btn-sm fw-bold text-dark">
                                     <i class="bi bi-folder-plus me-2"></i>View Projects
                                 </a>
-                                <a href="<?= BASE_PATH ?>/dashboard/analytics" class="btn btn-light btn-sm fw-bold text-dark">
+                                <a href="<?= BASE_PATH ?>/dashboard/analytics"
+                                    class="btn btn-light btn-sm fw-bold text-dark">
                                     <i class="bi bi-graph-up me-2"></i>MD Analytics
                                 </a>
                             </div>
@@ -240,19 +262,27 @@ $role = $user->role ?? 'employee';
                         <div class="card-body p-4">
                             <div class="d-flex justify-content-between align-items-center mb-3">
                                 <h6 class="fw-bold mb-0 text-dark">Upcoming Deadlines</h6>
-                                <span class="badge bg-danger bg-opacity-10 text-danger rounded-pill px-2">Next 7 Days</span>
+                                <span class="badge bg-danger bg-opacity-10 text-danger rounded-pill px-2">Next 7
+                                    Days</span>
                             </div>
                             <div class="deadline-list">
                                 <?php if (!empty($upcomingDeadlines)): ?>
                                     <?php foreach ($upcomingDeadlines as $deadline): ?>
                                         <div class="d-flex align-items-center mb-3">
-                                            <div class="bg-danger bg-opacity-10 text-danger rounded-3 p-2 me-3 d-flex flex-column align-items-center justify-content-center" style="width: 45px;">
-                                                <span class="fw-bold lh-1" style="font-size:10px;"><?= strtoupper(date('M', strtotime($deadline['planned_date']))) ?></span>
-                                                <span class="fw-bold lh-1 fs-5"><?= date('d', strtotime($deadline['planned_date'])) ?></span>
+                                            <div class="bg-danger bg-opacity-10 text-danger rounded-3 p-2 me-3 d-flex flex-column align-items-center justify-content-center"
+                                                style="width: 45px;">
+                                                <span class="fw-bold lh-1"
+                                                    style="font-size:10px;"><?= strtoupper(date('M', strtotime($deadline['planned_date']))) ?></span>
+                                                <span
+                                                    class="fw-bold lh-1 fs-5"><?= date('d', strtotime($deadline['planned_date'])) ?></span>
                                             </div>
                                             <div>
-                                                <h6 class="mb-0 fw-bold small text-truncate"><?= htmlspecialchars($deadline['step_name']) ?></h6>
-                                                <p class="text-muted small mb-0"><?= htmlspecialchars($deadline['project_name']) ?></p>
+                                                <h6 class="mb-0 fw-bold small text-truncate">
+                                                    <?= htmlspecialchars($deadline['step_name']) ?>
+                                                </h6>
+                                                <p class="text-muted small mb-0">
+                                                    <?= htmlspecialchars($deadline['project_name']) ?>
+                                                </p>
                                             </div>
                                         </div>
                                     <?php endforeach; ?>
@@ -280,8 +310,12 @@ $role = $user->role ?? 'employee';
                                                 <i class="bi bi-check-lg small"></i>
                                             </div>
                                             <div class="overflow-hidden">
-                                                <p class="mb-0 fw-bold text-truncate small"><?= htmlspecialchars($activity['title']) ?></p>
-                                                <p class="mb-0 text-muted col-10 text-truncate" style="font-size: 10px;"><?= htmlspecialchars($activity['project_name']) ?></p>
+                                                <p class="mb-0 fw-bold text-truncate small">
+                                                    <?= htmlspecialchars($activity['title']) ?>
+                                                </p>
+                                                <p class="mb-0 text-muted col-10 text-truncate" style="font-size: 10px;">
+                                                    <?= htmlspecialchars($activity['project_name']) ?>
+                                                </p>
                                             </div>
                                         </div>
                                     <?php endforeach; ?>
@@ -325,7 +359,8 @@ $role = $user->role ?? 'employee';
                     <div class="stats-list mt-4">
                         <div class="d-flex align-items-center justify-content-between mb-3">
                             <div class="d-flex align-items-center">
-                                <div class="stat-icon bg-purple-light text-purple rounded-3 me-3"><i class="bi bi-file-earmark-text"></i></div>
+                                <div class="stat-icon bg-purple-light text-purple rounded-3 me-3"><i
+                                        class="bi bi-file-earmark-text"></i></div>
                                 <div>
                                     <h6 class="mb-0 fw-bold text-dark">Estimates</h6>
                                 </div>
@@ -334,7 +369,8 @@ $role = $user->role ?? 'employee';
                         </div>
                         <div class="d-flex align-items-center justify-content-between mb-3">
                             <div class="d-flex align-items-center">
-                                <div class="stat-icon bg-warning-light text-warning rounded-3 me-3"><i class="bi bi-list-check"></i></div>
+                                <div class="stat-icon bg-warning-light text-warning rounded-3 me-3"><i
+                                        class="bi bi-list-check"></i></div>
                                 <div>
                                     <h6 class="mb-0 fw-bold text-dark">Pending Tasks</h6>
                                 </div>
@@ -343,7 +379,8 @@ $role = $user->role ?? 'employee';
                         </div>
                         <div class="d-flex align-items-center justify-content-between mb-3">
                             <div class="d-flex align-items-center">
-                                <div class="stat-icon bg-info-light text-info rounded-3 me-3"><i class="bi bi-people"></i></div>
+                                <div class="stat-icon bg-info-light text-info rounded-3 me-3"><i
+                                        class="bi bi-people"></i></div>
                                 <div>
                                     <h6 class="mb-0 fw-bold text-dark">Leads</h6>
                                 </div>
@@ -352,7 +389,8 @@ $role = $user->role ?? 'employee';
                         </div>
                         <div class="d-flex align-items-center justify-content-between mb-3">
                             <div class="d-flex align-items-center">
-                                <div class="stat-icon bg-danger-light text-danger rounded-3 me-3"><i class="bi bi-building"></i></div>
+                                <div class="stat-icon bg-danger-light text-danger rounded-3 me-3"><i
+                                        class="bi bi-building"></i></div>
                                 <div>
                                     <h6 class="mb-0 fw-bold text-dark">Projects</h6>
                                 </div>
@@ -400,7 +438,7 @@ $role = $user->role ?? 'employee';
             colors: ['#2e7d32'],
             tooltip: {
                 y: {
-                    formatter: function(val) {
+                    formatter: func tion (val) {
                         return '₹' + val.toLocaleString();
                     }
                 }
@@ -430,7 +468,7 @@ $role = $user->role ?? 'employee';
                                 show: true,
                                 label: 'Total',
                                 fontSize: '14px',
-                                formatter: function(w) {
+                                formatter: fun ction (w) {
                                     return w.globals.seriesTotals.reduce((a, b) => a + b, 0);
                                 }
                             }
@@ -564,7 +602,7 @@ $role = $user->role ?? 'employee';
                 show: false
             },
             fill: {
-                colors: [function({
+                colors: [fu nction ({
                     value,
                     seriesIndex,
                     w

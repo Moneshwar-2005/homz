@@ -16,8 +16,18 @@ function openDiscountModal(label, currentValue, fieldKey, customerId) {
   const select = document.getElementById("discountValueSelect");
   select.innerHTML = "";
 
-  let maxValue = 10;
-  if (fieldKey === "special_discount") maxValue = 20;
+  // Set maximum value based on discount type
+  let maxValue = 10; // Default
+
+  if (fieldKey === "special_discount") {
+    maxValue = 5;
+  } else if (fieldKey === "branch_additional_discount") {
+    maxValue = 2;
+  } else if (fieldKey === "rm_additional_discount") {
+    maxValue = 3;
+  } else if (fieldKey === "additional_discount") {
+    maxValue = 5; // Default discount
+  }
 
   for (let i = 0; i <= maxValue; i++) {
     const option = document.createElement("option");
@@ -81,17 +91,42 @@ document.addEventListener("DOMContentLoaded", () => {
       e.preventDefault();
       const formData = new FormData(this);
 
+      // Debug logging
+      console.log("=== COMPLIMENTARY FORM SUBMISSION ===");
+      console.log("Complimentary IDs:", formData.getAll("complimentary_ids[]"));
+
+      // Log all apply_cash_discount values
+      const cashDiscounts = {};
+      for (let [key, value] of formData.entries()) {
+        if (key.startsWith("apply_cash_discount")) {
+          cashDiscounts[key] = value;
+        }
+      }
+      console.log("Cash Discounts:", cashDiscounts);
+
+      // Show alert with data
+      const compIds = formData.getAll("complimentary_ids[]");
+      const cashKeys = Object.keys(cashDiscounts);
+      alert(
+        `Sending:\nComplimentaries: ${compIds.join(", ")}\nCash Discounts: ${cashKeys.length > 0 ? cashKeys.join(", ") : "None"}`,
+      );
+
       fetch(`${window.BASE_PATH}/estimates/update-complimentaries`, {
         method: "POST",
         body: formData,
       })
         .then((r) => r.json())
         .then((data) => {
+          console.log("Response:", data);
           if (data.success) {
             location.reload();
           } else {
             alert("Failed to update complimentaries");
           }
+        })
+        .catch((err) => {
+          console.error("Error:", err);
+          alert("Network error: " + err.message);
         });
     });
   }

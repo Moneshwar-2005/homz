@@ -3,17 +3,10 @@
  */
 function addTableHeaders() {
   return `<th style="width: 3%"></th>
-    <th style="width: 12%;">Name</th>
-    <th style="width: 30%;">Description</th>
-    <th style="width: 5%;">Finish</th>
-    <th style="width: 7%;">Rate</th>
-    <th style="width: 5%;">Discount</th>
-    <th style="width: 5%;">Discounted Rate</th>
-    <th style="width: 5%;">Area</th>
-    <th style="width: 6%;">Actual Price</th>
-    <th style="width: 6%;">Offer Price</th>
-    <th style="width: 10%;">Notes</th>
-    <th style="width: 7%;">Action</th>`;
+    <th style="width: 45%;">Product Details</th>
+    <th style="width: 20%;">Measurements</th>
+    <th style="width: 20%; text-align: right;">Price Total</th>
+    <th style="width: 12%; text-align: center;">Actions</th>`;
 }
 
 function clearModal() {

@@ -39,20 +39,46 @@
                 </div>
                 <div class="modal-body">
                     <div class="row g-3">
-                        <?php foreach ($complimentaries as $opt): ?>
-                            <div class="col-md-4 col-lg-3">
+                        <?php
+                        // Create a map of complimentary_id => apply_cash_discount for quick lookup
+                        $cashDiscountMap = [];
+                        foreach ($projectComplimentariesDetails ?? [] as $detail) {
+                            $cashDiscountMap[$detail['id']] = $detail['apply_cash_discount'] ?? 0;
+                        }
+
+                        foreach ($complimentaries as $opt):
+                            $isSelected = in_array($opt['id'], $projectComplimentaries ?? []);
+                            $hasCashDiscount = !empty($opt['cash_discount']) && $opt['cash_discount'] > 0;
+                            $cashDiscountApplied = $cashDiscountMap[$opt['id']] ?? 0;
+                        ?>
+                            <div class="col-md-6 col-lg-4">
                                 <div class="card h-100 border-light shadow-sm">
-                                    <div class="card-body p-2 d-flex align-items-center">
-                                        <div class="form-check m-0">
-                                            <input class="form-check-input" type="checkbox"
+                                    <div class="card-body p-3">
+                                        <div class="form-check mb-2">
+                                            <input class="form-check-input complimentary-checkbox" type="checkbox"
                                                 name="complimentary_ids[]"
                                                 id="comp_<?= $opt['id'] ?>"
                                                 value="<?= $opt['id'] ?>"
-                                                <?= in_array($opt['id'], $projectComplimentaries ?? []) ? 'checked' : '' ?>>
-                                            <label class="form-check-label small fw-bold" for="comp_<?= $opt['id'] ?>">
+                                                data-comp-id="<?= $opt['id'] ?>"
+                                                <?= $isSelected ? 'checked' : '' ?>>
+                                            <label class="form-check-label fw-bold" for="comp_<?= $opt['id'] ?>">
                                                 <?= htmlspecialchars($opt['name']) ?>
                                             </label>
                                         </div>
+                                        <?php if ($hasCashDiscount): ?>
+                                            <div class="ms-4 cash-discount-option" id="cash_option_<?= $opt['id'] ?>" style="display: <?= $isSelected ? 'block' : 'none' ?>;">
+                                                <div class="form-check">
+                                                    <input class="form-check-input cash-discount-checkbox" type="checkbox"
+                                                        name="apply_cash_discount[<?= $opt['id'] ?>]"
+                                                        id="cash_<?= $opt['id'] ?>"
+                                                        value="1"
+                                                        <?= $cashDiscountApplied ? 'checked' : '' ?>>
+                                                    <label class="form-check-label small text-success" for="cash_<?= $opt['id'] ?>">
+                                                        <i class="bi bi-cash-coin"></i> Apply Cash Discount (₹<?= number_format($opt['cash_discount'], 2) ?>)
+                                                    </label>
+                                                </div>
+                                            </div>
+                                        <?php endif; ?>
                                     </div>
                                 </div>
                             </div>
@@ -92,3 +118,54 @@
         </form>
     </div>
 </div>
+
+<script>
+    // Show/hide cash discount option when complimentary is checked/unchecked
+    document.addEventListener('DOMContentLoaded', function() {
+        const complimentaryCheckboxes = document.querySelectorAll('.complimentary-checkbox');
+
+        complimentaryCheckboxes.forEach(checkbox => {
+            const compId = checkbox.getAttribute('data-comp-id');
+            const cashOption = document.getElementById('cash_option_' + compId);
+
+            // Set initial state
+            if (cashOption) {
+                cashOption.style.display = checkbox.checked ? 'block' : 'none';
+                if (!checkbox.checked) {
+                    const cashCheckbox = cashOption.querySelector('.cash-discount-checkbox');
+                    if (cashCheckbox) cashCheckbox.checked = false;
+                }
+            }
+
+            // Handle change
+            checkbox.addEventListener('change', function() {
+                if (cashOption) {
+                    if (this.checked) {
+                        cashOption.style.display = 'block';
+                    } else {
+                        cashOption.style.display = 'none';
+                        const cashCheckbox = cashOption.querySelector('.cash-discount-checkbox');
+                        if (cashCheckbox) cashCheckbox.checked = false;
+                    }
+                }
+            });
+        });
+
+        // Debug form submission
+        const form = document.getElementById('complimentaryForm');
+        if (form) {
+            form.addEventListener('submit', function(e) {
+                const formData = new FormData(this);
+                console.log('=== COMPLIMENTARY FORM SUBMISSION ===');
+                console.log('Complimentary IDs:', formData.getAll('complimentary_ids[]'));
+
+                // Log all apply_cash_discount values
+                for (let [key, value] of formData.entries()) {
+                    if (key.startsWith('apply_cash_discount')) {
+                        console.log(key + ':', value);
+                    }
+                }
+            });
+        }
+    });
+</script>

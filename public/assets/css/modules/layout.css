@@ -53,7 +53,7 @@
     height: 60px;
     color: #000000;
     margin-top: 20px;
-    padding: 10px 25px !important;
+    padding: 10px 35px !important;
 }
 
 .header .search-bar {
@@ -130,4 +130,70 @@
 .footer .credits {
     text-align: center;
     color: #000000;
+}
+
+/* Print Styles for PDF Generation */
+@media print {
+
+    /* Hide global layout elements */
+    #header,
+    #sidebar,
+    .pagetitle,
+    .footer,
+    .btn,
+    .d-print-none,
+    .timeline-icon {
+        display: none !important;
+    }
+
+    /* Reset main container */
+    #main {
+        margin: 0 !important;
+        padding: 0 !important;
+        min-height: auto !important;
+        width: 100% !important;
+        max-width: 100% !important;
+    }
+
+    /* Hide all tabs by default */
+    .content-section {
+        display: none !important;
+    }
+
+    /* Force show only the Summary Tab */
+    #step0_summary {
+        display: block !important;
+        visibility: visible !important;
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+    }
+
+    /* Ensure card styling is clean for print */
+    .card {
+        box-shadow: none !important;
+        border: none !important;
+    }
+
+    .card-header {
+        border-bottom: 2px solid #000 !important;
+    }
+
+    /* Typography adjustments for print */
+    body {
+        background: #fff;
+        font-size: 10pt;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+
+    .text-muted {
+        color: #666 !important;
+    }
+
+    table {
+        width: 100% !important;
+        border-collapse: collapse;
+    }
 }

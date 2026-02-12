@@ -1,33 +1,41 @@
 <?php
-
 class EstimateService
 {
     private EstimateRepository $repo;
     private EmployeeRepository $empRepo;
+    private PermissionRepository $permRepo;
+    private MasterRepository $masterRepo;
+    private EstimateActivityLogService $activityLog;
 
-    public function __construct(EstimateRepository $repo, EmployeeRepository $empRepo)
-    {
+    public function __construct(
+        EstimateRepository $repo,
+        EmployeeRepository $empRepo,
+        PermissionRepository $permRepo,
+        MasterRepository $masterRepo,
+        EstimateActivityLogService $activityLog
+    ) {
         $this->repo = $repo;
         $this->empRepo = $empRepo;
+        $this->permRepo = $permRepo;
+        $this->masterRepo = $masterRepo;
+        $this->activityLog = $activityLog;
     }
 
     public function datatable(array $params)
     {
-        // Inject user-specific filters for the "Load" permission
-        $params['user_branches'] = $this->repo->getUserBranches('load');
-        $params['user_cities'] = $this->repo->getUserCities('load');
+        $params['user_branches'] = $this->permRepo->getUserBranches('load');
+        $params['user_cities'] = $this->permRepo->getUserCities('load');
         $params['user_employee_id'] = Auth::user()->employee_id;
-
         return $this->repo->datatable($params);
     }
 
     public function getFormDependencies(): array
     {
         return [
-            'branches' => $this->repo->getBranches(),
-            'cities'   => $this->repo->getCities(),
-            'user_branches' => $this->repo->getUserBranches('load'),
-            'user_cities' => $this->repo->getUserCities('load'),
+            'branches' => $this->masterRepo->getBranches(),
+            'cities' => $this->masterRepo->getCities(),
+            'user_branches' => $this->permRepo->getUserBranches('load'),
+            'user_cities' => $this->permRepo->getUserCities('load'),
             'user_employee_id' => Auth::user()->employee_id,
             'employees' => $this->empRepo->getActiveEmployees(),
             'rms' => $this->empRepo->getEmployeesByPositions(['Relationship Manager']),
@@ -40,175 +48,386 @@ class EstimateService
     {
         return $this->repo->getAllCustomers();
     }
-
-
-
     public function getEstimateByToken($token)
     {
         return $this->repo->getEstimateByToken($token);
     }
-
     public function getEstimateById($id)
     {
         return $this->repo->getEstimateById($id);
     }
-
     public function getEstimateByCustomerId($customerId)
     {
         return $this->repo->getEstimateByCustomerId($customerId);
     }
-
-
-
     public function getProjectEstimates($customerId)
     {
         return $this->repo->getProjectEstimates($customerId);
     }
-
-    public function saveEstimate(array $data)
+    public function saveEstimate(array $data, bool $quiet = false)
     {
-        return $this->repo->saveEstimate($data);
+        $id = $data['id'] ?? null;
+        $oldData = [];
+
+        // Auto-Recover ID if missing but identifiers present (Prevents Duplicate Creation Loop)
+        if (!$id && !empty($data['customer_id']) && !empty($data['created_at'])) {
+            $possibleId = $this->repo->findEstimateByProjectAndDate($data['customer_id'], $data['created_at']);
+            if ($possibleId) {
+                $id = $possibleId;
+                $data['id'] = $id;
+            }
+        }
+
+        if ($id) {
+            $oldData = $this->repo->getEstimateById($id);
+        }
+
+        $res = $this->repo->saveEstimate($data);
+
+        if ($quiet)
+            return $res;
+
+        $userId = Auth::check() ? Auth::user()->id : 0;
+
+        // Log Creation
+        if (!$id && $res) {
+            $newId = $res; // Logic assumes res is ID on create
+            if (is_numeric($res)) {
+                $logData = $data;
+                unset($logData['items_json']);
+                unset($logData['token']);
+                unset($logData['created_at']);
+                unset($logData['updated_at']);
+                $this->activityLog->logEstimateCreated($newId, $userId, $logData);
+            }
+        }
+        // Log Update
+        elseif ($id && $oldData) {
+            $updates = [];
+            $oldValues = [];
+
+            foreach ($data as $key => $value) {
+                if ($key === 'id')
+                    continue;
+
+                // Explicitly exclude large JSON blobs and auto-managed timestamps from logging
+                if (in_array($key, ['items_json', 'created_at', 'updated_at', 'token'])) {
+                    continue;
+                }
+
+                if (array_key_exists($key, $oldData)) {
+                    $ov = $oldData[$key];
+                    $nv = $value;
+
+                    // Use epsilon for numeric comparison to avoid rounding noise
+                    if (is_numeric($ov) && is_numeric($nv)) {
+                        if (abs((float) $ov - (float) $nv) < 0.01)
+                            continue;
+                    } elseif ($ov == $nv) {
+                        continue;
+                    }
+
+                    // Ignore empty string vs null
+                    if (empty($ov) && empty($nv)) {
+                        continue;
+                    }
+
+                    // Ignore date format differences (e.g. Y-m-d vs Y-m-d H:i:s)
+                    if (strtotime($ov) && strtotime($nv)) {
+                        if (date('Y-m-d', strtotime($ov)) == date('Y-m-d', strtotime($nv))) {
+                            continue;
+                        }
+                    }
+
+                    $updates[$key] = $nv;
+                    $oldValues[$key] = $ov;
+                }
+            }
+
+            if (!empty($updates)) {
+                $this->activityLog->logEstimateUpdated($id, $userId, $oldValues, $updates);
+            }
+        }
+
+        return $res;
     }
-
-
-
-    // --- Line Item (estimate_items) Methods ---
 
     public function getEstimateItems($estimateId)
     {
-        return $this->repo->getEstimateItems($estimateId);
+        return $this->repo->getItems($estimateId);
     }
 
     public function saveEstimateItems($estimateId, array $items)
     {
-        $this->repo->clearEstimateItems($estimateId);
-        foreach ($items as $item) {
-            $item['estimate_id'] = $estimateId;
-            $this->repo->saveEstimateItem($item);
+        // 1. Fetch current items from DB to identify what to update/delete
+        $oldItems = $this->repo->getItems($estimateId);
+        $oldItemMap = [];
+        foreach ($oldItems as $i) {
+            if (isset($i['id']))
+                $oldItemMap[$i['id']] = $i;
         }
+
+        $userId = Auth::check() ? Auth::user()->id : 0;
+        $fieldsToCompare = ['product_name', 'product_description', 'rate', 'finish', 'area', 'discount', 'category', 'room_name', 'floor'];
+
+        // 1. Detect Room changes FIRST
+        $oldRooms = array_unique(array_map('trim', array_filter(array_column($oldItems, 'room_name'))));
+        $newRooms = array_unique(array_map('trim', array_filter(array_column($items, 'room_name'))));
+        $deletedRooms = array_diff($oldRooms, $newRooms);
+        $addedRooms = array_diff($newRooms, $oldRooms);
+
+        // Map old items for room grouping when deleted
+        $oldItemsByRoom = [];
+        foreach ($oldItems as $oItem) {
+            $room = trim($oItem['room_name'] ?? 'General');
+            $oldItemsByRoom[$room][] = $oItem;
+        }
+
+        // Log Room Additions
+        foreach ($addedRooms as $room) {
+            $this->activityLog->logEstimateUpdated($estimateId, $userId, [], ['room' => $room], "Added room '{$room}'", 'added');
+        }
+
+        // 2. Loop through incoming items to Update or Insert
+        $processedIds = [];
+        $sortOrder = 0;
+
+        // Helper to handle key variations
+        $getVal = function ($arr, $k) {
+            if ($k == 'product_name')
+                return $arr['product_name'] ?? $arr['name'] ?? null;
+            if ($k == 'product_description')
+                return $arr['product_description'] ?? $arr['description'] ?? null;
+            if ($k == 'room_name')
+                return $arr['room_name'] ?? $arr['roomName'] ?? null;
+            if ($k == 'floor')
+                return $arr['floor'] ?? $arr['floorName'] ?? null;
+            return $arr[$k] ?? null;
+        };
+
+        foreach ($items as $item) {
+            $itemId = $item['id'] ?? null;
+            $item['estimate_id'] = $estimateId;
+            $item['sort_order'] = $sortOrder++;
+
+            // Fuzzy match with improved resilience (trim + case-insensitive)
+            if (!$itemId) {
+                $pName = trim($getVal($item, 'product_name') ?? '');
+                $rName = trim($getVal($item, 'room_name') ?? '');
+                $fName = trim($getVal($item, 'floor') ?? '');
+                $rate = (float) $getVal($item, 'rate');
+                $area = (float) $getVal($item, 'area');
+
+                foreach ($oldItemMap as $oldId => $oItem) {
+                    if (isset($processedIds[$oldId]))
+                        continue;
+
+                    if (
+                        strcasecmp(trim($oItem['product_name'] ?? ''), $pName) === 0 &&
+                        strcasecmp(trim($oItem['room_name'] ?? ''), $rName) === 0 &&
+                        strcasecmp(trim($oItem['floor'] ?? ''), $fName) === 0 &&
+                        abs((float) ($oItem['rate'] ?? 0) - $rate) < 0.01 &&
+                        abs((float) ($oItem['area'] ?? 0) - $area) < 0.01
+                    ) {
+                        $itemId = $oldId;
+                        $item['id'] = $itemId;
+                        break;
+                    }
+                }
+            }
+
+            if ($itemId && isset($oldItemMap[$itemId])) {
+                // --- UPDATE EXISTING ITEM ---
+                $oItem = $oldItemMap[$itemId];
+                $diff = [];
+                $oldValues = [];
+                $newValues = [];
+
+                foreach ($fieldsToCompare as $f) {
+                    $ov = $oItem[$f] ?? null;
+                    $nv = $getVal($item, $f);
+
+                    if ($nv === null) {
+                        $exists = array_key_exists($f, $item) ||
+                            ($f == 'product_name' && array_key_exists('name', $item)) ||
+                            ($f == 'product_description' && array_key_exists('description', $item)) ||
+                            ($f == 'room_name' && array_key_exists('roomName', $item)) ||
+                            ($f == 'floor' && array_key_exists('floorName', $item));
+                        if (!$exists)
+                            continue;
+                    }
+
+                    if (is_numeric($ov) && is_numeric($nv)) {
+                        if (abs((float) $ov - (float) $nv) > 0.001) {
+                            $oldValues[$f] = $ov;
+                            $newValues[$f] = $nv;
+                            $diff[$f] = true;
+                        }
+                    } else {
+                        $sov = trim((string) $ov);
+                        $snv = trim((string) $nv);
+                        if ($sov !== $snv && !(empty($sov) && empty($snv))) {
+                            $oldValues[$f] = $ov;
+                            $newValues[$f] = $nv;
+                            $diff[$f] = true;
+                        }
+                    }
+                }
+
+                $this->repo->saveItem($item);
+
+                if (!empty($diff)) {
+                    $name = $getVal($item, 'product_name') ?? $oItem['product_name'] ?? 'Item';
+                    $this->activityLog->logEstimateUpdated($estimateId, $userId, $oldValues, $newValues, "Updated item '{$name}'");
+                }
+                $processedIds[$itemId] = true;
+            } else {
+                // --- INSERT NEW ITEM ---
+                unset($item['id']);
+                $newId = $this->repo->saveItem($item);
+                if ($estimateId && !empty($oldItemMap)) {
+                    $name = $getVal($item, 'product_name') ?? 'New Item';
+                    $this->activityLog->logEstimateUpdated($estimateId, $userId, [], $item, "Added item '{$name}'", 'added');
+                }
+            }
+        }
+
+        // 3. DELETE remaining items
+        foreach ($oldItemMap as $id => $oItem) {
+            if (!isset($processedIds[$id])) {
+                $this->repo->deleteItem($id);
+                $room = trim($oItem['room_name'] ?? 'General');
+                if ($estimateId && !in_array($room, $deletedRooms)) {
+                    $this->activityLog->logEstimateUpdated($estimateId, $userId, $oItem, [], "Deleted item '{$oItem['product_name']}'", 'deleted');
+                }
+            }
+        }
+
+        // Log Room Deletions (with grouped item summary)
+        foreach ($deletedRooms as $room) {
+            $itemsInRoom = $oldItemsByRoom[$room] ?? [];
+            $itemNames = array_map(fn($i) => $i['product_name'], $itemsInRoom);
+            $oldVal = ['room' => $room];
+            if (!empty($itemNames))
+                $oldVal['products_removed'] = implode(', ', $itemNames);
+            $this->activityLog->logEstimateUpdated($estimateId, $userId, $oldVal, [], "Deleted room '{$room}'", 'deleted');
+        }
+
         return $this->recalculateEstimateTotal($estimateId);
     }
 
     public function recalculateEstimateTotal($estimateId)
     {
-        $items = $this->repo->getEstimateItems($estimateId);
+        $items = $this->repo->getItems($estimateId);
         $baseTotal = 0;
-        foreach ($items as $item) {
-            $baseTotal += (float)$item['offer_price'];
-        }
+        foreach ($items as $item)
+            $baseTotal += (float) $item['offer_price'];
 
-        // Fetch estimate for discounts
-        $stmt = Database::getConnection()->prepare("
-            SELECT e.*, p.created_at as project_created_at 
-            FROM estimates e 
-            JOIN projects p ON p.id = e.customer_id 
-            WHERE e.id = ?
-        ");
+        $stmt = $this->repo->getDb()->prepare("SELECT e.*, p.created_at as project_created_at FROM estimates e JOIN projects p ON p.id = e.customer_id WHERE e.id = ?");
         $stmt->execute([$estimateId]);
         $est = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$est)
+            return false;
 
-        if (!$est) return false;
+        $special = (float) ($est['special_discount'] ?? 0);
+        $branch = (float) ($est['branch_additional_discount'] ?? 0);
+        $rm = (float) ($est['rm_additional_discount'] ?? 0);
+        $festive = (float) ($est['festive_discount'] ?? 0);
+        $additionalDiscountInput = (float) ($est['additional_discount'] ?? 0);
 
-        $special = (float)($est['special_discount'] ?? 0);
-        $branch = (float)($est['branch_additional_discount'] ?? 0);
-        $rm = (float)($est['rm_additional_discount'] ?? 0);
-        $festive = (float)($est['festive_discount'] ?? 0);
-        $additionalDiscountInput = (float)($est['additional_discount'] ?? 0);
-
-        // Determine additional discount based on project created_at (Staging logic)
-        $createdAt = $est['project_created_at'];
-        $createdDate = $createdAt ? new DateTime($createdAt) : new DateTime();
+        $createdDate = $est['project_created_at'] ? new DateTime($est['project_created_at']) : new DateTime();
         $august1 = new DateTime('2025-08-01');
         $nov4 = new DateTime('2025-11-04');
         $additional = 0.0;
-
-        if ($createdDate < $august1) {
+        if ($createdDate < $august1)
             $additional = max(0, min($additionalDiscountInput, 100));
-        } elseif ($createdDate >= $august1 && $createdDate <= $nov4) {
+        elseif ($createdDate >= $august1 && $createdDate <= $nov4)
             $additional = 5.0;
-        } else {
-            // After Nov 4, 2025 - apply additional discount only if baseTotal >= 600000
-            if ($baseTotal >= 600000) {
+        else {
+            if ($baseTotal >= 600000)
                 $additional = max(5, min($additionalDiscountInput, 100));
-            }
         }
 
-        // Apply discounts in sequence (Staging Logic)
-        // Step 1: Base - (Additional + Branch + RM)%
         $p1 = $additional + $branch + $rm;
         $afterP1 = $baseTotal - ($baseTotal * ($p1 / 100));
-
-        // Step 2: AfterP1 - Special%
         $afterSpecial = $afterP1 - ($afterP1 * ($special / 100));
-
-        // Step 3: AfterSpecial - Festive%
         $finalCost = $afterSpecial - ($afterSpecial * ($festive / 100));
 
-        // Booking Slab logic (from staging)
-        $bookingAmount = 25000;
-        if ($finalCost >= 2000000) {
-            $bookingAmount = 100000;
-        } elseif ($finalCost >= 1500000) {
-            $bookingAmount = 50000;
+        $compStmt = $this->repo->getDb()->prepare("SELECT SUM(c.cash_discount) as total_discount FROM project_complimentaries pc JOIN complimentaries c ON pc.complimentary_id = c.id WHERE pc.customer_id = ? AND pc.apply_cash_discount = 1");
+        $compStmt->execute([$est['customer_id']]);
+        $compRes = $compStmt->fetch(PDO::FETCH_ASSOC);
+        if ($compRes && $compRes['total_discount'] > 0) {
+            $finalCost -= (float) $compRes['total_discount'];
+            if ($finalCost < 0)
+                $finalCost = 0;
         }
 
-        // --- Stage Payment Calculation with Locking ---
-        $totalWithGST = $finalCost * (1 + ($est['gst_percentage'] ?? 18) / 100);
+        $newBookingSlab = 25000;
+        if ($finalCost >= 2000000)
+            $newBookingSlab = 100000;
+        elseif ($finalCost >= 1500000)
+            $newBookingSlab = 50000;
 
-        // Fetch existing receipts for this project to check for locked stages
-        $receiptsStmt = Database::getConnection()->prepare("SELECT payment_stage, SUM(amount) as paid_total FROM project_receipts WHERE customer_id = ? AND payment_stage IS NOT NULL GROUP BY payment_stage");
+        $totalWithGST = $finalCost * (1 + ($est['gst_percentage'] ?? 18) / 100);
+        $receiptsStmt = $this->repo->getDb()->prepare("SELECT payment_stage, SUM(amount) as paid_total FROM project_receipts WHERE customer_id = ? AND payment_stage IS NOT NULL GROUP BY payment_stage");
         $receiptsStmt->execute([$est['customer_id']]);
         $receipts = $receiptsStmt->fetchAll(PDO::FETCH_KEY_PAIR);
 
+        $stage1Locked = isset($receipts[1]) && $receipts[1] > 0;
+        $stage1Amount = $stage1Locked ? (float) $est['booking_amount'] : $newBookingSlab;
+        $baseForPercentages = $totalWithGST - $stage1Amount;
+
         $stages = [
-            1 => ['weight' => 0.10, 'amount' => (float)($est['booking_amount'] ?: $bookingAmount)],
-            2 => ['weight' => 0.10, 'amount' => (float)$est['stage2_amount']],
-            3 => ['weight' => 0.25, 'amount' => (float)$est['stage3_amount']],
-            4 => ['weight' => 0.25, 'amount' => (float)$est['stage4_amount']],
-            5 => ['weight' => 0.40, 'amount' => (float)$est['stage5_amount']]
+            1 => ['weight' => 0, 'amount' => $stage1Amount, 'fixed' => true],
+            2 => ['weight' => 0.10, 'amount' => (float) $est['stage2_amount'], 'fixed' => false],
+            3 => ['weight' => 0.25, 'amount' => (float) $est['stage3_amount'], 'fixed' => false],
+            4 => ['weight' => 0.25, 'amount' => (float) $est['stage4_amount'], 'fixed' => false],
+            5 => ['weight' => 0.40, 'amount' => (float) $est['stage5_amount'], 'fixed' => false]
         ];
 
         $lockedTotal = 0;
         $unpaidWeights = 0;
         foreach ($stages as $num => $data) {
-            if (isset($receipts[$num]) && $receipts[$num] > 0) {
+            if (isset($receipts[$num]) && $receipts[$num] > 0)
                 $lockedTotal += $data['amount'];
-            } else {
-                $unpaidWeights += $data['weight'];
+            else {
+                if (!$data['fixed'])
+                    $unpaidWeights += $data['weight'];
             }
         }
 
-        $remainingToDistribute = $totalWithGST - $lockedTotal;
+        if (!$stage1Locked) {
+            $remainingToDistribute = $baseForPercentages;
+            foreach ($stages as $num => $data)
+                if ($num != 1 && isset($receipts[$num]) && $receipts[$num] > 0)
+                    $remainingToDistribute -= $data['amount'];
+        } else
+            $remainingToDistribute = $totalWithGST - $lockedTotal;
 
-        // Redistribution
         if ($unpaidWeights > 0) {
-            foreach ($stages as $num => &$data) {
-                if (!isset($receipts[$num]) || $receipts[$num] <= 0) {
+            foreach ($stages as $num => &$data)
+                if (!$data['fixed'] && (!isset($receipts[$num]) || $receipts[$num] <= 0))
                     $data['amount'] = round(($data['weight'] / $unpaidWeights) * $remainingToDistribute, 2);
-                }
-            }
         }
 
-        // Ensure total matches exactly (adjustment on last unpaid stage)
         $lastUnpaid = null;
-        for ($i = 5; $i >= 1; $i--) {
+        for ($i = 5; $i >= 1; $i--)
             if (!isset($receipts[$i]) || $receipts[$i] <= 0) {
                 $lastUnpaid = $i;
                 break;
             }
-        }
-
         if ($lastUnpaid) {
             $sum = 0;
-            foreach ($stages as $num => $data) if ($num != $lastUnpaid) $sum += $data['amount'];
+            foreach ($stages as $num => $data)
+                if ($num != $lastUnpaid)
+                    $sum += $data['amount'];
             $stages[$lastUnpaid]['amount'] = round($totalWithGST - $sum, 2);
         }
 
-        // Auto-assign complimentaries based on finalCost (Matched staging's finalCost check)
-        $this->autoAssignComplimentaries($estimateId, $finalCost);
-
-        // Update Estimate
-        return $this->repo->saveEstimate([
+        // If this is called from an item-update context, we might want to skip header logging
+        // to avoid "double" logs (Item Update + Header Update).
+        // However, we still save the data.
+        return $this->saveEstimate([
             'id' => $estimateId,
             'project_cost' => $finalCost,
             'booking_amount' => $stages[1]['amount'],
@@ -216,101 +435,120 @@ class EstimateService
             'stage3_amount' => $stages[3]['amount'],
             'stage4_amount' => $stages[4]['amount'],
             'stage5_amount' => $stages[5]['amount'],
-            'additional_discount' => $additional,
-        ]);
+            'additional_discount' => $additional
+        ], true); // Set to QUIET by default for auto-recalculations
     }
-
-    private function autoAssignComplimentaries($estimateId, $baseTotal)
-    {
-        $est = $this->repo->getEstimateById($estimateId);
-        if (!$est) return;
-
-        $customerId = $est['customer_id'];
-        $complimentaryId = null;
-
-        if ($baseTotal >= 2000000) {
-            $complimentaryId = 8;
-        } elseif ($baseTotal >= 1500000) {
-            $complimentaryId = 7;
-        } elseif ($baseTotal >= 1000000) {
-            $complimentaryId = 6;
-        } elseif ($baseTotal >= 600000) {
-            $complimentaryId = 11;
-        }
-
-        if ($complimentaryId) {
-            $this->repo->saveProjectComplimentaries($customerId, [$complimentaryId]);
-        }
-    }
-
-    // --- Complimentaries & Requests ---
 
     public function getComplimentaries(): array
     {
-        return $this->repo->getComplimentaries();
+        return $this->masterRepo->getActiveComplimentaries();
     }
 
     public function getProjectComplimentaries($customerId): array
     {
-        return $this->repo->getProjectComplimentaries($customerId);
+        $stmt = $this->repo->getDb()->prepare("SELECT complimentary_id FROM project_complimentaries WHERE customer_id = ?");
+        $stmt->execute([$customerId]);
+        return $stmt->fetchAll(PDO::FETCH_COLUMN);
     }
 
     public function saveProjectComplimentaries($customerId, array $complimentaryIds)
     {
-        return $this->repo->saveProjectComplimentaries($customerId, $complimentaryIds);
+        $db = $this->repo->getDb();
+        $db->prepare("DELETE FROM project_complimentaries WHERE customer_id = ?")->execute([$customerId]);
+        if (empty($complimentaryIds))
+            return true;
+        $stmt = $db->prepare("INSERT INTO project_complimentaries (customer_id, complimentary_id) VALUES (?, ?)");
+        foreach ($complimentaryIds as $id) {
+            $stmt->execute([$customerId, $id]);
+        }
+        return true;
     }
-
-
-
-    public function updateRequestStatus($id, $status)
-    {
-        return $this->repo->updateRequestStatus($id, $status);
-    }
-
-    // --- Helper Methods for Staging Port ---
 
     public function getFloorNames($customerId)
     {
         return $this->repo->getFloorNames($customerId);
     }
-
     public function getBranchesByCity($cityId)
     {
-        return $this->repo->getBranchesByCity($cityId);
-    }
-
-    public function saveAutoSaveField(array $data)
-    {
-        // Identify if field belongs to project or estimate based on naming or explicit table
-        // Staging usually mixes them.
-
-        // If estimate_id is provided, we might update estimate or project?
-        // Staging `autosave_new.php` updates both.
-
-        // We will return repo calls from controller logic for now.
-        return true;
+        return $this->masterRepo->getBranchesByCity($cityId);
     }
 
     public function saveEstimateItem(array $data)
     {
-        $res = $this->repo->saveEstimateItem($data);
-        if ($res && isset($data['estimate_id'])) {
+        $res = $this->repo->saveItem($data);
+        if ($res && isset($data['estimate_id']))
             $this->recalculateEstimateTotal($data['estimate_id']);
-        }
         return $res;
     }
+
     public function getGroupId($cityId, $createdDate)
     {
-        return $this->repo->getGroupId($cityId, $createdDate);
+        $stmt = $this->masterRepo->getDb()->prepare("SELECT group_no FROM group_types WHERE ? >= from_date AND (to_date IS NULL OR ? <= to_date) AND city_id = ? LIMIT 1");
+        $stmt->execute([$createdDate, $createdDate, $cityId]);
+        return $stmt->fetchColumn();
     }
 
     public function getUserBranches($slug)
     {
-        return $this->repo->getUserBranches($slug);
+        return $this->permRepo->getUserBranches($slug);
     }
-
     public function getUserCities($slug)
     {
-        return $this->repo->getUserCities($slug);
+        return $this->permRepo->getUserCities($slug);
+    }
+
+    public function duplicateEstimate($estimateId, $newName = null)
+    {
+        $estimate = $this->repo->getEstimateById($estimateId);
+        if (!$estimate)
+            return false;
+        $items = $this->repo->getItems($estimateId);
+        unset($estimate['id']);
+        if ($newName)
+            $estimate['quote_reference'] = $newName;
+        $estimate['status'] = 'draft';
+        $estimate['token'] = bin2hex(random_bytes(16));
+        $estimate['created_at'] = date('Y-m-d H:i:s');
+        $estimate['updated_at'] = date('Y-m-d H:i:s');
+        $newId = $this->repo->saveEstimate($estimate);
+        if (!$newId)
+            return false;
+        foreach ($items as $item) {
+            unset($item['id']);
+            $item['estimate_id'] = $newId;
+            $this->repo->saveItem($item);
+        }
+        return $newId;
+    }
+    public function duplicateAsOption($sourceId)
+    {
+        $source = $this->repo->getEstimateById($sourceId);
+        if (!$source)
+            return false;
+
+        $items = $this->repo->getItems($sourceId);
+
+        $newEstimate = $source;
+        unset($newEstimate['id'], $newEstimate['token'], $newEstimate['created_at'], $newEstimate['updated_at']);
+
+        $newEstimate['status'] = 'draft';
+        $newEstimate['is_option'] = 1;
+        $newEstimate['source_reference'] = $source['quote_reference'];
+        $newEstimate['created_at'] = date('Y-m-d H:i:s');
+        $newEstimate['is_current'] = 0;
+        $newEstimate['is_locked'] = 0;
+
+        $newId = $this->repo->saveEstimate($newEstimate);
+
+        if ($newId) {
+            foreach ($items as $item) {
+                unset($item['id']);
+                $item['estimate_id'] = $newId;
+                $this->repo->saveItem($item);
+            }
+
+            return $newId;
+        }
+        return false;
     }
 }
