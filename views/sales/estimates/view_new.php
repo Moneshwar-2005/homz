@@ -14,7 +14,8 @@ $summaryByFloorRoom = [];
 $showFloor = ($project['floors'] ?? 1) > 1;
 
 foreach ($items as $item) {
-    if (($item['active_status'] ?? 'active') === 'inactive') continue;
+    if (($item['active_status'] ?? 'active') === 'inactive')
+        continue;
 
     $floor = $item['floor'] ?: 'Ground Floor';
     $room = $item['room_name'] ?: 'General';
@@ -26,8 +27,8 @@ foreach ($items as $item) {
         $summaryByFloorRoom[$floor][$room] = ['room_name' => $room, 'price' => 0, 'discount' => 0, 'final_price' => 0];
     }
 
-    $summaryByFloorRoom[$floor][$room]['price'] += (float)$item['actual_price'];
-    $summaryByFloorRoom[$floor][$room]['final_price'] += (float)$item['offer_price'];
+    $summaryByFloorRoom[$floor][$room]['price'] += (float) $item['actual_price'];
+    $summaryByFloorRoom[$floor][$room]['final_price'] += (float) $item['offer_price'];
 
     $actual = $summaryByFloorRoom[$floor][$room]['price'];
     $final = $summaryByFloorRoom[$floor][$room]['final_price'];
@@ -37,9 +38,10 @@ foreach ($items as $item) {
 $totalPrice = 0;
 $totalFinalPrice = 0;
 foreach ($items as $item) {
-    if (($item['active_status'] ?? 'active') === 'inactive') continue;
-    $totalPrice += (float)$item['actual_price'];
-    $totalFinalPrice += (float)$item['offer_price'];
+    if (($item['active_status'] ?? 'active') === 'inactive')
+        continue;
+    $totalPrice += (float) $item['actual_price'];
+    $totalFinalPrice += (float) $item['offer_price'];
 }
 
 $addDisc = ($estimate['additional_discount'] ?? 0);
@@ -79,7 +81,7 @@ if (!empty($projectComplimentariesDetails)) {
     foreach ($projectComplimentariesDetails as $comp) {
         $project_complimentaries[] = $comp;
         if ($comp['apply_cash_discount'] == 1 && !empty($comp['cash_discount'])) {
-            $totalCashDiscount += (float)$comp['cash_discount'];
+            $totalCashDiscount += (float) $comp['cash_discount'];
         }
     }
 }
@@ -374,69 +376,64 @@ if (!empty($projectComplimentariesDetails)) {
     }
 </style>
 
-<div class="pagetitle mb-4">
-    <div class="d-flex justify-content-between align-items-center">
-        <div>
-            <h1>
-                <i class="bi bi-file-earmark-text me-2"></i>Estimate Details
-                <?php
-                // QC Status Badge
-                $qcStatus = $estimate['qc_status'] ?? 'pending';
-                if (empty($qcStatus)) $qcStatus = 'pending';
+<?php
+// QC Status Badge
+$qcStatus = $estimate['qc_status'] ?? 'pending';
+if (empty($qcStatus))
+    $qcStatus = 'pending';
 
-                $statusBadges = [
-                    'pending' => '<span class="status-badge bg-secondary"><i class="bi bi-clock"></i> Not Sent to QC</span>',
-                    'sent_to_qc' => '<span class="status-badge bg-warning text-dark"><i class="bi bi-hourglass-split"></i> Pending QC</span>',
-                    'qc_in_progress' => '<span class="status-badge bg-info"><i class="bi bi-gear-fill"></i> QC In Progress</span>',
-                    'qc_approved' => '<span class="status-badge bg-success"><i class="bi bi-check-circle-fill"></i> QC Approved</span>',
-                    'qc_rejected' => '<span class="status-badge bg-danger"><i class="bi bi-x-circle-fill"></i> QC Rejected</span>'
-                ];
-                echo $statusBadges[$qcStatus] ?? '';
-                ?>
-            </h1>
-            <nav>
-                <ol class="breadcrumb">
-                    <li class="breadcrumb-item"><a href="<?= BASE_PATH ?>/dashboard"><i class="bi bi-house-door"></i> Dashboard</a></li>
-                    <li class="breadcrumb-item"><a href="<?= BASE_PATH ?>/projects">Projects</a></li>
-                    <li class="breadcrumb-item">
-                        <a href="<?= BASE_PATH ?>/projects/view/<?= $project['token'] ?>">
-                            Project Details
-                        </a>
-                    </li>
-                    <li class="breadcrumb-item active">Estimate</li>
-                </ol>
-            </nav>
-        </div>
-        <div class="d-flex gap-2">
-            <?php if ($qcStatus === 'pending' && $estimate['status'] !== 'booked'): ?>
-                <button class="btn btn-warning" onclick="sendToQC(<?= $estimate['id'] ?>)">
-                    <i class="bi bi-send me-1"></i>Send to QC
-                </button>
-            <?php endif; ?>
+$statusBadges = [
+    'pending' => '<span class="status-badge bg-secondary ms-2 small" style="font-size: 0.8rem;"><i class="bi bi-clock"></i> Not Sent to QC</span>',
+    'sent_to_qc' => '<span class="status-badge bg-warning text-dark ms-2 small" style="font-size: 0.8rem;"><i class="bi bi-hourglass-split"></i> Pending QC</span>',
+    'qc_in_progress' => '<span class="status-badge bg-info ms-2 small" style="font-size: 0.8rem;"><i class="bi bi-gear-fill"></i> QC In Progress</span>',
+    'qc_approved' => '<span class="status-badge bg-success ms-2 small" style="font-size: 0.8rem;"><i class="bi bi-check-circle-fill"></i> QC Approved</span>',
+    'qc_rejected' => '<span class="status-badge bg-danger ms-2 small" style="font-size: 0.8rem;"><i class="bi bi-x-circle-fill"></i> QC Rejected</span>'
+];
 
-            <?php
-            $canDownload = in_array($qcStatus, ['pending', 'qc_approved']);
-            ?>
-            <a href="<?= BASE_PATH ?>/estimates/download/<?= $estimate['token'] ?>"
-                target="_blank"
-                class="btn btn-secondary <?= !$canDownload ? 'disabled' : '' ?>"
-                <?= !$canDownload ? 'onclick="alert(\'Download blocked: QC approval required\'); return false;"' : '' ?>>
-                <i class="bi bi-file-earmark-pdf me-1"></i> Download PDF
-            </a>
+$buttons = [];
 
-            <?php if ($estimate['status'] !== 'booked'): ?>
-                <?php
-                $canEdit = !in_array($qcStatus, ['sent_to_qc', 'qc_in_progress']);
-                ?>
-                <a href="<?= BASE_PATH ?>/estimates/edit/<?= $estimate['token'] ?>"
-                    class="btn btn-dark <?= !$canEdit ? 'disabled' : '' ?>"
-                    <?= !$canEdit ? 'onclick="alert(\'Editing locked: Estimate is under QC review\'); return false;"' : '' ?>>
-                    <i class="bi bi-pencil me-1"></i> Edit Estimate
-                </a>
-            <?php endif; ?>
-        </div>
-    </div>
-</div>
+if ($qcStatus === 'pending' && ($estimate['status'] ?? '') !== 'booked') {
+    $buttons[] = [
+        'label' => 'Send to QC',
+        'icon' => 'bi bi-send',
+        'onclick' => 'sendToQC(' . (int) $estimate['id'] . ')',
+        'class' => 'btn-action btn-warning-action'
+    ];
+}
+
+$canDownload = in_array($qcStatus, ['pending', 'qc_approved']);
+$buttons[] = [
+    'label' => 'Download PDF',
+    'icon' => 'bi bi-file-earmark-pdf',
+    'link' => BASE_PATH . '/estimates/download/' . $estimate['token'],
+    'target' => '_blank',
+    'class' => 'btn-action' . (!$canDownload ? ' disabled' : ''),
+    'onclick' => !$canDownload ? "alert('Download blocked: QC approval required'); return false;" : ''
+];
+
+if (($estimate['status'] ?? '') !== 'booked') {
+    $canEdit = !in_array($qcStatus, ['sent_to_qc', 'qc_in_progress']);
+    $buttons[] = [
+        'label' => 'Edit Estimate',
+        'icon' => 'bi bi-pencil',
+        'link' => BASE_PATH . '/estimates/edit/' . $estimate['token'],
+        'class' => 'btn-action' . (!$canEdit ? ' disabled' : ''),
+        'onclick' => !$canEdit ? "alert('Editing locked: Estimate is under QC review'); return false;" : ''
+    ];
+}
+
+$breadcrumb = [
+    'title' => '<i class="bi bi-file-earmark-text me-2"></i>Estimate Details' . ($statusBadges[$qcStatus] ?? ''),
+    'items' => [
+        ['label' => 'Projects', 'link' => BASE_PATH . '/projects'],
+        ['label' => 'Project Details', 'link' => BASE_PATH . '/projects/view/' . $project['token']],
+        ['label' => 'Estimate']
+    ],
+    'buttons' => $buttons
+];
+
+include __DIR__ . '/../../components/breadcrumb.php';
+?>
 
 <!-- Quick Stats -->
 <div class="quick-stats">
@@ -498,20 +495,24 @@ if (!empty($projectComplimentariesDetails)) {
                         </div>
                         <div class="info-card">
                             <div class="info-card-title">Project</div>
-                            <div class="info-card-value"><?= htmlspecialchars($customer['project_name'] ?? 'N/A') ?></div>
-                            <div class="info-card-subtitle"><?= htmlspecialchars($customer['bhk_type'] ?? '') ?> • <?= htmlspecialchars($customer['city'] ?? '') ?></div>
+                            <div class="info-card-value"><?= htmlspecialchars($customer['project_name'] ?? 'N/A') ?>
+                            </div>
+                            <div class="info-card-subtitle"><?= htmlspecialchars($customer['bhk_type'] ?? '') ?> •
+                                <?= htmlspecialchars($customer['city'] ?? '') ?></div>
                         </div>
                         <div class="row">
                             <div class="col-6">
                                 <div class="info-card">
                                     <div class="info-card-title">Designer</div>
-                                    <div class="info-card-value" style="font-size: 1.1rem;"><?= htmlspecialchars($customer['designer_name'] ?? 'N/A') ?></div>
+                                    <div class="info-card-value" style="font-size: 1.1rem;">
+                                        <?= htmlspecialchars($customer['designer_name'] ?? 'N/A') ?></div>
                                 </div>
                             </div>
                             <div class="col-6">
                                 <div class="info-card">
                                     <div class="info-card-title">RM</div>
-                                    <div class="info-card-value" style="font-size: 1.1rem;"><?= htmlspecialchars($customer['rm_name'] ?? 'N/A') ?></div>
+                                    <div class="info-card-value" style="font-size: 1.1rem;">
+                                        <?= htmlspecialchars($customer['rm_name'] ?? 'N/A') ?></div>
                                 </div>
                             </div>
                         </div>
@@ -523,7 +524,8 @@ if (!empty($projectComplimentariesDetails)) {
                     <div class="card-header bg-white">
                         <i class="bi bi-gift me-2"></i>Complimentaries
                         <?php if ($canEditComplimentaries && $addeditable && $editable && $estimate['status'] !== 'booked'): ?>
-                            <button class="btn btn-sm btn-warning float-end" data-bs-toggle="modal" data-bs-target="#complimentaryModal">
+                            <button class="btn btn-sm btn-warning float-end" data-bs-toggle="modal"
+                                data-bs-target="#complimentaryModal">
                                 <i class="bi bi-pencil"></i>
                             </button>
                         <?php endif; ?>
@@ -612,14 +614,16 @@ if (!empty($projectComplimentariesDetails)) {
                                     <?php foreach ($summaryByFloorRoom as $floor => $rooms): ?>
                                         <?php if ($showFloor): ?>
                                             <tr class="table-secondary">
-                                                <td colspan="4" class="fw-bold"><i class="bi bi-layers me-2"></i><?= htmlspecialchars($floor) ?></td>
+                                                <td colspan="4" class="fw-bold"><i
+                                                        class="bi bi-layers me-2"></i><?= htmlspecialchars($floor) ?></td>
                                             </tr>
                                         <?php endif; ?>
                                         <?php foreach ($rooms as $room): ?>
                                             <tr>
                                                 <td class="ps-4"><?= htmlspecialchars($room['room_name']) ?></td>
                                                 <td class="text-end">₹<?= $fmt->format($room['price']) ?></td>
-                                                <td class="text-end"><?= $room['discount'] > 0 ? $room['discount'] . '%' : '-' ?></td>
+                                                <td class="text-end">
+                                                    <?= $room['discount'] > 0 ? $room['discount'] . '%' : '-' ?></td>
                                                 <td class="text-end fw-bold">₹<?= $fmt->format($room['final_price']) ?></td>
                                             </tr>
                                         <?php endforeach; ?>
@@ -637,7 +641,8 @@ if (!empty($projectComplimentariesDetails)) {
     <div class="tab-pane fade" id="items" role="tabpanel">
         <?php foreach ($groupedByFloor as $floor => $rooms): ?>
             <?php if ($showFloor): ?>
-                <h5 class="p-3 bg-gradient text-white rounded mb-3" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+                <h5 class="p-3 bg-gradient text-white rounded mb-3"
+                    style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
                     <i class="bi bi-layers me-2"></i><?= htmlspecialchars($floor) ?>
                 </h5>
             <?php endif; ?>
@@ -669,7 +674,8 @@ if (!empty($projectComplimentariesDetails)) {
                                     </thead>
                                     <tbody>
                                         <?php foreach ($entries as $entry): ?>
-                                            <tr class="<?= ($entry['active_status'] ?? 'active') === 'inactive' ? 'table-danger' : '' ?>">
+                                            <tr
+                                                class="<?= ($entry['active_status'] ?? 'active') === 'inactive' ? 'table-danger' : '' ?>">
                                                 <td class="fw-bold"><?= htmlspecialchars($entry['product_name']) ?></td>
                                                 <td class="small text-muted"><?= htmlspecialchars($entry['product_description']) ?></td>
                                                 <td class="small"><?= htmlspecialchars($entry['finish']) ?></td>
@@ -725,10 +731,11 @@ if (!empty($projectComplimentariesDetails)) {
                         <?php foreach ($schedule as $num => $s): ?>
                             <tr>
                                 <td class="fw-bold">
-                                    <i class="bi bi-circle-fill me-2" style="font-size: 0.5rem; color: <?= in_array($num, $paidStages) ? '#38ef7d' : '#e0e0e0' ?>"></i>
+                                    <i class="bi bi-circle-fill me-2"
+                                        style="font-size: 0.5rem; color: <?= in_array($num, $paidStages) ? '#38ef7d' : '#e0e0e0' ?>"></i>
                                     <?= $s['label'] ?>
                                 </td>
-                                <td class="text-end fw-bold">₹<?= $fmt->format((float)$s['amount']) ?></td>
+                                <td class="text-end fw-bold">₹<?= $fmt->format((float) $s['amount']) ?></td>
                                 <td class="text-center">
                                     <?php if (in_array($num, $paidStages)): ?>
                                         <span class="badge bg-success"><i class="bi bi-check-circle-fill"></i> Paid</span>
@@ -742,7 +749,9 @@ if (!empty($projectComplimentariesDetails)) {
                     <tfoot class="table-light">
                         <tr>
                             <th>Total Schedule</th>
-                            <th class="text-end">₹<?= $fmt->format((float)($estimate['booking_amount'] + $estimate['stage2_amount'] + $estimate['stage3_amount'] + $estimate['stage4_amount'] + $estimate['stage5_amount'] ?: $totalProjectCost)) ?></th>
+                            <th class="text-end">
+                                ₹<?= $fmt->format((float) ($estimate['booking_amount'] + $estimate['stage2_amount'] + $estimate['stage3_amount'] + $estimate['stage4_amount'] + $estimate['stage5_amount'] ?: $totalProjectCost)) ?>
+                            </th>
                             <th></th>
                         </tr>
                     </tfoot>
@@ -765,9 +774,9 @@ if (!empty($projectComplimentariesDetails)) {
         formData.append('estimate_id', estimateId);
 
         fetch(window.BASE_PATH + '/api/estimate/send-to-qc', {
-                method: 'POST',
-                body: formData
-            })
+            method: 'POST',
+            body: formData
+        })
             .then(r => r.json())
             .then(data => {
                 if (data.success) {

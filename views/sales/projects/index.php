@@ -1,25 +1,24 @@
-<div class="pagetitle ">
-    <div class="d-flex justify-content-between align-items-start">
-        <div>
-            <h1>Projects</h1>
-            <nav>
-                <ol class="breadcrumb">
-                    <li class="breadcrumb-item"><a href="<?= BASE_PATH . '/dashboard' ?>">Dashboard</a></li>
-                    <li class="breadcrumb-item active">Projects</li>
-                </ol>
-            </nav>
-        </div>
-
-        <div class="d-flex gap-2">
-            <a href="<?= BASE_PATH ?>/projects/requests" class="btn btn-outline-dark">
-                <i class="bi bi-bell-fill me-1"></i> View Requests
-            </a>
-            <button class="btn btn-dark" type="button" onclick="addProject()">
-                <i class="bi bi-plus-lg"></i> Add Project
-            </button>
-        </div>
-    </div>
-</div>
+<?php
+$breadcrumb = [
+    'title' => 'Projects',
+    'items' => [['label' => 'Projects']],
+    'buttons' => [
+        [
+            'label' => 'View Requests',
+            'icon' => 'bi bi-bell-fill',
+            'link' => BASE_PATH . '/projects/requests',
+            'class' => 'btn-action'
+        ],
+        [
+            'label' => 'Add Project',
+            'icon' => 'bi bi-plus-lg',
+            'onclick' => 'addProject()',
+            'class' => 'btn-action btn-primary-action'
+        ]
+    ]
+];
+include __DIR__ . '/../../components/breadcrumb.php';
+?>
 
 <ul class="nav nav-pills gap-2 mb-4" id="salesTabs" role="tablist">
     <li class="nav-item" role="presentation">
@@ -42,15 +41,15 @@ $tableConfig = [
     'title' => 'Estimates',
 
     'columns' => [
-        'sno' => ['label' => 'S.No', 'visible' => true, 'locked' => true],
-        'project_reference' => ['label' => 'Project Reference', 'visible' => true, 'locked' => true],
-        'name' => ['label' => 'Customer Name', 'visible' => true, 'locked' => true],
-        'email' => ['label' => 'Email', 'visible' => true],
-        'project_name' => ['label' => 'Project', 'visible' => true],
-        'contact_no' => ['label' => 'Contact', 'visible' => true],
-        'branch_name' => ['label' => 'Branch', 'visible' => true],
-        'city_name' => ['label' => 'City', 'visible' => true],
-        'status' => ['label' => 'Status', 'visible' => true]
+        'sno' => ['label' => 'S.No', 'visible' => true, 'locked' => true, 'sortable' => false],
+        'project_reference' => ['label' => 'Project Reference', 'visible' => true, 'locked' => true, 'sortable' => true],
+        'name' => ['label' => 'Customer Name', 'visible' => true, 'locked' => true, 'sortable' => true],
+        'email' => ['label' => 'Email', 'visible' => true, 'sortable' => false],
+        'project_name' => ['label' => 'Project', 'visible' => true, 'sortable' => true],
+        'contact_no' => ['label' => 'Contact', 'visible' => true, 'sortable' => false],
+        'branch_name' => ['label' => 'Branch', 'visible' => true, 'sortable' => true],
+        'city_name' => ['label' => 'City', 'visible' => true, 'sortable' => true],
+        'status' => ['label' => 'Status', 'visible' => true, 'sortable' => true]
     ],
 
     'search' => [

@@ -32,6 +32,7 @@
     <div class="modal-dialog modal-xl modal-dialog-scrollable">
         <form id="complimentaryForm">
             <input type="hidden" name="customer_id" value="<?= $project['id'] ?>">
+            <input type="hidden" name="estimate_id" value="<?= $estimate['id'] ?>">
             <div class="modal-content shadow-lg border-0">
                 <div class="modal-header bg-dark text-white">
                     <h5 class="modal-title">Select Complimentary Items</h5>
@@ -73,8 +74,8 @@
                                                         id="cash_<?= $opt['id'] ?>"
                                                         value="1"
                                                         <?= $cashDiscountApplied ? 'checked' : '' ?>>
-                                                    <label class="form-check-label small text-success" for="cash_<?= $opt['id'] ?>">
-                                                        <i class="bi bi-cash-coin"></i> Apply Cash Discount (₹<?= number_format($opt['cash_discount'], 2) ?>)
+                                                    <label class="form-check-label small text-success fw-bold" for="cash_<?= $opt['id'] ?>">
+                                                        <i class="bi bi-cash-coin me-1"></i> Convert to Cashback (₹<?= number_format($opt['cash_discount'], 2) ?>)
                                                     </label>
                                                 </div>
                                             </div>
@@ -167,5 +168,142 @@
                 }
             });
         }
+
+        // AJAX Submission for Complimentary Form
+        const compForm = document.getElementById('complimentaryForm');
+        if (compForm) {
+            compForm.addEventListener('submit', function(e) {
+                e.preventDefault();
+                const formData = new FormData(this);
+                const submitBtn = this.querySelector('button[type="submit"]');
+                const originalText = submitBtn.textContent;
+                
+                submitBtn.disabled = true;
+                submitBtn.textContent = 'Saving...';
+
+                fetch(window.BASE_URL + '/estimates/update-complimentaries', {
+                    method: 'POST',
+                    body: formData
+                })
+                .then(res => res.json())
+                .then(res => {
+                    if (res.success) {
+                        if (res.estimate) {
+                            window.ESTIMATE_DATA = res.estimate;
+                        }
+                        if (res.projectComplimentariesDetails) {
+                            window.PROJECT_COMPLIMENTARIES_DETAILS = res.projectComplimentariesDetails;
+                        }
+                        if (typeof generateEstimateSummary === 'function') generateEstimateSummary();
+                        bootstrap.Modal.getInstance(document.getElementById('complimentaryModal')).hide();
+                    } else {
+                        alert('Error: ' + (res.error || 'Failed to save complimentaries'));
+                    }
+                })
+                .catch(err => {
+                    console.error('Complimentary save error:', err);
+                    alert('Network error occurred.');
+                })
+                .finally(() => {
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = originalText;
+                });
+            });
+        }
+
+        // AJAX Submission for Edit Discount Form
+        const discForm = document.getElementById('editDiscountForm');
+        if (discForm) {
+            discForm.addEventListener('submit', function(e) {
+                e.preventDefault();
+                const formData = new FormData(this);
+                const submitBtn = this.querySelector('button[type="submit"]');
+                const originalText = submitBtn.textContent;
+
+                submitBtn.disabled = true;
+                submitBtn.textContent = 'Saving...';
+
+                fetch(window.BASE_URL + '/estimates/update-discount', {
+                    method: 'POST',
+                    body: formData
+                })
+                .then(res => res.json())
+                .then(res => {
+                    if (res.success) {
+                        if (res.estimate) {
+                            window.ESTIMATE_DATA = res.estimate;
+                            if (typeof generateEstimateSummary === 'function') generateEstimateSummary();
+                        }
+                        bootstrap.Modal.getInstance(document.getElementById('editDiscountModal')).hide();
+                    } else {
+                        alert('Error: ' + (res.error || 'Failed to save discount'));
+                    }
+                })
+                .catch(err => {
+                    console.error('Discount save error:', err);
+                    alert('Network error occurred.');
+                })
+                .finally(() => {
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = originalText;
+                });
+            });
+        }
     });
+
+    /**
+     * REQUEST ACTIONS
+     */
+    function editRequest(req) {
+        document.getElementById('request_id').value = req.id;
+        document.getElementById('request_reason').value = req.reason;
+        const modal = new bootstrap.Modal(document.getElementById('editRequestModal'));
+        modal.show();
+    }
+
+    const editReqForm = document.getElementById('editRequestForm');
+    if (editReqForm) {
+        editReqForm.onsubmit = function(e) {
+            e.preventDefault();
+            const formData = new FormData(this);
+            const submitBtn = this.querySelector('button[type="submit"]');
+            submitBtn.disabled = true;
+
+            fetch(window.BASE_URL + '/api/project/update-request', {
+                    method: 'POST',
+                    body: formData
+                })
+                .then(r => r.json())
+                .then(data => {
+                    if (data.success) {
+                        location.reload();
+                    } else {
+                        alert('Failed to update request');
+                    }
+                })
+                .finally(() => {
+                    submitBtn.disabled = false;
+                });
+        };
+    }
+
+    function deleteRequest(id) {
+        if (!confirm('Are you sure you want to delete this request?')) return;
+
+        const formData = new FormData();
+        formData.append('id', id);
+
+        fetch(window.BASE_URL + '/api/project/delete-request', {
+                method: 'POST',
+                body: formData
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) {
+                    location.reload();
+                } else {
+                    alert('Failed to delete request. It might have been approved/rejected or you do not have permission.');
+                }
+            });
+    }
 </script>

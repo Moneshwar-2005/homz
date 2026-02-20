@@ -1,12 +1,10 @@
-<div class="pagetitle">
-    <h1>Complimentaries</h1>
-    <nav>
-        <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="<?= BASE_PATH ?>/dashboard">Dashboard</a></li>
-            <li class="breadcrumb-item active">Complimentaries</li>
-        </ol>
-    </nav>
-</div>
+<?php
+$breadcrumb = [
+    'title' => 'Complimentaries',
+    'items' => [['label' => 'Complimentaries']]
+];
+include __DIR__ . '/../components/breadcrumb.php';
+?>
 
 <section class="section">
     <div class="row">
@@ -32,15 +30,18 @@
                                             <td><?= htmlspecialchars($comp['name'] ?? $comp['type'] ?? '') ?></td>
                                             <td><?= htmlspecialchars($comp['cash_discount'] ?? 0) ?></td>
                                             <td>
-                                                <span class="badge bg-<?= strcasecmp($comp['status'] ?? 'Active', 'Active') === 0 ? 'success' : 'secondary' ?>">
+                                                <span
+                                                    class="badge bg-<?= strcasecmp($comp['status'] ?? 'Active', 'Active') === 0 ? 'success' : 'secondary' ?>">
                                                     <?= htmlspecialchars($comp['status'] ?? 'Active') ?>
                                                 </span>
                                             </td>
                                             <td>
-                                                <a href="<?= BASE_PATH ?>/complimentaries/edit?id=<?= $comp['id'] ?>" class="btn btn-sm btn-info" title="Edit">
+                                                <a href="<?= BASE_PATH ?>/complimentaries/edit?id=<?= $comp['id'] ?>"
+                                                    class="btn btn-sm btn-info" title="Edit">
                                                     <i class="bi bi-pencil"></i>
                                                 </a>
-                                                <button class="btn btn-sm btn-<?= strcasecmp($comp['status'] ?? 'Active', 'Active') === 0 ? 'warning' : 'success' ?> toggle-status"
+                                                <button
+                                                    class="btn btn-sm btn-<?= strcasecmp($comp['status'] ?? 'Active', 'Active') === 0 ? 'warning' : 'success' ?> toggle-status"
                                                     data-id="<?= $comp['id'] ?>"
                                                     title="<?= strcasecmp($comp['status'] ?? 'Active', 'Active') === 0 ? 'Deactivate' : 'Activate' ?>">
                                                     <i class="bi bi-power"></i>
@@ -64,11 +65,11 @@
 </section>
 
 <script>
-    document.addEventListener('DOMContentLoaded', function() {
+    document.addEventListener('DOMContentLoaded', function () {
         const basePath = '<?= BASE_PATH ?>';
 
         // Use event delegation to handle dynamically created elements (DataTables compatibility)
-        document.body.addEventListener('click', function(e) {
+        document.body.addEventListener('click', function (e) {
             const btn = e.target.closest('.toggle-status');
             if (!btn) return;
 
@@ -81,12 +82,12 @@
                 const url = cleanBase + '/complimentaries/status';
 
                 fetch(url, {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/x-www-form-urlencoded'
-                        },
-                        body: 'id=' + id
-                    })
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded'
+                    },
+                    body: 'id=' + id
+                })
                     .then(res => res.json())
                     .then(data => {
                         if (data.success) {

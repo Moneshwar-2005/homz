@@ -212,9 +212,10 @@ document.addEventListener("DOMContentLoaded", () => {
 let autoSaveTimeout;
 function triggerAutoSave() {
   console.log('[AutoSave] Triggered');
-  const statusEl = document.getElementById("saveStatus") || createSaveStatus();
-  statusEl.textContent = "Saving...";
-  statusEl.style.opacity = "1";
+  const syncText = document.getElementById("syncStatusText");
+  const syncSidebar = document.querySelector(".syncStatusTextSidebar");
+  if (syncText) syncText.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status"></span> Syncing...';
+  if (syncSidebar) syncSidebar.innerHTML = 'Syncing...';
 
   // Refresh summaries and badge in real-time
   const badge = document.getElementById("roomCountBadge");
@@ -249,8 +250,9 @@ function createSaveStatus() {
 let isSaving = false;
 
 function handleFinalSubmit(isAutoSave = false) {
+  console.log(`[Save] ${isAutoSave ? 'AutoSave' : 'Manual Save'} initiated`);
   if (isSaving) {
-    console.log('[Save] Skip: Save already in progress');
+    console.warn('[Save] Skip: Save already in progress');
     return;
   }
 
@@ -329,14 +331,25 @@ function handleFinalSubmit(isAutoSave = false) {
         }
 
         if (!isAutoSave) {
-          alert("Estimate saved successfully!");
-          window.location.href = `${BASE_URL}/estimates/view/${res.estimate_token || ''}`;
+          // Instead of alert, use a better feedback
+          const syncText = document.getElementById("syncStatusText");
+          const syncSidebar = document.querySelector(".syncStatusTextSidebar");
+          const successHtml = '<span class="text-success"><i class="bi bi-check-circle-fill"></i> Published</span>';
+
+          if (syncText) syncText.innerHTML = successHtml;
+          if (syncSidebar) syncSidebar.innerHTML = successHtml;
+
+          setTimeout(() => {
+            window.location.href = `${BASE_URL}/estimates/edit/${res.estimate_token || ''}`;
+          }, 1000);
         } else {
-          const statusEl = document.getElementById("saveStatus");
-          if (statusEl) {
-            statusEl.textContent = "Saved";
-            setTimeout(() => statusEl.style.opacity = "0", 2000);
-          }
+          const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          const syncText = document.getElementById("syncStatusText");
+          const syncSidebar = document.querySelector(".syncStatusTextSidebar");
+
+          if (syncText) syncText.textContent = `Synced at ${now}`;
+          if (syncSidebar) syncSidebar.textContent = `Synced ${now}`;
+
           // Update hidden ID if newly created
           if (res.id) {
             const hiddenId = document.getElementById("estimateId");
@@ -344,16 +357,24 @@ function handleFinalSubmit(isAutoSave = false) {
             const formInput = document.querySelector('input[name="estimate_id"]');
             if (formInput) formInput.value = res.id;
           }
+
+          // Update global estimate data and refresh summary (Status might have changed)
+          if (res.estimate) {
+            window.ESTIMATE_DATA = res.estimate;
+          }
+          if (res.projectComplimentariesDetails) {
+            window.PROJECT_COMPLIMENTARIES_DETAILS = res.projectComplimentariesDetails;
+          }
         }
       } else {
-        console.error("Save Error:", res);
+        console.error("Save Error Response:", res);
         if (!isAutoSave) alert("Error saving estimate: " + (res.error || "Unknown error"));
       }
     })
     .catch((err) => {
       isSaving = false;
-      console.error(err);
-      if (!isAutoSave) alert("Network error occurred.");
+      console.error("[Save] Critical Error:", err);
+      if (!isAutoSave) alert("Network error occurred: " + err.message);
     });
 }
 
@@ -440,6 +461,10 @@ function initRoomSidebarListeners() {
 }
 
 function performAddRoom(floorId) {
+  if (window.IS_LOCKED) {
+    console.warn('[AddRoom] Locked: Action prevented');
+    return;
+  }
   const floorDiv = document.querySelector(`.floor-container[data-floor-id="${floorId}"] .rooms`);
   if (floorDiv) {
     const roomCard = findOrCreateRoom(floorDiv, "");
@@ -460,6 +485,8 @@ function addRoomListener(container) {
   }
 
   container.addEventListener("click", function (e) {
+    if (window.IS_LOCKED) return;
+
     if (e.target.classList.contains("add-room")) {
       // Legacy support for non-sidebar containers (Hardware/Service)
       const roomsDiv = e.target.closest(".card").querySelector(".rooms");
@@ -545,6 +572,10 @@ function addRoomListener(container) {
 
   // Attach Input Listener broadly for sync and autosave
   container.addEventListener("input", function (e) {
+    if (window.IS_LOCKED) {
+      e.preventDefault();
+      return;
+    }
     if (e.target.classList.contains("room-name")) {
       const card = e.target.closest(".room-card");
       if (card) {
@@ -584,6 +615,7 @@ function handleSaveProduct() {
     note: document.getElementById("productNotes").value,
     dimensions: document.getElementById("productFormula").value,
     category: cat === "rooms" ? "room" : cat,
+    scope: window.editingRow ? (JSON.parse(window.editingRow.getAttribute('data-product-data')).scope || 'normal') : 'normal'
   };
 
   const floorEl = window.currentProductsTable.closest(".floor-container");
@@ -609,37 +641,72 @@ function handleSaveProduct() {
 }
 
 function updateRow(row, p) {
+  const scope = p.scope || 'normal';
+  const isComp = (p.category === 'complimentary');
+  const isNormal = (scope === 'normal');
+
+  let scopeBadge = '';
+  let rowStyle = '';
+  if (scope === 'client') {
+    scopeBadge = '<span class="badge bg-info bg-opacity-10 text-info x-small border border-info border-opacity-25 ms-1">Client Scope</span>';
+  } else if (scope === 'removed') {
+    scopeBadge = '<span class="badge bg-danger bg-opacity-10 text-danger x-small border border-danger border-opacity-25 ms-1">Removed</span>';
+    rowStyle = 'opacity: 0.6; background-color: #fff8f8;';
+  }
+  if (isComp) {
+    rowStyle += ' background-color: #fff9f0;';
+  }
+
+  row.style = rowStyle;
   row.innerHTML = `            
-    <td class="align-middle"><i class="bi bi-grip-vertical text-muted"></i></td>
-    <td>
-        <div class="prod-details">
-            <div class="prod-name">${p.name || ""}</div>
-            <div class="prod-desc">${p.description || ""}</div>
-            ${p.note ? `<div class="small text-muted mt-1 fst-italic"><i class="bi bi-sticky"></i> ${p.note}</div>` : ''}
-            <div class="prod-meta">
-                ${p.finish ? `<span class="prod-badge">${p.finish}</span>` : ''}
+        <td class="align-middle">${window.IS_LOCKED ? '' : '<i class="bi bi-grip-vertical text-muted"></i>'}</td>
+        <td>
+            <div class="prod-details">
+                <div class="d-flex align-items-center">
+                    <div class="prod-name">${p.name || p.product_name || ""}</div>
+                    ${scopeBadge}
+                    ${isComp ? '<span class="badge bg-warning bg-opacity-10 text-warning x-small border border-warning border-opacity-25 ms-1">Complimentary</span>' : ''}
+                </div>
+                <div class="prod-desc">${p.description || p.product_description || ""}</div>
+                ${p.note ? `<div class="small text-muted mt-1 fst-italic"><i class="bi bi-sticky"></i> ${p.note}</div>` : ''}
+                <div class="prod-meta">
+                    ${p.finish ? `<span class="prod-badge">${p.finish}</span>` : ''}
+                </div>
             </div>
-        </div>
-    </td>
-    <td>
-        <div class="prod-measure">Area: ${p.area}</div>
-        ${p.dimensions ? `<span class="prod-dim">${p.dimensions}</span>` : ''}
-    </td>
-    <td class="prod-price-box">
-        <div class="prod-final-price">₹${p.offer_price.toFixed(2)}</div>
-        <div class="prod-rate-info">
-             ${p.actual_price > p.offer_price ? `<span class="prod-old-price">₹${p.actual_price.toFixed(2)}</span>` : ''}
-             <div>Rate: ₹${p.rate.toFixed(2)} ${p.discount > 0 ? `(-${p.discount}%)` : ''}</div>
-        </div>
-    </td>
-    <td class="text-center">
-        <button class="action-btn btn-edit edit-row me-1" title="Edit Product">
-            <i class="bi bi-pencil-fill" style="font-size: 0.8rem;"></i>
-        </button>
-        <button class="action-btn btn-delete delete-row" title="Delete Product">
-            <i class="bi bi-trash-fill" style="font-size: 0.8rem;"></i>
-        </button>
-    </td>`;
+        </td>
+        <td style="max-width: 200px;">
+            ${isNormal ? `
+                <div class="prod-measure">Area: ${p.area}</div>
+                ${p.dimensions ? `<span class="prod-dim text-muted small d-block text-truncate" style="max-width: 180px;" title="${p.dimensions}">${p.dimensions}</span>` : ''}
+            ` : '—'}
+        </td>
+        <td class="prod-price-box">
+            ${isComp ? '<div class="prod-final-price">COMPLIMENTARY</div>' : (isNormal ? `<div class="prod-final-price">₹${parseFloat(p.offer_price).toFixed(2)}</div>` : '—')}
+            <div class="prod-rate-info">
+                 ${!isComp && isNormal && p.actual_price > p.offer_price ? `<span class="prod-old-price">₹${parseFloat(p.actual_price).toFixed(2)}</span>` : ''}
+                 ${isNormal && !isComp ? `<div>Rate: ₹${parseFloat(p.rate).toFixed(2)} ${p.discount > 0 ? `(-${p.discount}%)` : ''}</div>` : ''}
+            </div>
+        </td>
+        <td class="text-center">
+            ${window.IS_LOCKED ? '' : `
+            <div class="dropdown d-inline-block">
+                <button class="action-btn btn-light me-1" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                    <i class="bi bi-three-dots-vertical"></i>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0" style="font-size: 0.8rem;">
+                    <li><h6 class="dropdown-header">Project Scope</h6></li>
+                    <li><a class="dropdown-item ${scope === 'normal' ? 'active' : ''}" href="#" onclick="window.updateItemScope(this, 'normal')">Normal (Billable)</a></li>
+                    <li><a class="dropdown-item ${scope === 'client' ? 'active' : ''}" href="#" onclick="window.updateItemScope(this, 'client')">Client Scope</a></li>
+                    <li><a class="dropdown-item ${scope === 'removed' ? 'active' : ''}" href="#" onclick="window.updateItemScope(this, 'removed') text-danger">Removed</a></li>
+                </ul>
+            </div>
+            <button class="action-btn btn-edit edit-row me-1" title="Edit Product">
+                <i class="bi bi-pencil-fill" style="font-size: 0.8rem;"></i>
+            </button>
+            <button class="action-btn btn-delete delete-row" title="Delete Product">
+                <i class="bi bi-trash-fill" style="font-size: 0.8rem;"></i>
+            </button>`}
+        </td>`;
 
   // Update data attribute for future saves
   row.setAttribute("data-product-data", JSON.stringify(p));
@@ -800,15 +867,43 @@ async function loadExistingEstimateData(id) {
  * to ensure all rows have their correct database IDs.
  */
 function syncRowIds(serverItems) {
+  const serverItemIds = serverItems.map(s => String(s.id));
+
   document.querySelectorAll(".products tr").forEach((row) => {
     let rawData = row.dataset.productData || row.getAttribute('data-product-data');
     if (!rawData) return;
 
     try {
       const rowData = typeof rawData === 'string' ? JSON.parse(rawData) : rawData;
-      if (rowData.id) return; // Already has ID
 
-      // Find matching item in server response
+      // If row has an ID, check if it still exists on server.
+      if (rowData.id) {
+        const match = serverItems.find(s => String(s.id) === String(rowData.id));
+
+        if (!match) {
+          if (rowData.category === 'complimentary') {
+            console.warn('[Sync] Removing unauthorized complimentary row:', rowData.id);
+            row.remove();
+          }
+          return;
+        }
+
+        // Update QC status if changed
+        if (match.edited_after_qc != rowData.edited_after_qc) {
+          rowData.edited_after_qc = match.edited_after_qc;
+          row.dataset.productData = JSON.stringify(rowData);
+          row.setAttribute('data-product-data', JSON.stringify(rowData));
+
+          if (match.edited_after_qc == 1) {
+            row.classList.add('qc-edited-row');
+          } else {
+            row.classList.remove('qc-edited-row');
+          }
+        }
+        return;
+      }
+
+      // Find matching item in server response for new rows
       const roomCard = row.closest(".room-card");
       const roomName = roomCard ? roomCard.querySelector(".room-name")?.value.trim() : (row.closest('[id*="Hardware"]') ? 'Hardware' : 'Services');
       const floorContainer = row.closest(".floor-container");
@@ -823,13 +918,99 @@ function syncRowIds(serverItems) {
       );
 
       if (match && match.id) {
-        console.log('[Sync] ID found for row:', match.id);
+        console.log('[Sync] ID assigned to new row:', match.id);
         rowData.id = match.id;
+        rowData.edited_after_qc = match.edited_after_qc; // Sync QC status
+
         row.dataset.productData = JSON.stringify(rowData);
         row.setAttribute('data-estimate-id', match.id);
+        row.setAttribute('data-product-data', JSON.stringify(rowData));
+
+        if (match.edited_after_qc == 1) {
+          row.classList.add('qc-edited-row');
+        }
       }
     } catch (e) {
       console.error("Sync error:", e);
     }
   });
+
+  // Re-trigger summary to reflect changes
+  if (typeof generateEstimateSummary === 'function') generateEstimateSummary();
 }
+
+// Complimentary Form Handling Logic
+document.addEventListener('DOMContentLoaded', function () {
+  const complimentaryForm = document.getElementById("complimentaryForm");
+  if (complimentaryForm) {
+    complimentaryForm.addEventListener("submit", function (e) {
+      e.preventDefault();
+      const formData = new FormData(this);
+      console.log("Submitting complimentaries...");
+
+      const submitBtn = this.querySelector('button[type="submit"]');
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Saving...';
+      }
+
+      const baseUrl = window.BASE_URL || window.BASE_PATH || '';
+
+      fetch(`${baseUrl}/estimates/update-complimentaries`, {
+        method: "POST",
+        body: formData,
+      })
+        .then((r) => r.json())
+        .then((data) => {
+          if (data.success) {
+            console.log("Complimentaries updated successfully");
+            if (data.projectComplimentariesDetails) {
+              window.PROJECT_COMPLIMENTARIES_DETAILS = data.projectComplimentariesDetails;
+            }
+
+            const modalEl = document.getElementById('complimentaryModal');
+            if (modalEl) {
+              const modal = bootstrap.Modal.getInstance(modalEl);
+              if (modal) modal.hide();
+            }
+
+            // Refresh summary
+            if (typeof generateEstimateSummary === 'function') {
+              generateEstimateSummary();
+            }
+
+            // Optional: Show toast or alert
+            // alert("Complimentaries saved!");
+          } else {
+            alert("Failed to update complimentaries: " + (data.error || 'Unknown error'));
+          }
+        })
+        .catch((err) => {
+          console.error("Error:", err);
+          alert("Network error: " + err.message);
+        })
+        .finally(() => {
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Save';
+          }
+        });
+    });
+
+    // Checkbox toggles for Cash Discount
+    complimentaryForm.addEventListener('change', function (e) {
+      if (e.target.classList.contains('complimentary-checkbox')) {
+        const row = e.target.closest('.card-body');
+        const cashOption = row.querySelector('.cash-discount-option');
+        if (cashOption) {
+          const isChecked = e.target.checked;
+          cashOption.style.display = isChecked ? 'block' : 'none';
+          if (!isChecked) {
+            const cashCheck = cashOption.querySelector('.cash-discount-checkbox');
+            if (cashCheck) cashCheck.checked = false;
+          }
+        }
+      }
+    });
+  }
+});

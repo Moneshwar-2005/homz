@@ -1,12 +1,10 @@
-<div class="pagetitle mb-4">
-    <h1>Change Password</h1>
-    <nav>
-        <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="<?= BASE_PATH ?>/dashboard">Dashboard</a></li>
-            <li class="breadcrumb-item active">Change Password</li>
-        </ol>
-    </nav>
-</div>
+<?php
+$breadcrumb = [
+    'title' => 'Change Password',
+    'items' => [['label' => 'Change Password']]
+];
+include __DIR__ . '/../components/breadcrumb.php';
+?>
 
 <div class="row justify-content-center">
     <div class="col-lg-6">
@@ -19,8 +17,10 @@
                         <label class="form-label small text-muted">New Password</label>
                         <div class="input-group">
                             <span class="input-group-text bg-light border-0"><i class="bi bi-key"></i></span>
-                            <input type="password" name="new_password" id="new_password" class="form-control bg-light border-0" required placeholder="Min 6 characters">
-                            <button class="btn btn-light border-0" type="button" onclick="togglePasswordVisibility('new_password', this)">
+                            <input type="password" name="new_password" id="new_password"
+                                class="form-control bg-light border-0" required placeholder="Min 6 characters">
+                            <button class="btn btn-light border-0" type="button"
+                                onclick="togglePasswordVisibility('new_password', this)">
                                 <i class="bi bi-eye"></i>
                             </button>
                         </div>
@@ -30,8 +30,10 @@
                         <label class="form-label small text-muted">Confirm New Password</label>
                         <div class="input-group">
                             <span class="input-group-text bg-light border-0"><i class="bi bi-key-fill"></i></span>
-                            <input type="password" name="confirm_password" id="confirm_password" class="form-control bg-light border-0" required placeholder="Re-type new password">
-                            <button class="btn btn-light border-0" type="button" onclick="togglePasswordVisibility('confirm_password', this)">
+                            <input type="password" name="confirm_password" id="confirm_password"
+                                class="form-control bg-light border-0" required placeholder="Re-type new password">
+                            <button class="btn btn-light border-0" type="button"
+                                onclick="togglePasswordVisibility('confirm_password', this)">
                                 <i class="bi bi-eye"></i>
                             </button>
                         </div>

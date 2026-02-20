@@ -22,14 +22,18 @@ class EstimatePdfGenerator extends FPDF
             return;
         }
 
-        // Header Image
+        // Header Background Image
         $headerPath = $this->assetsPath . '/img/header-1.png';
         if (file_exists($headerPath)) {
             $this->Image($headerPath, 0, 0, 210, 42);
+        }
+
+        // HZI Logo Image
+        $hziLogo = $this->assetsPath . '/img/hzi.png';
+        if (file_exists($hziLogo)) {
+            $this->Image($hziLogo, 10, 10, 59);
         } else {
-            // Fallback header
-            // $this->SetFillColor(240, 240, 240);
-            // $this->Rect(0, 0, 210, 40, 'F');
+            // Fallback logo
             $logoPath = $this->assetsPath . '/img/homz_logo.png';
             if (file_exists($logoPath)) {
                 $this->Image($logoPath, 10, 5, 50);
@@ -49,8 +53,6 @@ class EstimatePdfGenerator extends FPDF
         if ($this->pageCount == 1 && !empty($this->bgCoverImage)) {
             return;
         }
-
-        $this->SetY(-42);
 
         $footerPath = $this->assetsPath . '/img/footer.png';
         if (file_exists($footerPath)) {
@@ -80,9 +82,11 @@ class EstimatePdfGenerator extends FPDF
         $iconSize = 4;
         $spacing = 6;
         $icons = [
-            'instagram.png',
-            'facebook.png',
+            'insta.png',
+            'fb.png',
             'linkedin.png',
+            'pinterest.png',
+            'YT.png',
             'twitter.png'
         ];
 
@@ -351,7 +355,7 @@ class EstimatePdfGenerator extends FPDF
                 // Normal cell - Round float values to nearest integer
                 $displayValue = $data[$i];
                 if (is_float($displayValue) || (is_numeric($displayValue) && strpos($displayValue, '.') !== false)) {
-                    $displayValue = round((float)$displayValue);
+                    $displayValue = round((float) $displayValue);
                 }
 
                 $this->SetFont('Arial', '', 8);

@@ -1,0 +1,258 @@
+/* QC Workflow Styles */
+
+/* QC Edited Row Highlight */
+.qc-edited-row {
+    background-color: #fff3cd !important;
+    border-left: 4px solid #ffc107 !important;
+    position: relative;
+}
+
+.qc-edited-row:hover {
+    background-color: #ffe69c !important;
+}
+
+.qc-edited-row::before {
+    content: "EDITED";
+    position: absolute;
+    left: -2px;
+    top: 50%;
+    transform: translateY(-50%) rotate(-90deg);
+    background: #ffc107;
+    color: #000;
+    padding: 2px 6px;
+    font-size: 9px;
+    font-weight: bold;
+    letter-spacing: 0.5px;
+    border-radius: 2px;
+}
+
+/* QC Status Indicator (Fixed Position) */
+.qc-status-indicator {
+    position: fixed;
+    top: 80px;
+    right: 20px;
+    z-index: 1000;
+    padding: 12px 16px;
+    background: white;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    min-width: 200px;
+}
+
+.qc-status-indicator .qc-label {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #6c757d;
+    margin-bottom: 4px;
+}
+
+.qc-status-indicator .qc-status-badge {
+    display: inline-block;
+    width: 100%;
+}
+
+/* QC Warning Banner */
+.qc-warning-banner {
+    background: linear-gradient(135deg, #fff3cd 0%, #ffe69c 100%);
+    border: 1px solid #ffc107;
+    border-radius: 8px;
+    padding: 14px 18px;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    box-shadow: 0 2px 8px rgba(255, 193, 7, 0.2);
+}
+
+.qc-warning-banner i {
+    color: #ff6b00;
+    font-size: 24px;
+    flex-shrink: 0;
+}
+
+.qc-warning-banner .warning-content {
+    flex: 1;
+}
+
+.qc-warning-banner .warning-title {
+    font-weight: 700;
+    color: #856404;
+    margin-bottom: 4px;
+    font-size: 14px;
+}
+
+.qc-warning-banner .warning-message {
+    color: #856404;
+    font-size: 13px;
+    margin: 0;
+}
+
+/* QC Error Banner */
+.qc-error-banner {
+    background: linear-gradient(135deg, #f8d7da 0%, #f5c2c7 100%);
+    border: 1px solid #dc3545;
+    border-radius: 8px;
+    padding: 14px 18px;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    box-shadow: 0 2px 8px rgba(220, 53, 69, 0.2);
+}
+
+.qc-error-banner i {
+    color: #dc3545;
+    font-size: 24px;
+    flex-shrink: 0;
+}
+
+.qc-error-banner .error-content {
+    flex: 1;
+}
+
+.qc-error-banner .error-title {
+    font-weight: 700;
+    color: #721c24;
+    margin-bottom: 4px;
+    font-size: 14px;
+}
+
+.qc-error-banner .error-message {
+    color: #721c24;
+    font-size: 13px;
+    margin: 0;
+}
+
+/* QC Status Badges */
+.badge.qc-pending {
+    background-color: #6c757d;
+}
+
+.badge.qc-sent {
+    background-color: #0dcaf0;
+}
+
+.badge.qc-in-progress {
+    background-color: #ffc107;
+    color: #000;
+}
+
+.badge.qc-approved {
+    background-color: #198754;
+}
+
+.badge.qc-rejected {
+    background-color: #dc3545;
+}
+
+/* Disabled Form State */
+.form-disabled {
+    pointer-events: none;
+    opacity: 0.6;
+    position: relative;
+}
+
+.form-disabled::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(255, 255, 255, 0.5);
+    z-index: 10;
+}
+
+/* QC Info Box */
+.qc-info-box {
+    background: #e7f3ff;
+    border-left: 4px solid #0d6efd;
+    padding: 12px 16px;
+    border-radius: 4px;
+    margin-bottom: 16px;
+}
+
+.qc-info-box .info-title {
+    font-weight: 600;
+    color: #084298;
+    margin-bottom: 4px;
+    font-size: 13px;
+}
+
+.qc-info-box .info-message {
+    color: #084298;
+    font-size: 12px;
+    margin: 0;
+}
+
+/* Download Button States */
+.btn-download-disabled {
+    opacity: 0.5;
+    cursor: not-allowed !important;
+    position: relative;
+}
+
+.btn-download-disabled:hover::after {
+    content: attr(data-reason);
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #333;
+    color: white;
+    padding: 6px 12px;
+    border-radius: 4px;
+    font-size: 12px;
+    white-space: nowrap;
+    margin-bottom: 8px;
+    z-index: 1000;
+}
+
+/* QC Timeline Item */
+.qc-timeline-item {
+    border-left: 2px solid #dee2e6;
+    padding-left: 20px;
+    padding-bottom: 20px;
+    position: relative;
+}
+
+.qc-timeline-item::before {
+    content: "";
+    position: absolute;
+    left: -6px;
+    top: 0;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #0d6efd;
+    border: 2px solid white;
+}
+
+.qc-timeline-item.approved::before {
+    background: #198754;
+}
+
+.qc-timeline-item.rejected::before {
+    background: #dc3545;
+}
+
+.qc-timeline-item:last-child {
+    border-left: none;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+    .qc-status-indicator {
+        top: 60px;
+        right: 10px;
+        min-width: 150px;
+        padding: 8px 12px;
+    }
+
+    .qc-warning-banner,
+    .qc-error-banner {
+        padding: 10px 14px;
+    }
+}

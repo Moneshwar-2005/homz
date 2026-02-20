@@ -18,8 +18,10 @@ class AuthService
     {
         $user = $this->repo->findActiveByEmail($email);
 
-        if (!$user) return false;
-        if (!password_verify($password, $user->password_hash)) return false;
+        if (!$user)
+            return false;
+        if (!password_verify($password, $user->password_hash))
+            return false;
 
         $_SESSION['user_id'] = $user->id;
         $_SESSION['user_employee_id'] = $user->employee_id;
@@ -41,29 +43,36 @@ class AuthService
        FORGOT PASSWORD
     ======================= */
 
-    public function sendPasswordReset(string $email): void
+    public function sendPasswordReset(string $email, string $fullBase): void
     {
         $user = $this->repo->findActiveByEmail($email);
-        if (!$user) return;
+        if (!$user)
+            return;
 
         $token = bin2hex(random_bytes(32));
+        $this->repo->saveResetToken((int) $user->id, $token);
 
-        $this->repo->saveResetToken((int)$user->id, $token);
+        $resetLink = $fullBase . "/reset-password?token=" . $token;
 
-        $resetLink = BASE_PATH . "/reset-password?token=" . $token;
+        require_once __DIR__ . '/../../Helpers/MailHelper.php';
+        MailHelper::send(
+            $email,
+            "Reset Your Password - Homzinterio",
+            "Click the link below to reset your password:\n\n" . $resetLink
+        );
 
-        // TEMP: replace with mail later
-        error_log("RESET LINK: " . $resetLink);
+        error_log("RESET LINK SENT TO $email: " . $resetLink);
     }
 
     public function resetPassword(string $token, string $password): bool
     {
         $user = $this->repo->findByResetToken($token);
-        if (!$user) return false;
+        if (!$user)
+            return false;
 
         $hash = password_hash($password, PASSWORD_BCRYPT);
 
-        $this->repo->updatePassword((int)$user->id, $hash);
+        $this->repo->updatePassword((int) $user->id, $hash);
 
         return true;
     }
@@ -71,7 +80,8 @@ class AuthService
     public function changePassword($userId, $newPassword): array
     {
         $user = $this->repo->findById($userId);
-        if (!$user) return ['success' => false, 'message' => 'User not found'];
+        if (!$user)
+            return ['success' => false, 'message' => 'User not found'];
 
         $hash = password_hash($newPassword, PASSWORD_BCRYPT);
         $this->repo->updatePassword($userId, $hash);

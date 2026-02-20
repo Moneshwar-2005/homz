@@ -1,19 +1,24 @@
 <?php
 $user = Auth::user();
 $role = $user->role ?? 'employee';
+$breadcrumb = [
+    'title' => 'Dashboard',
+    'items' => [['label' => 'Dashboard']],
+];
 ?>
-
 <div class="row align-items-center mb-4">
-    <div class="col-md-6">
-        <h3 class="fw-bold mb-0 text-dark">Dashboard</h3>
+    <div class="col-12">
+        <?php include __DIR__ . '/components/breadcrumb.php'; ?>
     </div>
-    <div class="col-md-6 text-md-end mt-3 mt-md-0">
-        <div class="d-inline-flex bg-white rounded-pill p-1 shadow-sm">
-            <button class="btn btn-sm btn-white rounded-pill px-3 fw-bold text-muted">Day</button>
-            <button class="btn btn-sm btn-warning rounded-pill px-3 fw-bold text-white shadow-sm">Week</button>
-            <button class="btn btn-sm btn-white rounded-pill px-3 fw-bold text-muted">Month</button>
-            <button class="btn btn-sm btn-white rounded-pill px-3 fw-bold text-muted">Year</button>
-        </div>
+</div>
+
+<div class="d-flex justify-content-end mb-4"
+    style="margin-top: -65px; position: relative; z-index: 10; margin-right: 32px;">
+    <div class="d-inline-flex bg-white rounded-pill p-1 shadow-sm border">
+        <button class="btn btn-sm btn-white rounded-pill px-3 fw-bold text-muted border-0">Day</button>
+        <button class="btn btn-sm btn-warning rounded-pill px-3 fw-bold text-white shadow-sm border-0">Week</button>
+        <button class="btn btn-sm btn-white rounded-pill px-3 fw-bold text-muted border-0">Month</button>
+        <button class="btn btn-sm btn-white rounded-pill px-3 fw-bold text-muted border-0">Year</button>
     </div>
 </div>
 
@@ -30,7 +35,8 @@ $role = $user->role ?? 'employee';
                         <div class="card-body p-4 d-flex justify-content-between align-items-center">
                             <div class="z-1">
                                 <h4 class="mb-1 fw-bold">Good Morning,
-                                    <?= htmlspecialchars(explode(' ', $_SESSION['employee_name'] ?? 'User')[0]) ?>!</h4>
+                                    <?= htmlspecialchars(explode(' ', $_SESSION['employee_name'] ?? 'User')[0]) ?>!
+                                </h4>
                                 <p class="mb-0 opacity-75">You have <?= $pendingTasks ?? 0 ?> tasks and
                                     <?= $pendingRequests ?? 0 ?> approvals pending today.
                                 </p>
@@ -438,7 +444,7 @@ $role = $user->role ?? 'employee';
             colors: ['#2e7d32'],
             tooltip: {
                 y: {
-                    formatter: func tion (val) {
+                    formatter: func tion(val) {
                         return '₹' + val.toLocaleString();
                     }
                 }
@@ -468,7 +474,7 @@ $role = $user->role ?? 'employee';
                                 show: true,
                                 label: 'Total',
                                 fontSize: '14px',
-                                formatter: fun ction (w) {
+                                formatter: fun ction(w) {
                                     return w.globals.seriesTotals.reduce((a, b) => a + b, 0);
                                 }
                             }
@@ -602,42 +608,42 @@ $role = $user->role ?? 'employee';
                 show: false
             },
             fill: {
-                colors: [fu nction ({
+                colors: [fu nction({
                     value,
                     seriesIndex,
                     w
                 }) {
-                    if (value > 60) return '#fbad18'; // Highlight bar
-                    return '#fce6c5'; // Softer bars
-                }]
+                    if(value > 60) return '#fbad18'; // Highlight bar
+        return '#fce6c5'; // Softer bars
+    }]
             }
         }).render();
 
-        // 3. Completion Radial Chart
-        new ApexCharts(document.querySelector("#completionChart"), {
-            series: [68],
-            chart: {
-                height: 250,
-                type: 'radialBar'
-            },
-            plotOptions: {
-                radialBar: {
-                    hollow: {
-                        size: '70%'
-                    },
-                    track: {
-                        background: '#f8f9fa'
-                    },
-                    dataLabels: {
-                        show: false
-                    }
+    // 3. Completion Radial Chart
+    new ApexCharts(document.querySelector("#completionChart"), {
+        series: [68],
+        chart: {
+            height: 250,
+            type: 'radialBar'
+        },
+        plotOptions: {
+            radialBar: {
+                hollow: {
+                    size: '70%'
+                },
+                track: {
+                    background: '#f8f9fa'
+                },
+                dataLabels: {
+                    show: false
                 }
-            },
-            stroke: {
-                lineCap: 'round'
-            },
-            colors: ['#9370db'], // Purple ring
-        }).render();
+            }
+        },
+        stroke: {
+            lineCap: 'round'
+        },
+        colors: ['#9370db'], // Purple ring
+    }).render();
     });
 </script>
 

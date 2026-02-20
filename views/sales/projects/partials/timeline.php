@@ -21,90 +21,44 @@
                 <?php endif; ?>
             <?php endif; ?>
 
-            <div class="row mb-4">
-                <div class="col-md-12">
-                    <div class="card border-0 shadow-sm overflow-hidden">
-                        <div class="card-body p-0">
-                            <div class="row g-0">
-                                <!-- Financial Summary -->
-                                <div class="col-md-12 p-4 bg-light bg-opacity-50">
-                                    <div class="row align-items-center">
-                                        <?php
-                                        // Find current estimate with fallback (shared logic)
-                                        $currentEst = null;
-                                        foreach ($estimates as $e) {
-                                            if (!empty($e['is_current'])) {
-                                                $currentEst = $e;
-                                                break;
-                                            }
-                                        }
-                                        if (!$currentEst) {
-                                            foreach ($estimates as $e) {
-                                                if ($e['status'] == 'active' || $e['status'] == 'booked' || $e['status'] == 'registered') {
-                                                    $currentEst = $e;
-                                                    break;
-                                                }
-                                            }
-                                        }
-                                        if (!$currentEst && !empty($estimates)) {
-                                            $currentEst = $estimates[0];
-                                        }
+            <?php
+            // Calculation logic moved for visibility/use in other parts of the timeline if needed, 
+            // but the visual section is removed as per request.
+            $currentEst = null;
+            foreach ($estimates as $e) {
+                if (!empty($e['is_current'])) {
+                    $currentEst = $e;
+                    break;
+                }
+            }
+            if (!$currentEst) {
+                foreach ($estimates as $e) {
+                    if ($e['status'] == 'active' || $e['status'] == 'booked' || $e['status'] == 'registered') {
+                        $currentEst = $e;
+                        break;
+                    }
+                }
+            }
+            if (!$currentEst && !empty($estimates)) {
+                $currentEst = $estimates[0];
+            }
 
-                                        $totalExpected = 0;
-                                        $totalPaid = 0;
-                                        $nextPendingStep = null;
+            $totalExpected = 0;
+            $totalPaid = 0;
+            $nextPendingStep = null;
 
-                                        if (!empty($timeline)) {
-                                            foreach ($timeline as $t) {
-                                                $totalExpected += (float) $t['expected_amount'];
-                                                if ($t['is_paid'])
-                                                    $totalPaid += (float) $t['paid_amount'];
-                                                if (!$nextPendingStep && $t['status'] != 'completed' && $t['status'] != 'skipped')
-                                                    $nextPendingStep = $t;
-                                            }
-                                        } else if ($currentEst) {
-                                            // Fallback to estimate cost if timeline not yet created
-                                            $totalExpected = (float) $currentEst['project_cost'];
-                                        }
-
-                                        $balance = $totalExpected - $totalPaid;
-                                        ?>
-                                        <div class="col-md-4 border-end">
-                                            <div class="text-muted small mb-1 text-uppercase fw-bold ls-wide"
-                                                style="font-size: 0.65rem;">Project Value</div>
-                                            <div class="h5 fw-bold mb-0 text-dark">
-                                                ₹<?= number_format($totalExpected, 2) ?></div>
-                                            <div class="small text-muted mt-1">Based on
-                                                <?= $currentEst ? 'Est: ' . $currentEst['quote_reference'] : 'latest active estimate' ?>
-                                            </div>
-                                        </div>
-                                        <div class="col-md-4 border-end ps-4">
-                                            <div class="text-muted small mb-1 text-uppercase fw-bold ls-wide"
-                                                style="font-size: 0.65rem;">Collected</div>
-                                            <div class="h5 fw-bold mb-0 text-success">
-                                                ₹<?= number_format($totalPaid, 2) ?></div>
-                                            <div class="progress rounded-pill mt-2" style="height: 6px;">
-                                                <?php $progress = $totalExpected > 0 ? ($totalPaid / $totalExpected) * 100 : 0; ?>
-                                                <div class="progress-bar bg-success" role="progressbar"
-                                                    style="width: <?= $progress ?>%"></div>
-                                            </div>
-                                        </div>
-                                        <div class="col-md-4 ps-4">
-                                            <div class="text-muted small mb-1 text-uppercase fw-bold ls-wide"
-                                                style="font-size: 0.65rem;">Balance</div>
-                                            <div class="h5 fw-bold mb-0 text-danger">₹<?= number_format($balance, 2) ?>
-                                            </div>
-                                            <div class="small text-muted mt-1"><?= number_format($progress, 1) ?>%
-                                                Collected</div>
-                                        </div>
-                                    </div>
-                                </div>
-
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
+            if (!empty($timeline)) {
+                foreach ($timeline as $t) {
+                    $totalExpected += (float) $t['expected_amount'];
+                    if ($t['is_paid'])
+                        $totalPaid += (float) $t['paid_amount'];
+                    if (!$nextPendingStep && $t['status'] != 'completed' && $t['status'] != 'skipped')
+                        $nextPendingStep = $t;
+                }
+            } else if ($currentEst) {
+                $totalExpected = (float) $currentEst['project_cost'];
+            }
+            ?>
 
             <!-- Dynamic Action Form -->
             <?php if ($nextPendingStep): ?>
@@ -183,23 +137,30 @@
                                 <input type="hidden" name="id" id="form_step_id" value="<?= $nextPendingStep['id'] ?>">
                                 <input type="hidden" name="date" id="form_date_display"
                                     value="<?= $nextPendingStep['rescheduled_date'] ?: $nextPendingStep['planned_date'] ?>">
-                                <input type="hidden" name="is_payment_step" value="<?= $hasPayment ? '1' : '0' ?>">
+                                <input type="hidden" name="is_payment_step" id="form_is_payment_step"
+                                    value="<?= $hasPayment ? '1' : '0' ?>">
+                                <input type="hidden" name="is_paid" id="form_is_paid_hidden"
+                                    value="<?= $hasPayment ? '1' : '0' ?>">
 
                                 <div class="d-flex flex-column gap-3">
                                     <div id="status_card" class="d-none"></div> <!-- Keep ID for JS compatibility -->
 
                                     <?php if ($isContract): ?>
                                         <div class="bg-warning-subtle p-3 rounded border border-warning">
-                                            <label class="small fw-bold text-dark mb-1"><i class="bi bi-file-earmark-lock-fill me-1"></i> Contract Finalization</label>
-                                            <p class="x-small text-muted mb-2">Select the final estimate to lock. This will become the master contract.</p>
+                                            <label class="small fw-bold text-dark mb-1"><i
+                                                    class="bi bi-file-earmark-lock-fill me-1"></i> Contract Finalization</label>
+                                            <p class="x-small text-muted mb-2">Select the final estimate to lock. This will become
+                                                the master contract.</p>
                                             <select class="form-select form-select-sm border-warning" name="estimate_id" required>
                                                 <option value="">Select Final Estimate to Signoff</option>
-                                                <?php if (!empty($estimates)): foreach ($estimates as $est): ?>
-                                                    <option value="<?= $est['id'] ?>" <?= (!empty($est['is_current']) && empty($nextPendingStep['estimate_id'])) || ($nextPendingStep['estimate_id'] ?? '') == $est['id'] ? 'selected' : '' ?>>
-                                                        <?= $est['quote_reference'] ?> - ₹<?= number_format((float) $est['project_cost'], 0) ?>
-                                                        <?= !empty($est['is_current']) ? '(Current)' : '' ?>
-                                                    </option>
-                                                <?php endforeach; endif; ?>
+                                                <?php if (!empty($estimates)):
+                                                    foreach ($estimates as $est): ?>
+                                                        <option value="<?= $est['id'] ?>" <?= (!empty($est['is_current']) && empty($nextPendingStep['estimate_id'])) || ($nextPendingStep['estimate_id'] ?? '') == $est['id'] ? 'selected' : '' ?>>
+                                                            <?= $est['quote_reference'] ?> -
+                                                            ₹<?= number_format((float) $est['project_cost'], 0) ?>
+                                                            <?= !empty($est['is_current']) ? '(Current)' : '' ?>
+                                                        </option>
+                                                    <?php endforeach; endif; ?>
                                             </select>
                                         </div>
                                     <?php endif; ?>
@@ -278,8 +239,8 @@
                                         <div class="row g-2 bg-success-subtle p-3 rounded">
                                             <div class="col-12 d-flex align-items-center justify-content-between">
                                                 <div class="form-check mb-0 d-none">
-                                                    <input class="form-check-input" type="checkbox" name="is_paid" value="1"
-                                                        checked id="form_is_paid">
+                                                    <input class="form-check-input" type="checkbox" value="1" checked
+                                                        id="form_is_paid">
                                                 </div>
                                                 <div class="small fw-bold text-dark"><i class="bi bi-info-circle me-1"></i>
                                                     Record payment to complete step</div>
@@ -287,7 +248,7 @@
                                                     value="<?= $nextPendingStep['stage_number'] ?>">
                                             </div>
 
-                                            <!-- Estimate Selector (ReadOnly) -->
+                                            <!-- Estimate Selector (Editable) -->
                                             <div class="col-md-6">
                                                 <?php
                                                 // Find active estimate for display
@@ -314,20 +275,30 @@
                                                         $activeEst = $estimates[0];
                                                 }
                                                 ?>
-                                                <label class="small text-muted mb-1">Linked Contract</label>
-                                                <div class="input-group input-group-sm">
-                                                    <span class="input-group-text bg-light border-0"><i
-                                                            class="bi bi-file-earmark-lock-fill text-success"></i></span>
-                                                    <input type="text"
-                                                        class="form-control bg-light border-0 fw-bold text-success"
-                                                        value="<?= $activeEst ? $activeEst['quote_reference'] . ' - ₹' . number_format($activeEst['project_cost'], 0) : 'No Contract Found' ?>"
-                                                        readonly>
-                                                    <input type="hidden" name="estimate_id" id="form_estimate_id"
-                                                        value="<?= $activeEst['id'] ?? '' ?>"
-                                                        data-amount="<?= $activeEst['project_cost'] ?? 0 ?>"
-                                                        data-booking="<?= $activeEst['booking_amount'] ?? 0 ?>"
-                                                        <?= $hasPayment ? '' : 'disabled' ?>>
-                                                </div>
+                                                <label class="small text-muted mb-1">Select Contract</label>
+                                                <select class="form-select form-select-sm border-success fw-bold" 
+                                                        name="estimate_id" 
+                                                        id="form_estimate_id" 
+                                                        <?= $hasPayment ? '' : 'disabled' ?>
+                                                        onchange="updatePaymentCalculation()">
+                                                    <?php if (!empty($estimates)): foreach ($estimates as $est): 
+                                                        // Filter out Booked and Snapshots from dropdown
+                                                        if (($est['status'] ?? '') === 'booked') continue;
+                                                        if (!empty($est['is_snapshot']) || ($est['status'] ?? '') === 'snapshot') continue;
+                                                        
+                                                        $gstPercent = (float)($est['gst_percentage'] ?? 18);
+                                                        $postGstValue = (float)$est['project_cost'] * (1 + $gstPercent / 100);
+                                                    ?>
+                                                        <option value="<?= $est['id'] ?>" 
+                                                                data-amount="<?= $est['project_cost'] ?>" 
+                                                                data-post-gst="<?= $postGstValue ?>"
+                                                                data-gst="<?= $gstPercent ?>"
+                                                                data-booking="<?= $est['booking_amount'] ?? 0 ?>" 
+                                                                <?= ($activeEst && $activeEst['id'] == $est['id']) ? 'selected' : '' ?>>
+                                                            <?= $est['quote_reference'] ?> - ₹<?= number_format($postGstValue, 0) ?> (incl. GST)
+                                                        </option>
+                                                    <?php endforeach; endif; ?>
+                                                </select>
                                             </div>
 
                                             <div class="col-md-6">
@@ -335,45 +306,123 @@
                                                 <input type="number" step="0.01"
                                                     class="form-control form-control-sm border-success fw-bold"
                                                     name="paid_amount" id="form_paid_amount" <?= $hasPayment ? '' : 'disabled' ?>
-                                                    value="<?= $nextPendingStep['paid_amount'] ?: $nextPendingStep['expected_amount'] ?>"
+                                                    value="<?= !empty($nextPendingStep['is_paid']) ? $nextPendingStep['paid_amount'] : $nextPendingStep['expected_amount'] ?>"
                                                     placeholder="Enter exact amount collected">
 
                                                 <div id="form_math_breakdown"
                                                     class="x-small mt-1 p-2 bg-white rounded shadow-sm border border-success border-opacity-25"
                                                     style="display: <?= (!empty($estimates)) ? 'block' : 'none' ?>;">
-                                                    <div class="d-flex justify-content-between text-muted">
-                                                        <span>Stage Base:</span>
+                                                    <?php 
+                                                    $stepPercent = (float)($nextPendingStep['payment_percentage'] ?? 0);
+                                                    $gstPercent = (float)($activeEst['gst_percentage'] ?? 18);
+                                                    $preGstCost = (float)($activeEst['project_cost'] ?? 0);
+                                                    $currentProjectCost = $preGstCost * (1 + $gstPercent / 100); // Post-GST value
+                                                    $currentPriceShare = ($currentProjectCost * $stepPercent) / 100;
+                                                    $carryForward = (float)($nextPendingStep['carry_forward_amount'] ?? 0);
+                                                    $bookingDeduction = (float)($nextPendingStep['booking_deduction'] ?? 0);
+                                                    $targetAmount = $currentPriceShare - $bookingDeduction + $carryForward;
+                                                    ?>
+
+                                                    <div class="fw-bold mb-2 text-dark" style="font-size: 0.7rem;">CALCULATION
+                                                        BREAKDOWN</div>
+
+                                                    <?php if ($stepPercent > 0): ?>
+                                                        <div class="d-flex justify-content-between text-muted mb-1">
+                                                            <span><?= $stepPercent ?>% Milestone Share:</span>
+                                                            <span
+                                                                class="fw-medium">₹<?= number_format($currentPriceShare, 0) ?></span>
+                                                        </div>
+                                                    <?php endif; ?>
+
+                                                    <?php if ($bookingDeduction > 0): ?>
+                                                        <div
+                                                            class="d-flex justify-content-between text-danger mb-1 pb-1 border-bottom">
+                                                            <span>Less: Booking Amount:</span>
+                                                            <span
+                                                                class="fw-bold">-₹<?= number_format($bookingDeduction, 0) ?></span>
+                                                        </div>
+                                                    <?php endif; ?>
+
+                                                    <?php if (abs($carryForward) > 1): ?>
+                                                        <div
+                                                            class="d-flex justify-content-between <?= $carryForward > 0 ? 'text-danger' : 'text-success' ?> fw-bold mb-1">
+                                                            <span>Balance from Previous Stages:</span>
+                                                            <span><?= $carryForward > 0 ? '+' : '-' ?>₹<?= number_format(abs($carryForward), 0) ?></span>
+                                                        </div>
+
+                                                        <?php if (!empty($nextPendingStep['adjustment_breakdown'])): ?>
+                                                            <div class="mb-1">
+                                                                <button class="btn btn-link btn-sm p-0 text-decoration-none text-muted"
+                                                                    type="button" data-bs-toggle="collapse"
+                                                                    data-bs-target="#form-breakdown-detail" aria-expanded="false"
+                                                                    style="font-size: 0.65rem;">
+                                                                    <i class="bi bi-chevron-right me-1"></i> View stage-wise split
+                                                                </button>
+                                                                <div class="collapse mt-1" id="form-breakdown-detail">
+                                                                    <div class="border rounded p-2 bg-light">
+                                                                        <?php foreach ($nextPendingStep['adjustment_breakdown'] as $adj): ?>
+                                                                            <div class="d-flex justify-content-between align-items-start mb-1 pb-1 border-bottom"
+                                                                                style="font-size: 0.6rem;">
+                                                                                <div class="flex-grow-1">
+                                                                                    <div class="fw-bold text-dark">
+                                                                                        <?= htmlspecialchars($adj['name']) ?>
+                                                                                    </div>
+                                                                                    <div class="text-muted">
+                                                                                        Required: ₹<?= number_format($adj['ideal'], 0) ?> |
+                                                                                        Collected: ₹<?= number_format($adj['paid'], 0) ?>
+                                                                                    </div>
+                                                                                </div>
+                                                                                <div class="text-end ms-2">
+                                                                                    <span class="badge bg-danger"
+                                                                                        style="font-size: 0.55rem;">-₹<?= number_format($adj['diff'], 0) ?></span>
+                                                                                </div>
+                                                                            </div>
+                                                                        <?php endforeach; ?>
+                                                                        <div class="d-flex justify-content-between fw-bold pt-1"
+                                                                            style="font-size: 0.6rem;">
+                                                                            <span>Total Deficit:</span>
+                                                                            <span
+                                                                                class="text-danger">₹<?= number_format(abs($carryForward), 0) ?></span>
+                                                                        </div>
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+                                                        <?php endif; ?>
+                                                    <?php endif; ?>
+
+                                                    <div class="d-flex justify-content-between fw-bold text-success border-top pt-1 mt-1"
+                                                        style="font-size: 0.75rem;">
+                                                        <span>Target Amount:</span>
                                                         <span
-                                                            id="form_base_display">₹<?= number_format($nextPendingStep['base_expected'] ?? 0, 0) ?></span>
-                                                    </div>
-                                                    <div id="form_adj_row"
-                                                        class="d-flex justify-content-between <?= ($nextPendingStep['adjustment_amount'] ?? 0) > 0 ? 'text-danger' : 'text-success' ?> fw-bold border-top mt-1 pt-1"
-                                                        style="display: <?= (abs($nextPendingStep['adjustment_amount'] ?? 0) > 1) ? 'flex' : 'none' ?> !important;">
-                                                        <span
-                                                            id="form_adj_label"><?= ($nextPendingStep['adjustment_amount'] ?? 0) > 0 ? 'Extra Addition:' : 'Adjustment:' ?></span>
-                                                        <span
-                                                            id="form_adj_display"><?= ($nextPendingStep['adjustment_amount'] ?? 0) > 0 ? '+' : '' ?>₹<?= number_format($nextPendingStep['adjustment_amount'] ?? 0, 0) ?></span>
+                                                            id="form_base_display">₹<?= number_format(max(0, $targetAmount), 0) ?></span>
                                                     </div>
                                                 </div>
 
                                                 <div id="form_full_collect_msg" class="x-small text-muted mt-1 px-1"
-                                                    style="display: <?= (empty($nextPendingStep['adjustment_amount']) || abs($nextPendingStep['adjustment_amount']) <= 1) ? 'block' : 'none' ?>;">
-                                                    Full collection for this milestone
+                                                    style="display: <?= (abs($carryForward) <= 1 && $bookingDeduction == 0) ? 'block' : 'none' ?>;">
+                                                    Standard milestone collection
                                                 </div>
                                             </div>
 
-                                            <div class="col-md-6" id="form_payment_date_wrapper"
-                                                style="display: <?= $nextPendingStep['is_paid'] ? 'block' : 'none' ?>;">
-                                                <label class="small text-muted mb-1">Date</label>
+
+                                            <div class="col-md-6">
+                                                <label class="small text-muted mb-1">Payment Date</label>
                                                 <input type="date" class="form-control form-control-sm" name="payment_date"
                                                     id="form_payment_date" <?= $hasPayment ? '' : 'disabled' ?>
-                                                    value="<?= $nextPendingStep['payment_date'] ?: date('Y-m-d') ?>">
+                                                    value="<?= $nextPendingStep['payment_date'] ?: date('Y-m-d') ?>"
+                                                    data-planned-date="<?= $nextPendingStep['rescheduled_date'] ?: $nextPendingStep['planned_date'] ?>">
+                                                <div id="payment_delay_indicator" class="x-small mt-1 text-danger fw-bold"
+                                                    style="display: none;">
+                                                    <i class="bi bi-exclamation-triangle-fill me-1"></i>Payment delayed
+                                                </div>
+                                                <input type="hidden" name="is_delayed" id="form_is_delayed" value="0">
                                             </div>
 
                                             <div class="col-md-6">
-                                                <label class="small text-muted mb-1">Payment Proof</label>
+                                                <label class="small text-muted mb-1">Payment Proof <span
+                                                        class="text-danger fw-bold">*</span></label>
                                                 <input type="file" name="payment_proof" id="form_payment_proof"
-                                                    class="form-control form-control-sm" <?= $hasPayment ? '' : 'disabled' ?>>
+                                                    class="form-control form-control-sm" <?= $hasPayment ? 'required' : 'disabled' ?>>
                                             </div>
                                         </div>
                                     </div>
@@ -515,65 +564,65 @@
                                             </td>
                                             <td>
                                                 <?php if ($t['payment_percentage'] > 0 || strpos($t['step_name'], 'Booking') !== false): ?>
-                                                        <?php if ($t['is_paid']): ?>
-                                                            <div class="small fw-bold text-success">
-                                                                Paid: ₹<?= number_format($t['expected_amount'], 2) ?>
+                                                    <?php if ($t['is_paid']): ?>
+                                                        <div class="small fw-bold text-success">
+                                                            Paid: ₹<?= number_format($t['expected_amount'], 2) ?>
+                                                        </div>
+                                                        <?php
+                                                        $base = $t['base_expected'] ?? 0;
+                                                        $paid = $t['expected_amount']; // For completed steps, expected=paid in Service
+                                                        $diff = $paid - $base;
+                                                        ?>
+                                                        <?php if ($base > 0): ?>
+                                                            <div class="text-muted" style="font-size: 0.65rem;">
+                                                                (Base: ₹<?= number_format($base, 0) ?>)
                                                             </div>
-                                                            <?php 
-                                                            $base = $t['base_expected'] ?? 0;
-                                                            $paid = $t['expected_amount']; // For completed steps, expected=paid in Service
-                                                            $diff = $paid - $base;
-                                                            ?>
-                                                            <?php if ($base > 0): ?>
-                                                                <div class="text-muted" style="font-size: 0.65rem;">
-                                                                    (Base: ₹<?= number_format($base, 0) ?>)
+                                                            <?php if ($diff < -1): ?>
+                                                                <div class="text-danger fw-bold" style="font-size: 0.65rem;">
+                                                                    Shortfall: ₹<?= number_format(abs($diff), 0) ?>
                                                                 </div>
-                                                                <?php if ($diff < -1): ?>
-                                                                    <div class="text-danger fw-bold" style="font-size: 0.65rem;">
-                                                                        Shortfall: ₹<?= number_format(abs($diff), 0) ?>
-                                                                    </div>
-                                                                <?php elseif ($diff > 1): ?>
-                                                                    <div class="text-success fw-bold" style="font-size: 0.65rem;">
-                                                                        Excess: ₹<?= number_format($diff, 0) ?>
-                                                                    </div>
-                                                                <?php endif; ?>
+                                                            <?php elseif ($diff > 1): ?>
+                                                                <div class="text-success fw-bold" style="font-size: 0.65rem;">
+                                                                    Excess: ₹<?= number_format($diff, 0) ?>
+                                                                </div>
                                                             <?php endif; ?>
+                                                        <?php endif; ?>
 
-                                                            <i class="bi bi-patch-check-fill ms-1 text-primary"
-                                                                title="Paid on <?= date('d M Y', strtotime($t['payment_date'])) ?>"></i>
-                                                            
-                                                            <?php
-                                                            $linkedEst = null;
-                                                            // Logic to find Estimate
-                                                            if (!empty($t['estimate_id'])) {
-                                                                 foreach ($estimates as $est) {
-                                                                     if ($est['id'] == $t['estimate_id']) {
-                                                                         $linkedEst = $est;
-                                                                         break;
-                                                                     }
-                                                                 }
-                                                            } elseif (strpos($t['step_name'], 'Booking') !== false) {
-                                                                // Fallback: Find the estimate marked as 'booked'
-                                                                foreach ($estimates as $est) {
-                                                                    if (strtolower($est['status']) === 'booked') {
-                                                                        $linkedEst = $est;
-                                                                        break;
-                                                                    }
+                                                        <i class="bi bi-patch-check-fill ms-1 text-primary"
+                                                            title="Paid on <?= date('d M Y', strtotime($t['payment_date'])) ?>"></i>
+
+                                                        <?php
+                                                        $linkedEst = null;
+                                                        // Logic to find Estimate
+                                                        if (!empty($t['estimate_id'])) {
+                                                            foreach ($estimates as $est) {
+                                                                if ($est['id'] == $t['estimate_id']) {
+                                                                    $linkedEst = $est;
+                                                                    break;
                                                                 }
                                                             }
+                                                        } elseif (strpos($t['step_name'], 'Booking') !== false) {
+                                                            // Fallback: Find the estimate marked as 'booked'
+                                                            foreach ($estimates as $est) {
+                                                                if (strtolower($est['status']) === 'booked') {
+                                                                    $linkedEst = $est;
+                                                                    break;
+                                                                }
+                                                            }
+                                                        }
 
-                                                            if ($linkedEst): ?>
-                                                                    <a href="<?= BASE_PATH ?>/estimates/view/<?= $linkedEst['token'] ?>"
-                                                                        target="_blank"
-                                                                        class="badge bg-white text-dark border ms-1 text-decoration-none"
-                                                                        style="font-size: 0.65rem;">
-                                                                        <i class="bi bi-file-earmark-text me-1"></i>
-                                                                        <?= $linkedEst['quote_reference'] ?>
-                                                                    </a>
-                                                                <?php endif; ?>
-                                                        <?php else: ?>
-                                                            <!-- Pending Step Logic -->
-                                                            <div class="small fw-bold text-dark">
+                                                        if ($linkedEst): ?>
+                                                            <a href="<?= BASE_PATH ?>/estimates/edit/<?= $linkedEst['token'] ?>"
+                                                                target="_blank"
+                                                                class="badge bg-white text-dark border ms-1 text-decoration-none"
+                                                                style="font-size: 0.65rem;">
+                                                                <i class="bi bi-file-earmark-text me-1"></i>
+                                                                <?= $linkedEst['quote_reference'] ?>
+                                                            </a>
+                                                        <?php endif; ?>
+                                                    <?php else: ?>
+                                                        <!-- Pending Step Logic -->
+                                                        <div class="small fw-bold text-dark">
                                                             ₹<?= number_format($t['expected_amount'], 2) ?>
                                                             <?php if (!empty($t['adjustment_amount']) && $t['adjustment_amount'] > 1): ?>
                                                                 <span class="text-danger ms-1"
@@ -584,8 +633,8 @@
                                                                     style="font-size: 0.75rem;">(-₹<?= number_format(abs($t['adjustment_amount']), 0) ?>
                                                                     Adj.)</span>
                                                             <?php endif; ?>
-                                                            </div>
-                                                        <?php endif; ?>
+                                                        </div>
+                                                    <?php endif; ?>
                                                     <?php if (!$t['is_paid'] && ($t['payment_percentage'] > 0 || strpos($t['step_name'], 'Booking') !== false)): ?>
                                                         <div class="text-muted" style="font-size: 0.65rem;">
                                                             (Base:
@@ -723,111 +772,85 @@
     </div>
 </div>
 <!-- Reschedule Modal -->
-<div class="modal fade" id="rescheduleModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content border-0 shadow-lg">
-            <div class="modal-header bg-primary text-white">
-                <h6 class="modal-title fw-bold"><i class="bi bi-calendar-range me-2"></i>Reschedule Step</h6>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body p-4">
-                <form id="formReschedule">
-                    <p class="text-muted small mb-3">Change the planned date for
-                        <strong><?= $nextPendingStep['step_name'] ?? 'this step' ?></strong>. Future steps will
-                        shift automatically.
-                    </p>
+<?php if ($nextPendingStep): ?>
+    <div class="modal fade" id="rescheduleModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg">
+                <div class="modal-header bg-primary text-white">
+                    <h6 class="modal-title fw-bold"><i class="bi bi-calendar-range me-2"></i>Reschedule Step</h6>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <form id="formReschedule">
+                        <p class="text-muted small mb-3">Change the planned date for
+                            <strong><?= $nextPendingStep['step_name'] ?? 'this step' ?></strong>. Future steps will
+                            shift automatically.
+                        </p>
 
-                    <div class="mb-3">
-                        <label class="form-label small fw-bold">New Date</label>
-                        <input type="date" class="form-control" name="date" required
-                            value="<?= $nextPendingStep['rescheduled_date'] ?: $nextPendingStep['planned_date'] ?>">
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label small fw-bold">Reason for Change</label>
-                        <textarea class="form-control" name="delay_comments" rows="3"
-                            placeholder="Why is this date changing?" required></textarea>
-                    </div>
-                    <input type="hidden" name="status" value="reschedule">
-                    <input type="hidden" name="id" value="<?= $nextPendingStep['id'] ?>">
-                    <input type="hidden" name="cascade" value="1">
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">New Date</label>
+                            <input type="date" class="form-control" name="date" required
+                                value="<?= ($nextPendingStep['rescheduled_date'] ?? $nextPendingStep['planned_date']) ?? '' ?>">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">Reason for Change</label>
+                            <textarea class="form-control" name="delay_comments" rows="3"
+                                placeholder="Why is this date changing?" required></textarea>
+                        </div>
+                        <input type="hidden" name="status" value="reschedule">
+                        <input type="hidden" name="id" value="<?= $nextPendingStep['id'] ?>">
+                        <input type="hidden" name="cascade" value="1">
 
-                    <div class="d-flex justify-content-end">
-                        <button type="button" class="btn btn-light me-2" data-bs-dismiss="modal">Cancel</button>
-                        <button type="submit" class="btn btn-primary fw-bold">Confirm Reschedule</button>
-                    </div>
-                </form>
+                        <div class="d-flex justify-content-end">
+                            <button type="button" class="btn btn-light me-2" data-bs-dismiss="modal">Cancel</button>
+                            <button type="submit" class="btn btn-primary fw-bold">Confirm Reschedule</button>
+                        </div>
+                    </form>
+                </div>
             </div>
         </div>
     </div>
-</div>
+<?php endif; ?>
 
 <!-- Skip Modal -->
-<div class="modal fade" id="skipModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content border-0 shadow-lg">
-            <div class="modal-header bg-danger text-white">
-                <h6 class="modal-title fw-bold"><i class="bi bi-slash-circle me-2"></i>Skip Step</h6>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body p-4">
-                <form id="formSkip">
-                    <p class="text-danger small mb-3 bg-danger-subtle p-2 rounded">
-                        <i class="bi bi-exclamation-triangle me-1"></i> Warning: Using 'Skip' means this task will
-                        not be tracked or completed.
-                    </p>
+<?php if ($nextPendingStep): ?>
+    <div class="modal fade" id="skipModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg">
+                <div class="modal-header bg-danger text-white">
+                    <h6 class="modal-title fw-bold"><i class="bi bi-slash-circle me-2"></i>Skip Step</h6>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <form id="formSkip">
+                        <p class="text-danger small mb-3 bg-danger-subtle p-2 rounded">
+                            <i class="bi bi-exclamation-triangle me-1"></i> Warning: Using 'Skip' means this task will
+                            not be tracked or completed.
+                        </p>
 
-                    <div class="mb-3">
-                        <label class="form-label small fw-bold">Reason for Skipping</label>
-                        <textarea class="form-control" name="delay_comments" rows="3"
-                            placeholder="Why is this step being skipped?" required></textarea>
-                    </div>
-                    <input type="hidden" name="status" value="skipped">
-                    <input type="hidden" name="id" value="<?= $nextPendingStep['id'] ?>">
-                    <input type="hidden" name="date"
-                        value="<?= $nextPendingStep['rescheduled_date'] ?: $nextPendingStep['planned_date'] ?>">
-                    <input type="hidden" name="cascade" value="1">
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">Reason for Skipping</label>
+                            <textarea class="form-control" name="delay_comments" rows="3"
+                                placeholder="Why is this step being skipped?" required></textarea>
+                        </div>
+                        <input type="hidden" name="status" value="skipped">
+                        <input type="hidden" name="id" value="<?= $nextPendingStep['id'] ?>">
+                        <input type="hidden" name="date"
+                            value="<?= ($nextPendingStep['rescheduled_date'] ?? $nextPendingStep['planned_date']) ?? '' ?>">
+                        <input type="hidden" name="cascade" value="1">
 
-                    <div class="d-flex justify-content-end">
-                        <button type="button" class="btn btn-light me-2" data-bs-dismiss="modal">Cancel</button>
-                        <button type="submit" class="btn btn-danger fw-bold">Confirm Skip</button>
-                    </div>
-                </form>
+                        <div class="d-flex justify-content-end">
+                            <button type="button" class="btn btn-light me-2" data-bs-dismiss="modal">Cancel</button>
+                            <button type="submit" class="btn btn-danger fw-bold">Confirm Skip</button>
+                        </div>
+                    </form>
+                </div>
             </div>
         </div>
     </div>
-</div>
+<?php endif; ?>
 <script src="<?= BASE_PATH ?>/public/assets/js/sales/projects/timeline.js?v=<?= time() ?>"></script>
 <script>
-    document.addEventListener('change', function (e) {
-        if (e.target && e.target.id === 'chk_complete_step') {
-            const isCompleted = e.target.checked;
-            const statusCard = document.getElementById('status_card');
-            const lbl = document.getElementById('lbl_complete_step');
-
-            if (statusCard) {
-                statusCard.style.setProperty('background-color', isCompleted ? '#d1e7dd' : '#f8f9fa', 'important'); // Light Green
-                statusCard.style.setProperty('border-color', isCompleted ? '#badbcc' : '#dee2e6', 'important');
-
-                // Force text styles for contrast
-                const allText = statusCard.querySelectorAll('h6, label, i, div');
-                allText.forEach(el => {
-                    if (isCompleted) {
-                        el.style.color = '#0f5132'; // Dark Green Text
-                        el.classList.remove('text-muted', 'text-dark');
-                    } else {
-                        el.style.color = ''; // Reset
-                        if (el.classList.contains('bi')) el.classList.add('text-muted');
-                        else el.classList.add('text-dark');
-                    }
-                });
-            }
-            if (lbl) {
-                lbl.innerText = isCompleted ? "Completed" : "In Progress";
-            }
-        }
-    });
-
-    // Inline Submit Handler
     window.handleTimelineUpdate = function (form) {
         const btn = document.getElementById("form_submit_btn");
         const chk = document.getElementById('chk_complete_step');
@@ -838,13 +861,25 @@
         }
 
         const fd = new FormData(form);
-        const isPayment = fd.get('is_payment_step') === '1';
+        const paymentSection = document.getElementById('payment_form_section');
+        const isPaymentVisible = paymentSection && paymentSection.style.display !== 'none';
+        const isPaidHidden = document.getElementById('form_is_paid_hidden');
 
-        if (isPayment) {
+        if (isPaymentVisible) {
+            const proof = document.getElementById('form_payment_proof');
+            if (proof && (!proof.files || proof.files.length === 0)) {
+                alert("Please upload payment proof to continue.");
+                if (btn) { btn.disabled = false; btn.innerHTML = 'Save Update'; }
+                return false;
+            }
             fd.set('status', 'completed');
             fd.set('is_paid', '1');
-        } else if (chk && chk.checked) {
-            fd.set('status', 'completed');
+        } else {
+            // Ensure is_paid is 0 if it's not a payment step update
+            fd.set('is_paid', '0');
+            if (chk && chk.checked) {
+                fd.set('status', 'completed');
+            }
         }
 
         fetch('<?= BASE_PATH ?>/estimates/update-timeline-date', {

@@ -1,19 +1,19 @@
-<div class="pagetitle">
-    <h1>Employee Master</h1>
-    <nav>
-        <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="<?= BASE_PATH . '/dashboard' ?>">Dashboard</a></li>
-            <li class="breadcrumb-item active">Employee Master</li>
-        </ol>
-    </nav>
-</div>
+<?php
+$breadcrumb = [
+    'title' => 'Employee Master',
+    'items' => [['label' => 'Employee Master']]
+];
+include __DIR__ . '/../components/breadcrumb.php';
+?>
 
 <ul class="nav nav-tabs mb-3" id="employeeTabs" role="tablist">
     <li class="nav-item" role="presentation">
-        <button class="nav-link active" id="active-tab" data-bs-toggle="tab" type="button" role="tab" onclick="switchTab('Active')">Active</button>
+        <button class="nav-link active" id="active-tab" data-bs-toggle="tab" type="button" role="tab"
+            onclick="switchTab('Active')">Active</button>
     </li>
     <li class="nav-item" role="presentation">
-        <button class="nav-link" id="inactive-tab" data-bs-toggle="tab" type="button" role="tab" onclick="switchTab('Inactive')">Inactive</button>
+        <button class="nav-link" id="inactive-tab" data-bs-toggle="tab" type="button" role="tab"
+            onclick="switchTab('Inactive')">Inactive</button>
     </li>
 </ul>
 
@@ -121,7 +121,7 @@ include __DIR__ . '/../components/advanced-table.php';
         }
     }
 
-    document.addEventListener('DOMContentLoaded', function() {
+    document.addEventListener('DOMContentLoaded', function () {
         const cityFilter = document.getElementById('filter_city_id');
         const branchFilter = document.getElementById('filter_branch_id');
 
@@ -129,7 +129,7 @@ include __DIR__ . '/../components/advanced-table.php';
             // Keep original options to restore them
             const allBranches = Array.from(branchFilter.options);
 
-            cityFilter.addEventListener('change', function() {
+            cityFilter.addEventListener('change', function () {
                 const selectedCityId = this.value;
 
                 // Clear current options

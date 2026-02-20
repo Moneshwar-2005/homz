@@ -119,7 +119,7 @@ function renderEstimatesTable(estimates, containerId, status) {
 }
 
 function getActionButtons(estimate, status) {
-  let buttons = `<a href="${window.BASE_PATH}/estimates/view/${estimate.token}" class="btn btn-sm btn-outline-primary" target="_blank">
+  let buttons = `<a href="${window.BASE_PATH}/estimates/edit/${estimate.token}" class="btn btn-sm btn-outline-primary" target="_blank">
         <i class="bi bi-eye"></i> View
     </a>`;
 

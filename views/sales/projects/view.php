@@ -15,23 +15,31 @@ $currentEstimate = current(array_filter($estimates, fn($e) => !empty($e['is_curr
 $totalBudget = $currentEstimate ? (float) $currentEstimate['project_cost'] : 0;
 ?>
 
-<div class="pagetitle mb-4">
-    <h1>Project Details</h1>
-    <nav>
-        <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="<?= BASE_PATH . '/dashboard' ?>">Dashboard</a></li>
-            <li class="breadcrumb-item"><a href="<?= BASE_PATH . '/projects' ?>">Projects</a></li>
-            <li class="breadcrumb-item active"><?= $project['name'] ?></li>
-        </ol>
-    </nav>
-</div>
+<?php
+$breadcrumb = [
+    'title' => 'Project Details',
+    'items' => [
+        ['label' => 'Projects', 'link' => BASE_PATH . '/projects'],
+        ['label' => $project['name']]
+    ],
+    'buttons' => [
+        [
+            'label' => 'Edit Project',
+            'icon' => 'bi bi-pencil',
+            'onclick' => "editProject('" . $project['token'] . "')",
+            'class' => 'btn-action'
+        ]
+    ]
+];
+include __DIR__ . '/../../components/breadcrumb.php';
+?>
 
 <section class="section dashboard">
     <div class="row g-4">
 
         <!-- Left Sidebar (Header + Nav + Roadmap + Info) -->
-        <div class="col-lg-3">
-            <div class="card border-0 shadow-sm " style="top: 20px; z-index: 9;">
+        <div class="col-lg-2">
+            <div class="card border-0 shadow-sm " style="z-index: 9;">
                 <div class="card-body p-4">
 
                     <!-- Project Header Section -->
@@ -108,6 +116,7 @@ $totalBudget = $currentEstimate ? (float) $currentEstimate['project_cost'] : 0;
                                 <span><i class="bi bi-folder2-open me-2"></i> Documents</span>
                             </button>
                         <?php endif; ?>
+
                     </div>
 
                     <?php if ($isBooked): ?>
@@ -139,7 +148,8 @@ $totalBudget = $currentEstimate ? (float) $currentEstimate['project_cost'] : 0;
                                 }
                             if (!$sidebarEst && !empty($estimates))
                                 $sidebarEst = $estimates[0];
-                            $sidebarProjectValue = $sidebarEst ? (float) $sidebarEst['project_cost'] : 0;
+                            $sidebarGst = (float) ($sidebarEst['gst_percentage'] ?? 18);
+                            $sidebarProjectValue = ($sidebarEst ? (float) $sidebarEst['project_cost'] : 0) * (1 + $sidebarGst / 100);
                             $sidebarBalance = $sidebarProjectValue - $sidebarTotalPaid;
                             $sidebarProgress = $sidebarProjectValue > 0 ? ($sidebarTotalPaid / $sidebarProjectValue) * 100 : 0;
                             ?>
@@ -147,7 +157,7 @@ $totalBudget = $currentEstimate ? (float) $currentEstimate['project_cost'] : 0;
                             <div class="p-3 bg-light rounded-3 mb-4">
                                 <div class="mb-3">
                                     <div class="d-flex justify-content-between mb-1">
-                                        <span class="text-muted small">Total Project Value</span>
+                                        <span class="text-muted small">Total Contract Value</span>
                                     </div>
                                     <div class="h5 fw-bold text-dark">₹<?= number_format($sidebarProjectValue, 0) ?></div>
                                 </div>
@@ -226,29 +236,78 @@ $totalBudget = $currentEstimate ? (float) $currentEstimate['project_cost'] : 0;
                     <hr class="text-muted opacity-25 my-4">
 
                     <!-- Property Details -->
+                    <!-- Detailed Overview -->
                     <div class="mb-4">
-                        <h6 class="text-uppercase text-muted fw-bold small mb-3 letter-spacing-1">Overview</h6>
-                        <div class="mb-2 text-muted x-small">
-                            <i class="bi bi-house-door me-1"></i> <?= ucfirst($project['project_type'] ?? '') ?> •
-                            <?= ucfirst($project['house_type']) ?> (<?= $project['bhk_type'] ?>)
+                        <h6 class="text-uppercase text-muted fw-bold small mb-3 letter-spacing-1">Client & Project
+                            Details</h6>
+
+                        <!-- Contact -->
+                        <div class="mb-3">
+                            <div class="d-flex align-items-center text-dark small fw-medium mb-1">
+                                <i class="bi bi-envelope me-2 text-muted"></i>
+                                <span class="text-truncate"><?= $project['email'] ?: '-' ?></span>
+                            </div>
+                            <div class="d-flex align-items-center text-dark small fw-medium mb-1">
+                                <i class="bi bi-telephone me-2 text-muted"></i>
+                                <span><?= $project['contact_no'] ?: '-' ?></span>
+                            </div>
+                            <?php if (!empty($project['alternate_no'])): ?>
+                                <div class="d-flex align-items-center text-dark small fw-medium">
+                                    <i class="bi bi-telephone-plus me-2 text-muted"></i>
+                                    <span><?= $project['alternate_no'] ?></span>
+                                </div>
+                            <?php endif; ?>
                         </div>
-                        <div class="mb-2 text-muted x-small">
-                            <i class="bi bi-calendar-check me-1"></i> Booking:
-                            <?= ($project['booking_date'] && $project['booking_date'] !== '0000-00-00') ? date('d M Y', strtotime($project['booking_date'])) : '-' ?>
+
+                        <hr class="border-secondary border-dashed opacity-25 my-3">
+
+                        <!-- Property Specs -->
+                        <div class="mb-3">
+                            <div class="row g-2">
+                                <div class="col-6">
+                                    <span class="d-block text-secondary x-small text-uppercase fw-bold">Type</span>
+                                    <span
+                                        class="text-dark small fw-medium"><?= ucfirst($project['house_type'] ?: '-') ?></span>
+                                </div>
+                                <div class="col-6">
+                                    <span class="d-block text-secondary x-small text-uppercase fw-bold">BHK</span>
+                                    <span class="text-dark small fw-medium"><?= $project['bhk_type'] ?: '-' ?></span>
+                                </div>
+                                <div class="col-6">
+                                    <span class="d-block text-secondary x-small text-uppercase fw-bold">Floors</span>
+                                    <span class="text-dark small fw-medium"><?= $project['floors'] ?: '-' ?></span>
+                                </div>
+                                <div class="col-6">
+                                    <span class="d-block text-secondary x-small text-uppercase fw-bold">Flat No</span>
+                                    <span class="text-dark small fw-medium"><?= $project['flat_no'] ?: '-' ?></span>
+                                </div>
+                            </div>
                         </div>
+
+                        <hr class="border-secondary border-dashed opacity-25 my-3">
+
+                        <!-- Address -->
                         <div>
-                            <span class="d-block text-muted small mb-1">Address</span>
-                            <span class="d-block text-dark small fw-medium text-break">
+                            <span class="d-block text-secondary x-small text-uppercase fw-bold mb-1">Project
+                                Address</span>
+                            <span class="d-block text-dark small fw-medium text-break lh-sm">
                                 <?= $project['project_address'] ?: 'No address provided' ?>
                             </span>
                         </div>
+
+                        <?php if ($project['lead_source']): ?>
+                            <div class="mt-3">
+                                <span class="d-block text-secondary x-small text-uppercase fw-bold mb-1">Source</span>
+                                <span class="badge bg-light text-dark border"><?= $project['lead_source'] ?></span>
+                            </div>
+                        <?php endif; ?>
                     </div>
 
                 </div>
             </div>
         </div>
         <!-- Right Content Area -->
-        <div class="col-lg-9">
+        <div class="col-lg-10">
             <div class="card border-0 shadow-sm" style="min-height: calc(100vh);">
                 <div class="card-body p-4">
                     <div class="tab-content" id="v-pills-tabContent">
@@ -267,6 +326,7 @@ $totalBudget = $currentEstimate ? (float) $currentEstimate['project_cost'] : 0;
                                 <?php include __DIR__ . '/partials/documents.php'; ?>
                             </div>
                         <?php endif; ?>
+
                     </div>
                 </div>
 
@@ -328,4 +388,5 @@ $totalBudget = $currentEstimate ? (float) $currentEstimate['project_cost'] : 0;
 <?php
 include __DIR__ . '/partials/modals/assign_team.php';
 include __DIR__ . '/partials/modals/add_receipt.php';
+include __DIR__ . '/partials/modals/edit_project.php';
 ?>

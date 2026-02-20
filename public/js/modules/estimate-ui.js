@@ -348,6 +348,57 @@ function generateRoomSummary() {
   container.innerHTML = html;
 }
 
+
+window.goToRoom = function (roomName, floorId) {
+  const roomsLink = document.querySelector('[data-target="step1_rooms"]');
+  if (roomsLink) roomsLink.click();
+
+  setTimeout(() => {
+    const sectionDiv = document.getElementById('step1_rooms');
+    if (!sectionDiv) return;
+
+    const floorContainer = sectionDiv.querySelector(`.floor-container[data-floor-id="${floorId}"]`);
+
+    if (floorContainer) {
+      const roomInputs = floorContainer.querySelectorAll('.room-name');
+      for (let input of roomInputs) {
+        if (input.value === roomName) {
+          const roomCard = input.closest('.room-card');
+          if (roomCard) {
+            roomCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            const accordionBtn = roomCard.querySelector('.accordion-button');
+            if (accordionBtn && accordionBtn.classList.contains('collapsed')) {
+              accordionBtn.click();
+            }
+            roomCard.classList.add('active');
+            setTimeout(() => roomCard.classList.remove('active'), 2000);
+          }
+          return;
+        }
+      }
+    }
+  }, 100);
+};
+
+window.goToSection = function (sectionId, floorId) {
+  const link = document.querySelector(`[data-target="${sectionId}"]`);
+  if (link) link.click();
+
+  setTimeout(() => {
+    const sectionDiv = document.getElementById(sectionId);
+    if (!sectionDiv) return;
+
+    const floorContainer = sectionDiv.querySelector(`.floor-container[data-floor-id="${floorId}"]`);
+    if (floorContainer) {
+      floorContainer.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      // Highlight effect
+      floorContainer.style.transition = 'box-shadow 0.5s';
+      floorContainer.style.boxShadow = '0 0 0 4px rgba(13, 110, 253, 0.25)';
+      setTimeout(() => { floorContainer.style.boxShadow = ''; }, 2000);
+    }
+  }, 100);
+};
+
 function generateEstimateSummary() {
   const summaryContainer = document.getElementById('estimateSummaryContainer');
   const costContainer = document.getElementById('estimatesCostContainer');
@@ -382,9 +433,17 @@ function generateEstimateSummary() {
       if (productDataStr) {
         try {
           const data = JSON.parse(productDataStr);
-          roomActual += parseFloat(data.actual_price || data.rate * data.area || 0);
-          roomOffer += parseFloat(data.offer_price || data.discounted_rate * data.area || 0);
-          itemCount++;
+          const isRemoved = (data.scope === 'removed');
+          const isClientScope = (data.scope === 'client');
+          const isComp = (data.category === 'complimentary');
+
+          if (!isRemoved) {
+            itemCount++;
+            if (!isClientScope && !isComp) {
+              roomActual += parseFloat(data.actual_price || data.rate * data.area || 0);
+              roomOffer += parseFloat(data.offer_price || data.discounted_rate * data.area || 0);
+            }
+          }
         } catch (e) {
           console.error("Error parsing product data in summary:", e);
         }
@@ -413,8 +472,10 @@ function generateEstimateSummary() {
       if (productDataStr) {
         try {
           const data = JSON.parse(productDataStr);
-          hardwareActual += parseFloat(data.actual_price || data.rate * data.area || 0);
-          hardwareOffer += parseFloat(data.offer_price || data.discounted_rate * data.area || 0);
+          if (data.scope !== 'removed' && data.scope !== 'client' && data.category !== 'complimentary') {
+            hardwareActual += parseFloat(data.actual_price || data.rate * data.area || 0);
+            hardwareOffer += parseFloat(data.offer_price || data.discounted_rate * data.area || 0);
+          }
         } catch (e) { }
       }
     });
@@ -440,8 +501,10 @@ function generateEstimateSummary() {
       if (productDataStr) {
         try {
           const data = JSON.parse(productDataStr);
-          servicesActual += parseFloat(data.actual_price || data.rate * data.area || 0);
-          servicesOffer += parseFloat(data.offer_price || data.discounted_rate * data.area || 0);
+          if (data.scope !== 'removed' && data.scope !== 'client' && data.category !== 'complimentary') {
+            servicesActual += parseFloat(data.actual_price || data.rate * data.area || 0);
+            servicesOffer += parseFloat(data.offer_price || data.discounted_rate * data.area || 0);
+          }
         } catch (e) { }
       }
     });
@@ -471,13 +534,32 @@ function generateEstimateSummary() {
   const curNoOfFloors = parseInt(est.no_of_floors || document.getElementById('no_of_floors')?.value) || 1;
   const curExpiryDate = formatDateForInput(est.expiry_date || document.getElementById('expiry_date')?.value);
 
-  // Configuration from DB
-  const addDiscPct = parseFloat(est.additional_discount || 0);
-  const specDiscPct = parseFloat(est.special_discount || 0);
-  const branchDiscPct = parseFloat(est.branch_additional_discount || 0);
-  const rmDiscPct = parseFloat(est.rm_additional_discount || 0);
-  const festiveDiscPct = parseFloat(est.festive_discount || 0);
-  const gstPct = parseFloat(est.gst_percentage || 18);
+  // Configuration from DOM (Prefer current UI state over initial data)
+  let addDiscPct = parseFloat(document.getElementById('additional_discount')?.value || est.additional_discount || 0);
+  let specDiscPct = parseFloat(document.getElementById('special_discount')?.value || est.special_discount || 0);
+  let branchDiscPct = parseFloat(document.getElementById('branch_additional_discount')?.value || est.branch_additional_discount || 0);
+  let rmDiscPct = parseFloat(document.getElementById('rm_additional_discount')?.value || est.rm_additional_discount || 0);
+  let festiveDiscPct = parseFloat(document.getElementById('festive_discount')?.value || est.festive_discount || 0);
+  const gstPct = parseFloat(document.getElementById('gst_percentage')?.value || est.gst_percentage || 18);
+
+  // Business Rule Compliance (Frontend Sync with Backend)
+  const markValue = 600000;
+  if (totalOffer < markValue) {
+    addDiscPct = 0; specDiscPct = 0; branchDiscPct = 0; rmDiscPct = 0; festiveDiscPct = 0;
+  } else {
+    // Default min 5% if above mark
+    if (addDiscPct < 5) addDiscPct = 5;
+
+    // Secondary Check: Do these combined discounts push us below the mark?
+    const p1_temp = addDiscPct + branchDiscPct + rmDiscPct;
+    const afterP1_temp = totalOffer - (totalOffer * (p1_temp / 100));
+    const afterSpec_temp = afterP1_temp - (afterP1_temp * (specDiscPct / 100));
+    const preGst_temp = afterSpec_temp - (afterSpec_temp * (festiveDiscPct / 100));
+
+    if (preGst_temp < markValue) {
+      addDiscPct = 0; specDiscPct = 0; branchDiscPct = 0; rmDiscPct = 0; festiveDiscPct = 0;
+    }
+  }
 
   // Calculation Logic (Simplified version for preview)
   const combinedDiscPct = addDiscPct + branchDiscPct + rmDiscPct;
@@ -488,7 +570,17 @@ function generateEstimateSummary() {
   const afterSpecDisc = afterMainDisc - specDiscVal;
 
   const festiveDiscVal = afterSpecDisc * (festiveDiscPct / 100);
-  const finalBeforeGst = afterSpecDisc - festiveDiscVal;
+  // Cashback Deduction (from window.PROJECT_COMPLIMENTARIES_DETAILS)
+  let totalCashback = 0;
+  if (window.PROJECT_COMPLIMENTARIES_DETAILS) {
+    window.PROJECT_COMPLIMENTARIES_DETAILS.forEach(comp => {
+      if (comp.apply_cash_discount && comp.cash_discount) {
+        totalCashback += parseFloat(comp.cash_discount);
+      }
+    });
+  }
+
+  const finalBeforeGst = Math.max(0, afterSpecDisc - festiveDiscVal - totalCashback);
 
   const gstVal = (finalBeforeGst * gstPct) / 100;
   const totalProjectCost = finalBeforeGst + gstVal;
@@ -498,6 +590,12 @@ function generateEstimateSummary() {
   // RENDER 1: GENERAL SUMMARY (Itemized + Totals)
   if (summaryContainer) {
     summaryContainer.innerHTML = `
+        <style>
+            .summary-table-row:hover > td { 
+                background-color: #e9ecef !important; 
+                transition: background-color 0.2s;
+            }
+        </style>
         <div class="row">
             <div class="col-12">
                 <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-5">
@@ -530,7 +628,7 @@ function generateEstimateSummary() {
       floor.rooms.forEach(room => {
         const disc = room.actual > 0 ? Math.round(((room.actual - room.offer) / room.actual) * 100) : 0;
         html += `
-                                                <tr>
+                                                <tr class="summary-table-row" onclick="window.goToRoom('${room.name.replace(/'/g, "\\'")}', '${floorId}')" style="cursor: pointer;">
                                                     <td class="ps-4 fw-medium text-dark">${room.name}</td>
                                                     <td class="text-end text-muted">₹${format(room.actual)}</td>
                                                     <td class="text-center"><span class="badge bg-light text-success border border-success border-opacity-25">${disc}%</span></td>
@@ -542,7 +640,7 @@ function generateEstimateSummary() {
       // Hardware
       if (floor.hardwareActual > 0) {
         html += `
-                                                <tr>
+                                                <tr class="summary-table-row" onclick="window.goToSection('step2_hardware', '${floorId}')" style="cursor: pointer;">
                                                     <td class="ps-4 text-secondary">Hardware</td>
                                                     <td class="text-end text-muted">₹${format(floor.hardwareActual)}</td>
                                                     <td class="text-center">-</td>
@@ -554,7 +652,7 @@ function generateEstimateSummary() {
       // Services
       if (floor.servicesActual > 0) {
         html += `
-                                                <tr>
+                                                <tr class="summary-table-row" onclick="window.goToSection('step3_services', '${floorId}')" style="cursor: pointer;">
                                                     <td class="ps-4 text-secondary">Services</td>
                                                     <td class="text-end text-muted">₹${format(floor.servicesActual)}</td>
                                                     <td class="text-center">-</td>
@@ -584,18 +682,38 @@ function generateEstimateSummary() {
                         <div class="row">
                             <div class="col-md-6 border-end">
                                 <h6 class="text-uppercase text-muted small fw-bold mb-3">Cost Breakdown</h6>
+                                
                                 <div class="d-flex justify-content-between mb-2">
-                                    <span class="text-muted">Total Gross Amt</span>
+                                    <span class="text-muted">Total Gross Amt (Items Only)</span>
                                     <span class="fw-bold">₹${format(totalOffer)}</span>
                                 </div>
-                            
-                                <div class="d-flex justify-content-between mb-1 small">
-                                    <span class="text-muted">Total Discounts (${(combinedDiscPct + specDiscPct + festiveDiscPct).toFixed(1)}%)</span>
-                                    <span class="text-danger">(-₹${format(mainDiscVal + specDiscVal + festiveDiscVal)})</span>
-                                </div>
 
-                                <div class="d-flex justify-content-between mb-2 mt-3 pt-3 border-top">
-                                    <span class="fw-bold">Net Before Tax</span>
+                                ${combinedDiscPct > 0 ? `
+                                <div class="d-flex justify-content-between mb-1 small text-danger">
+                                    <span>Additional Discount (${combinedDiscPct.toFixed(1)}%)</span>
+                                    <span>-₹${format(mainDiscVal)}</span>
+                                </div>` : ''}
+
+                                ${specDiscPct > 0 ? `
+                                <div class="d-flex justify-content-between mb-1 small text-danger">
+                                    <span>Special Discount (${specDiscPct.toFixed(1)}%)</span>
+                                    <span>-₹${format(specDiscVal)}</span>
+                                </div>` : ''}
+
+                                ${festiveDiscPct > 0 ? `
+                                <div class="d-flex justify-content-between mb-1 small text-danger">
+                                    <span>Festive Discount (${festiveDiscPct.toFixed(1)}%)</span>
+                                    <span>-₹${format(festiveDiscVal)}</span>
+                                </div>` : ''}
+                            
+                                ${totalCashback > 0 ? `
+                                <div class="d-flex justify-content-between mb-1 small text-danger">
+                                    <span>Cashback Applied</span>
+                                    <span>-₹${format(totalCashback)}</span>
+                                </div>` : ''}
+
+                                <div class="d-flex justify-content-between mb-2 mt-2 pt-2 border-top">
+                                    <span class="fw-bold">Final Cost (Before Tax)</span>
                                     <span class="fw-bold">₹${format(finalBeforeGst)}</span>
                                 </div>
                                 <div class="d-flex justify-content-between mb-3 pb-3 border-bottom">
@@ -604,16 +722,28 @@ function generateEstimateSummary() {
                                 </div>
                             </div>
                             <div class="col-md-6 d-flex flex-column justify-content-center ps-md-5">
-                                 <div class="text-end mb-4">
-                                    <small class="text-muted d-block mb-1">Total Project Cost</small>
-                                    <h2 class="m-0 fw-bold text-success display-6">₹${format(totalProjectCost)}</h2>
-                                    <small class="text-muted">Incl. Taxes</small>
+                                <div class="mb-4">
+                                     <div class="d-flex justify-content-between align-items-end mb-2">
+                                        <div class="text-start">
+                                            <span class="badge bg-success bg-opacity-10 text-success rounded-pill px-3 py-2 mb-2 border border-success border-opacity-25">
+                                                <i class="bi bi-shield-check me-1"></i> ${est.status === 'registered' ? 'Registered' : 'Draft Mode'}
+                                            </span>
+                                            <div class="text-muted small"><i class="bi bi-cloud-check-fill me-1"></i> <span id="syncStatusText">System Synced</span></div>
+                                        </div>
+                                        <div class="text-end">
+                                            <small class="text-muted d-block mb-1">Total Project Cost</small>
+                                            <h2 class="m-0 fw-bold text-dark h3">₹${format(totalProjectCost)}</h2>
+                                        </div>
+                                     </div>
                                 </div>
                                 <div class="d-grid gap-2">
-                                     <button class="btn btn-dark py-2 fw-bold rounded-3 shadow-sm" onclick="handleFinalSubmit(false)">
-                                        <i class="bi bi-cloud-arrow-up-fill me-2"></i> Save & Confirm
+                                     <button class="btn btn-primary py-3 fw-bold rounded-4 shadow-sm border-0 transition-all hover-lift" 
+                                        onclick="handleFinalSubmit(false)" style="background: linear-gradient(135deg, #0d6efd 0%, #0a58ca 100%);">
+                                        <i class="bi bi-send-check-fill me-2"></i> Verify & Publish Quote
                                      </button>
-
+                                     <div class="text-center mt-2">
+                                        <small class="text-muted" style="font-size: 0.7rem;">Clicking will freeze this version and notify relevant stakeholders.</small>
+                                     </div>
                                 </div>
                             </div>
                         </div>
@@ -626,147 +756,207 @@ function generateEstimateSummary() {
 
   if (costContainer) {
     // Logic for Complimentaries (Automatic Calculation)
+    // Logic for Complimentaries (Actual Selections + Threshold Fallback)
+    let selectedComps = window.PROJECT_COMPLIMENTARIES_DETAILS || [];
     let complimentaryText = "Not eligible for specific offers.";
-    let cashDiscountValue = 0;
 
-    // Logic: Based on Net Before Tax (finalBeforeGst)
-    if (finalBeforeGst >= 2000000) {
-      complimentaryText = "Queen & King Size Cots with Hydraulic Lift-Up and Matt Finish Laminate <span class='fw-bold text-dark'>OR</span> ₹40,000 Cash Discount";
-      cashDiscountValue = 40000;
-    } else if (finalBeforeGst >= 1000000) {
-      complimentaryText = "Queen Size Cot with Hydraulic Lift-Up and Matt Finish Laminate <span class='fw-bold text-dark'>OR</span> ₹20,000 Cash Discount";
-      cashDiscountValue = 20000;
-    } else if (finalBeforeGst >= 600000) {
-      complimentaryText = "2 ft Chimney (Crompton / Hettich) <span class='fw-bold text-dark'>OR</span> ₹10,000 Cash Discount";
-      cashDiscountValue = 10000;
+    if (selectedComps.length > 0) {
+      complimentaryText = selectedComps.map(c => {
+        let status = c.apply_cash_discount ? `<span class="badge bg-success-subtle text-success border border-success border-opacity-25 ms-2">Converted to Cashback</span>` : '';
+        return `<div class="${c.apply_cash_discount ? 'text-muted' : 'text-dark fw-bold'} mb-1">- ${c.name}${status}</div>`;
+      }).join('');
+    } else {
+      // Fallback: Based on Net Before Tax (finalBeforeGst)
+      if (finalBeforeGst >= 2000000) {
+        complimentaryText = "Queen & King Size Cots with Hydraulic Lift-Up <br>OR ₹40,000 Cashback";
+      } else if (finalBeforeGst >= 1000000) {
+        complimentaryText = "Queen Size Cot with Hydraulic Lift-Up <br>OR ₹20,000 Cashback";
+      } else if (finalBeforeGst >= 600000) {
+        complimentaryText = "2 ft Chimney (Crompton / Hettich) <br>OR ₹10,000 Cashback";
+      }
     }
 
     costContainer.innerHTML = `
-        <div class="row">
-            <!-- Project Configuration Card -->
-            <div class="col-12 mb-4">
-                <div class="card border-0 shadow-sm rounded-4 overflow-hidden" style="border-left: 4px solid #212529 !important;">
-                    <div class="card-body p-4 bg-white">
-                        <div class="d-flex align-items-center justify-content-between mb-4">
-                            <h6 class="m-0 fw-bold text-uppercase letter-spacing-1 text-dark"><i class="bi bi-gear-fill me-2"></i> Project Configuration</h6>
-                            <span class="badge bg-dark-subtle text-dark border border-dark-subtle px-3 py-2 rounded-pill">Revision: ${est.quote_reference || 'New'}</span>
+        <div class="row g-4 animate__animated animate__fadeIn">
+            <!-- Left Column: Project Setup -->
+            <div class="col-md-5">
+                <div class="card border-0 shadow-sm rounded-4 h-100 overflow-hidden">
+                    <div class="card-body p-4">
+                        <!-- Dates -->
+                        <div class="row g-3 mb-4">
+                            <div class="col-6">
+                                <label class="fw-bold small mb-1">Proposal Date</label>
+                                <input type="date" class="form-control" id="summary_created_at" value="${curProposalDate}">
+                            </div>
+                            <div class="col-6">
+                                <label class="fw-bold small mb-1">Expiry Date</label>
+                                <input type="date" class="form-control" id="summary_expiry_date" value="${curExpiryDate}">
+                            </div>
                         </div>
-                        <div class="row g-3">
-                            <div class="col-md-3">
-                                <label class="form-label small fw-bold text-muted mb-1 text-uppercase">Dates</label>
-                                <div class="d-flex gap-2">
-                                     <div class="input-group input-group-sm">
-                                        <span class="input-group-text bg-light border-end-0" title="Proposal Date"><i class="bi bi-calendar-event"></i></span>
-                                        <input type="date" class="form-control border-start-0 ps-0" id="summary_created_at" value="${curProposalDate}">
-                                    </div>
-                                    <div class="input-group input-group-sm">
-                                        <span class="input-group-text bg-light border-end-0" title="Expiry Date"><i class="bi bi-calendar-x"></i></span>
-                                        <input type="date" class="form-control border-start-0 ps-0" id="summary_expiry_date" value="${curExpiryDate}">
-                                    </div>
-                                </div>
-                            </div>
-                            
-                            <div class="col-md-2">
-                                <label class="form-label small fw-bold text-muted mb-1 text-uppercase">Floors</label>
-                                <input type="number" class="form-control form-control-sm text-center" id="summary_no_of_floors" value="${curNoOfFloors}" min="1" max="10">
-                            </div>
 
-                            <div class="col-md-7">
-                                <label class="form-label small fw-bold text-muted mb-1 text-uppercase">Floor Names</label>
-                                <div id="floorNameInputs" class="d-flex flex-wrap gap-1">
-                                    <!-- Populated below -->
-                                </div>
+                        <!-- Floors -->
+                        <div class="mb-4">
+                            <label class="fw-bold small mb-1 d-block">No of Floors</label>
+                            <input type="number" class="form-control" id="summary_no_of_floors_input" 
+                                value="${curNoOfFloors}" min="1" max="20" 
+                                onchange="document.getElementById('summary_no_of_floors').value = this.value; document.getElementById('summary_no_of_floors').dispatchEvent(new Event('change'));">
+                            <input type="hidden" id="summary_no_of_floors" value="${curNoOfFloors}">
+                        </div>
+
+                        <!-- Floor Names Mapping -->
+                        <div>
+                            <label class="fw-bold small mb-2 d-block">Floor Names</label>
+                            <div id="floorNameInputs" class="row g-2">
+                                <!-- Floor names will be injected here -->
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <!-- Financial Adjustments -->
-            <div class="col-12">
-                <div class="card border-0 shadow-sm rounded-4 mb-4" style="border-left: 4px solid #0d6efd !important;">
-                    <div class="card-body p-4">
-                        <div class="d-flex justify-content-between align-items-center mb-4">
-                            <h6 class="m-0 fw-bold text-uppercase"><i class="bi bi-sliders me-2"></i> Financial Adjustments</h6>
-                            <div class="input-group input-group-sm w-auto">
-                                <span class="input-group-text bg-light fw-bold border-end-0 text-muted">GST %</span>
-                                <input type="number" class="form-control form-control-sm text-center border-start-0" style="width: 60px;" id="summ_gst_percentage" value="${gstPct}" onchange="updateDiscount('gst_percentage', this.value)">
+            <!-- Right Column: Simple Discount Selection (Pill Layout) -->
+            <div class="col-md-7">
+                <div class="card border-0 shadow-sm rounded-4 h-100 bg-white">
+                    <div class="card-body p-4 d-flex flex-column">
+                        <div class="mb-4 d-flex align-items-center">
+                            <div class="bg-primary bg-opacity-10 text-primary rounded-3 p-2 me-3">
+                                <i class="bi bi-ui-checks-grid fs-5"></i>
+                            </div>
+                            <div>
+                                <h5 class="fw-bold m-0 text-dark">One-Tap Discounts</h5>
+                                <p class="text-muted small mb-0">Select a value to apply instantly</p>
                             </div>
                         </div>
-                        
-                        <div class="row g-4 d-flex">
-                             <!-- Discounts Column -->
-                             <div class="col-md-5 border-end">
-                                <label class="small fw-bold text-muted text-uppercase mb-3 d-block">Discounts</label>
-                                
-                                <div class="mb-3 d-flex justify-content-between align-items-center">
-                                    <label class="small fw-medium text-secondary mb-0">Additional (%)</label>
-                                    <input type="number" class="form-control form-control-sm text-end" style="width: 80px;" id="summ_additional_discount" value="${addDiscPct}" min="0" step="0.1" onchange="updateDiscount('additional_discount', this.value)">
-                                </div>
 
-                                <div class="mb-3 d-flex justify-content-between align-items-center">
-                                    <label class="small fw-medium text-secondary mb-0">Special (%)</label>
-                                    <input type="number" class="form-control form-control-sm text-end" style="width: 80px;" id="summ_special_discount" value="${specDiscPct}" min="0" step="0.1" onchange="updateDiscount('special_discount', this.value)">
-                                </div>
+                        <!-- Pill Selection Stack -->
+                        <div class="discount-pill-selection flex-grow-1">
+                            ${[
+        { id: 'additional_discount', label: 'Additional Discount', max: 10, key: 'additional_discount' },
+        { id: 'special_discount', label: 'Special Discount', max: 5, key: 'special_discount' },
+        { id: 'branch_additional_discount', label: 'Branch Head Discount', max: 2, key: 'branch_additional_discount' },
+        { id: 'rm_additional_discount', label: 'RM Discount', max: 3, key: 'rm_additional_discount' }
+      ].map(d => {
+        const currentVal = Math.round(parseFloat(est[d.key] || 0));
+        const isBelowMark = finalBeforeGst < 600000;
 
-                                <div class="mb-3 d-flex justify-content-between align-items-center">
-                                    <label class="small fw-medium text-secondary mb-0">Branch (%)</label>
-                                    <input type="number" class="form-control form-control-sm text-end" style="width: 80px;" id="summ_branch_additional_discount" value="${branchDiscPct}" min="0" step="0.1" onchange="updateDiscount('branch_additional_discount', this.value)">
-                                </div>
+        // Apply compliance logic for visualization
+        let buttons = '';
+        for (let i = 0; i <= d.max; i++) {
+          let btnClass = i === currentVal ? 'btn-primary shadow-sm' : 'btn-outline-light text-dark border-light';
+          let disabled = '';
+          let opacity = '1';
 
-                                <div class="mb-3 d-flex justify-content-between align-items-center">
-                                    <label class="small fw-medium text-secondary mb-0">RM (%)</label>
-                                    <input type="number" class="form-control form-control-sm text-end" style="width: 80px;" id="summ_rm_additional_discount" value="${rmDiscPct}" min="0" step="0.1" onchange="updateDiscount('rm_additional_discount', this.value)">
-                                </div>
-                                
-                                <div class="d-flex justify-content-between align-items-center">
-                                    <label class="small fw-medium text-secondary mb-0">Festive (%)</label>
-                                    <input type="number" class="form-control form-control-sm text-end" style="width: 80px;" id="summ_festive_discount" value="${festiveDiscPct}" min="0" step="0.1" onchange="updateDiscount('festive_discount', this.value)">
-                                </div>
-                             </div>
+          // Force 0 if below mark for ALL tactical discounts
+          if (isBelowMark && i > 0) {
+            btnClass = 'btn-outline-light text-muted opacity-50';
+            disabled = 'disabled';
+            opacity = '0.5';
+          }
 
-                             <!-- Complimentaries Column -->
-                             <div class="col-md-7 ps-md-4 d-flex flex-column">
-                                <label class="small fw-bold text-muted text-uppercase mb-3 d-block">Eligible Offer</label>
-                                
-                                <div class="p-3 bg-primary bg-opacity-10 border border-primary border-opacity-25 rounded-3 mb-3">
-                                    <div class="d-flex">
-                                        <i class="bi bi-gift-fill text-primary fs-4 me-3 mt-1"></i>
-                                        <div>
-                                            <h6 class="fw-bold text-dark mb-1">Standard Complimentary</h6>
-                                            <p class="small text-secondary mb-0 lh-sm">
-                                                Based on Net Value (₹${format(finalBeforeGst)}):<br>
-                                                <span class="text-dark mt-1 d-block font-monospace">${complimentaryText}</span>
-                                            </p>
-                                        </div>
+          buttons += `
+                                        <button class="btn btn-sm px-2 py-1 fw-bold rounded-3 me-1 mb-1 transition-all ${btnClass}" 
+                                            onclick="window.updateDiscount('${d.id}', ${i})" 
+                                            ${disabled}
+                                            style="min-width: 40px; font-size: 0.8rem; opacity: ${opacity};">
+                                            ${i}%
+                                        </button>`;
+        }
+
+        const complianceHint = (isBelowMark)
+          ? `<div class="x-small text-danger mt-1 fw-bold animate-pulse"><i class="bi bi-info-circle me-1"></i> Threshold not met</div>`
+          : (d.id === 'additional_discount' && currentVal < 5)
+            ? `<div class="x-small text-warning mt-1 fw-bold"><i class="bi bi-shield-check me-1"></i> Default 5% applied</div>`
+            : '';
+
+        return `
+                                <div class="mb-4">
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <div class="text-secondary small fw-bold text-uppercase letter-spacing-1" style="font-size: 0.7rem;">${d.label}</div>
+                                        ${complianceHint}
+                                    </div>
+                                    <div class="d-flex flex-wrap">
+                                        ${buttons}
                                     </div>
                                 </div>
-                                
-                                <div class="p-3 bg-light border rounded-3 mt-auto">
-                                    <div class="form-check form-switch">
-                                        <input class="form-check-input" type="checkbox" id="applyCashDiscountToggle" onchange="alert('To apply this cash discount, please add it as a manual adjustment or update the estimate later in the view page (Edit Complimentaries).')" disabled>
-                                        <label class="form-check-label small fw-bold" for="applyCashDiscountToggle">Apply Cash Discount (Requires Manual Update)</label>
-                                    </div>
-                                    <small class="text-muted d-block mt-1" style="font-size: 0.75rem;">
-                                        * To finalize the cash discount, please save this estimate and use the "Edit Complimentaries" option in the Estimate View page.
-                                    </small>
+                                `;
+      }).join('')}
+                        </div>
+
+                        <!-- Complimentary Interaction Box -->
+                        <div class="p-3 rounded-4 bg-light border-0 mt-2 d-flex align-items-center justify-content-between">
+                            <div class="d-flex align-items-center">
+                                <div class="bg-white rounded-3 p-2 me-3 shadow-sm text-primary">
+                                    <i class="bi bi-gift fs-5"></i>
                                 </div>
-                             </div>
+                                <div>
+                                    <div class="fw-bold text-dark small">${complimentaryText}</div>
+                                    <div class="x-small text-muted">Eligible for current value</div>
+                                </div>
+                            </div>
+                            <button class="btn btn-outline-primary btn-sm rounded-pill px-3 fw-bold" 
+                                onclick="new bootstrap.Modal(document.getElementById('complimentaryModal')).show()">
+                                Customize
+                            </button>
                         </div>
                     </div>
                 </div>
             </div>
         </div>
+        <style>
+            .letter-spacing-1 { letter-spacing: 0.5px; }
+            .transition-all { transition: all 0.2s ease; }
+            .btn-outline-light:hover { background-color: #f8f9fa !important; color: #0d6efd !important; border-color: #0d6efd !important; }
+            .hover-lift:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(0,0,0,0.1) !important; }
+            .animate-pulse { animation: pulse 2s infinite; }
+            @keyframes pulse {
+                0% { opacity: 1; }
+                50% { opacity: 0.5; }
+                100% { opacity: 1; }
+            }
+        </style>
         `;
   }
 
   // Helper to update hidden inputs and re-render
   window.updateDiscount = function (fieldId, val) {
+    val = parseFloat(val) || 0;
+
+    // Limits Mapping
+    const limits = {
+      'additional_discount': 10,
+      'special_discount': 5,
+      'branch_additional_discount': 2,
+      'rm_additional_discount': 3
+    };
+
+    // 1. Check individual limit
+    if (limits[fieldId] && val > limits[fieldId]) {
+      alert(`${fieldId.replace(/_/g, ' ')} cannot exceed ${limits[fieldId]}%`);
+      val = limits[fieldId];
+      const uiInput = document.getElementById('summ_' + fieldId);
+      if (uiInput) uiInput.value = val;
+    }
+
+    // 2. Combined Limit Check (Additional + Branch + RM <= 10)
+    const combinedFields = ['additional_discount', 'branch_additional_discount', 'rm_additional_discount'];
+    if (combinedFields.includes(fieldId)) {
+      let currentAdd = fieldId === 'additional_discount' ? val : parseFloat(document.getElementById('additional_discount')?.value || 0);
+      let currentBranch = fieldId === 'branch_additional_discount' ? val : parseFloat(document.getElementById('branch_additional_discount')?.value || 0);
+      let currentRM = fieldId === 'rm_additional_discount' ? val : parseFloat(document.getElementById('rm_additional_discount')?.value || 0);
+
+      if ((currentAdd + currentBranch + currentRM) > 10) {
+        alert('The combined total of Additional, Branch, and RM discounts cannot exceed 10%');
+        const previousVal = parseFloat(document.getElementById(fieldId)?.value || 0);
+        val = previousVal;
+        const uiInput = document.getElementById('summ_' + fieldId);
+        if (uiInput) uiInput.value = val;
+      }
+    }
+
     const input = document.getElementById(fieldId);
     if (input) {
       input.value = val;
       if (typeof triggerAutoSave === 'function') triggerAutoSave();
-      // Small delay to allow save then re-render summary safely
       setTimeout(generateEstimateSummary, 50);
     }
   };
@@ -779,12 +969,14 @@ function generateEstimateSummary() {
   floors.forEach((f, idx) => {
     // Correctly find the floor title in the new card structure (could be h5 or h6 depending on section)
     const titleEl = f.querySelector('h5, h6.floor-title');
-    const title = titleEl?.textContent.trim() || `Floor ${idx + 1}`;
+    const title = titleEl?.textContent.trim() || `Floor ${idx + 1} `;
+
+    const col = document.createElement('div');
+    col.className = 'col-12';
 
     const input = document.createElement('input');
     input.type = 'text';
-    input.className = 'form-control form-control-sm';
-    input.style.width = '120px';
+    input.className = 'form-control';
     input.value = title;
     input.placeholder = `Floor ${idx + 1} Name`;
     input.dataset.floorIdx = idx;
@@ -792,14 +984,14 @@ function generateEstimateSummary() {
     input.addEventListener('input', (e) => {
       const newTitle = e.target.value || `Floor ${idx + 1}`;
       if (titleEl) titleEl.innerHTML = `<i class="bi bi-layers-fill me-2"></i> ${newTitle}`;
-      // Also update any inline add room buttons if they use floor name
       f.querySelectorAll('.add-room-inline').forEach(btn => {
         btn.innerHTML = `<i class="bi bi-plus-circle me-1"></i> Add Room to ${newTitle}`;
       });
       if (typeof triggerAutoSave === 'function') triggerAutoSave();
     });
 
-    floorNamesDiv.appendChild(input);
+    col.appendChild(input);
+    floorNamesDiv.appendChild(col);
   });
 
   // Attach Settings Listeners

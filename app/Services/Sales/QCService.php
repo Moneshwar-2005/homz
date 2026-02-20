@@ -6,6 +6,11 @@ class QCService
 
     public function __construct()
     {
+        // Ensure dependencies are loaded
+        require_once __DIR__ . '/../../Repositories/Sales/EstimateRepository.php';
+        require_once __DIR__ . '/../../Repositories/Shared/NotificationRepository.php';
+        require_once __DIR__ . '/../Shared/NotificationService.php';
+
         $this->estRepo = new EstimateRepository();
     }
 
@@ -129,6 +134,19 @@ class QCService
         try {
             $db->beginTransaction();
 
+            // Verify estimate is booked
+            $stmt = $db->prepare("SELECT status FROM estimates WHERE id = ?");
+            $stmt->execute([$estimateId]);
+            $estimate = $stmt->fetch(PDO::FETCH_ASSOC);
+
+            if (!$estimate) {
+                throw new \Exception('Estimate not found');
+            }
+
+            if ($estimate['status'] !== 'booked') {
+                throw new \Exception('Only booked estimates can be sent to QC');
+            }
+
             // Update estimate status
             $stmt = $db->prepare("UPDATE estimates SET qc_status = 'sent_to_qc', last_edited_at = NOW(), last_edited_by = ? WHERE id = ?");
             $stmt->execute([$sentBy, $estimateId]);
@@ -214,7 +232,7 @@ class QCService
             $db->beginTransaction();
 
             // Verify QC member is assigned to this estimate
-            $stmt = $db->prepare("SELECT qc_assigned_to FROM estimates WHERE id = ?");
+            $stmt = $db->prepare("SELECT qc_assigned_to, status FROM estimates WHERE id = ?");
             $stmt->execute([$estimateId]);
             $estimate = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -222,14 +240,28 @@ class QCService
                 throw new \Exception('You are not assigned to this estimate');
             }
 
-            // Update status
+            // Verify estimate is booked (QC only for booked estimates)
+            if ($estimate['status'] !== 'booked') {
+                throw new \Exception('QC approval is only required for booked estimates');
+            }
+
+            $approvalTime = date('Y-m-d H:i:s');
+
+            // Update estimate status
             $stmt = $db->prepare("UPDATE estimates SET 
                 qc_status = 'qc_approved',
-                qc_approved_at = NOW(),
+                qc_approved_at = ?,
                 qc_approved_by = ?,
                 qc_remarks = ?
                 WHERE id = ?");
-            $stmt->execute([$qcMemberId, $remarks, $estimateId]);
+            $stmt->execute([$approvalTime, $qcMemberId, $remarks, $estimateId]);
+
+            // Mark all items as QC approved and reset edited flag
+            $stmt = $db->prepare("UPDATE estimate_items SET 
+                qc_approved_at = ?,
+                edited_after_qc = 0
+                WHERE estimate_id = ?");
+            $stmt->execute([$approvalTime, $estimateId]);
 
             // Log activity
             $this->logActivity($estimateId, 'approved', $qcMemberId, 'qc_in_progress', 'qc_approved', $remarks);
@@ -358,13 +390,16 @@ class QCService
         $stmt->execute([$estimateId]);
         $estimate = $stmt->fetch(PDO::FETCH_ASSOC);
 
-        if (!$estimate) return false;
+        if (!$estimate)
+            return false;
 
         // If not in QC, anyone can edit
-        if ($estimate['qc_status'] === 'pending') return true;
+        if ($estimate['qc_status'] === 'pending')
+            return true;
 
         // If approved or rejected, designer can edit
-        if (in_array($estimate['qc_status'], ['qc_approved', 'qc_rejected'])) return true;
+        if (in_array($estimate['qc_status'], ['qc_approved', 'qc_rejected']))
+            return true;
 
         // If in QC process, only assigned QC member can edit
         if (in_array($estimate['qc_status'], ['sent_to_qc', 'qc_in_progress'])) {
@@ -387,10 +422,12 @@ class QCService
         $stmt->execute([$estimateId]);
         $estimate = $stmt->fetch(PDO::FETCH_ASSOC);
 
-        if (!$estimate) return false;
+        if (!$estimate)
+            return false;
 
         // Must be QC approved
-        if ($estimate['qc_status'] !== 'qc_approved') return false;
+        if ($estimate['qc_status'] !== 'qc_approved')
+            return false;
 
         // If edited after approval, download is blocked
         if ($estimate['last_edited_at'] && $estimate['qc_approved_at']) {
@@ -410,14 +447,15 @@ class QCService
         $db = Database::getConnection();
 
         // Get estimate details
-        $stmt = $db->prepare("SELECT e.quote_reference, p.project_name, p.name as client_name 
+        $stmt = $db->prepare("SELECT e.quote_reference, p.project_name, p.name as client_name, e.token 
                               FROM estimates e 
                               LEFT JOIN projects p ON e.customer_id = p.id 
                               WHERE e.id = ?");
         $stmt->execute([$estimateId]);
         $estimate = $stmt->fetch(PDO::FETCH_ASSOC);
 
-        if (!$estimate) return;
+        if (!$estimate)
+            return;
 
         // Get users with access to QC Dashboard page
         $stmt = $db->query("
@@ -441,7 +479,8 @@ class QCService
             ]);
         }
 
-        if (empty($qcUsers)) return; // No QC users found
+        if (empty($qcUsers))
+            return; // No QC users found
 
         $notificationRepo = new NotificationRepository();
         $notificationService = new NotificationService($notificationRepo);
@@ -449,7 +488,7 @@ class QCService
         foreach ($qcUsers as $user) {
             $title = "New Estimate for QC Review";
             $message = "Estimate {$estimate['quote_reference']} for {$estimate['client_name']} has been sent for QC review.";
-            $url = "/estimates/view/" . $estimateId;
+            $url = "/estimates/edit/" . $estimate['token'];
 
             $notificationService->notify($user['employee_id'], $title, $message, $url);
         }
@@ -473,7 +512,8 @@ class QCService
         $stmt->execute([$estimateId]);
         $estimate = $stmt->fetch(PDO::FETCH_ASSOC);
 
-        if (!$estimate) return;
+        if (!$estimate)
+            return;
 
         $notificationRepo = new NotificationRepository();
         $notificationService = new NotificationService($notificationRepo);
@@ -481,7 +521,7 @@ class QCService
         $title = $action === 'reassigned' ? "Estimate Reassigned to You" : "New Estimate Assigned for QC";
         $message = "Estimate {$estimate['quote_reference']} for {$estimate['client_name']} - {$estimate['project_name']} has been " .
             ($action === 'reassigned' ? 'reassigned' : 'assigned') . " to you for QC review.";
-        $url = "/estimates/view/" . $estimate['token'];
+        $url = "/estimates/edit/" . $estimate['token'];
 
         $notificationService->notify($qcMemberId, $title, $message, $url);
     }
@@ -504,7 +544,8 @@ class QCService
         $stmt->execute([$estimateId]);
         $estimate = $stmt->fetch(PDO::FETCH_ASSOC);
 
-        if (!$estimate || !$estimate['designer']) return;
+        if (!$estimate || !$estimate['designer'])
+            return;
 
         $notificationRepo = new NotificationRepository();
         $notificationService = new NotificationService($notificationRepo);
@@ -517,7 +558,7 @@ class QCService
             $message .= " Remarks: " . $remarks;
         }
 
-        $url = "/estimates/view/" . $estimate['token'];
+        $url = "/estimates/edit/" . $estimate['token'];
 
         $notificationService->notify($estimate['designer'], $title, $message, $url);
     }

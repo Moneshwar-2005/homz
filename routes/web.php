@@ -98,6 +98,7 @@ route('GET', '/api/project/timeline/moms', 'Sales/ProjectController@getMOMs');
 route('POST', '/api/project/timeline/comment/add', 'Sales/ProjectController@addComment');
 route('GET', '/api/project/timeline/comments', 'Sales/ProjectController@getComments');
 route('POST', '/api/project/mark-estimate-current', 'Sales/ProjectController@markEstimateAsCurrent');
+route('POST', '/api/project/rename-estimate', 'Sales/ProjectController@renameEstimate');
 route('GET', '/sales/designer-availability', 'Sales/EstimateController@designerAvailability');
 
 route('GET', '/estimates/add', 'Sales/EstimateController@create');
@@ -138,6 +139,18 @@ route('GET', '/sales/products/edit', 'Sales/ProductController@edit');
 route('POST', '/sales/products/update', 'Sales/ProductController@update');
 route('POST', '/sales/products/delete', 'Sales/ProductController@delete');
 route('GET', '/api/products/search', 'Sales/ProductController@apiSearch');
+route('POST', '/api/products/bulk-add', 'Sales/ProductController@apiBulkAdd');
+route('GET', '/api/products/list', 'Sales/ProductController@apiGetProducts');
+route('GET', '/api/products/groups', 'Sales/ProductController@apiGetGroups');
+route('POST', '/api/products/approve', 'Sales/ProductController@approveRequest');
+route('POST', '/api/products/reject', 'Sales/ProductController@rejectRequest');
+route('GET', '/api/products/pending-requests', 'Sales/ProductController@apiPendingRequests');
+route('GET', '/api/products/request-history', 'Sales/ProductController@apiRequestHistory');
+route('POST', '/api/products/group/save', 'Sales/ProductController@saveGroupType');
+route('POST', '/api/products/group/delete', 'Sales/ProductController@deleteGroupType');
+route('POST', '/api/products/group/duplicate', 'Sales/ProductController@duplicateGroup');
+route('POST', '/api/products/bulk-status', 'Sales/ProductController@bulkStatusUpdate');
+route('GET', '/api/products/activity-log', 'Sales/ProductController@apiGetActivityLog');
 
 route('GET', '/superadmin/assign-permissions', 'Admin/SuperAdminPermissionController@index');
 route('POST', '/superadmin/assign-permissions', 'Admin/SuperAdminPermissionController@store');

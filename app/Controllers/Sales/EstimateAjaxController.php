@@ -33,6 +33,15 @@ class EstimateAjaxController
         $itemsJson = $_POST['items_json'] ?? '[]';
         $items = json_decode($itemsJson, true) ?: [];
         $complimentaryIds = $_POST['complimentary_ids'] ?? [];
+        $estimateId = $data['estimate_id'] ?? null;
+
+        // Capture TRULY OLD total at the very beginning
+        $oldTotal = 0;
+        $oldEstimate = null;
+        if ($estimateId) {
+            $oldEstimate = $this->service->getEstimateById($estimateId);
+            $oldTotal = (float) ($oldEstimate['project_cost'] ?? 0);
+        }
 
         $id = $this->service->saveEstimate($data);
         if ($id) {
@@ -44,9 +53,10 @@ class EstimateAjaxController
                 $this->logger->logStatusChanged($id, $_SESSION['user_id'] ?? 0, 'draft', 'registered');
             }
 
-            $customerId = $est['customer_id'] ?? $data['customer_id'] ?? 0;
-            if ($customerId) {
-                $this->projectService->saveProjectComplimentaries($customerId, $complimentaryIds);
+            $customerId = $est['customer_id'] ?? $data['customer_id'] ?? $data['project_id'] ?? 0;
+            // Only save complimentaries if explicitly provided (not on auto-save/refresh)
+            if ($customerId && isset($_POST['complimentary_ids'])) {
+                $this->projectService->saveProjectComplimentaries($customerId, $complimentaryIds, $id);
             }
             if (!empty($items)) {
                 $this->service->saveEstimateItems($id, $items);
@@ -57,14 +67,60 @@ class EstimateAjaxController
         $projectId = $data['project_id'] ?? $data['customer_id'] ?? null;
         $projectToken = null;
         $estimateToken = null;
+        $projectComplimentariesDetails = [];
+
+        // Capture old total moved to top
+        // ... (removed from here)
 
         if ($id) {
+            $this->service->recalculateEstimateTotal($id);
             $est = $this->service->getEstimateById($id);
             $estimateToken = $est['token'] ?? null;
 
             if ($projectId) {
                 $project = $this->projectService->getProjectById($projectId);
                 $projectToken = $project['token'] ?? null;
+
+
+                // Auto-recalculate complimentaries whenever items or discounts change
+                // (not being explicitly set via complimentary modal)
+                if (!isset($_POST['complimentary_ids']) && $customerId) {
+                    // Get new total after recalculation
+                    $newTotal = (float) ($est['project_cost'] ?? 0);
+
+                    // Check if items were modified OR any discount changed
+                    $itemsModified = !empty($items);
+
+                    $d1 = abs((float) ($_POST['additional_discount'] ?? 0) - (float) ($oldEstimate['additional_discount'] ?? 0)) > 0.01;
+                    $d2 = abs((float) ($_POST['special_discount'] ?? 0) - (float) ($oldEstimate['special_discount'] ?? 0)) > 0.01;
+                    $d3 = abs((float) ($_POST['branch_additional_discount'] ?? 0) - (float) ($oldEstimate['branch_additional_discount'] ?? 0)) > 0.01;
+                    $d4 = abs((float) ($_POST['rm_additional_discount'] ?? 0) - (float) ($oldEstimate['rm_additional_discount'] ?? 0)) > 0.01;
+                    $d5 = abs((float) ($_POST['festive_discount'] ?? 0) - (float) ($oldEstimate['festive_discount'] ?? 0)) > 0.01;
+
+                    $discountChanged = ($d1 || $d2 || $d3 || $d4 || $d5);
+
+                    error_log("Complimentary Auto-Update Check:");
+                    error_log("  Old Total: " . $oldTotal);
+                    error_log("  New Total: " . $newTotal);
+                    error_log("  Items Modified: " . ($itemsModified ? 'Yes' : 'No'));
+                    error_log("  Discount Changed: " . ($discountChanged ? 'Yes' : 'No'));
+                    error_log("  Will Update: " . (($itemsModified || $discountChanged) ? 'YES' : 'NO'));
+
+                    // Recalculate complimentaries on any item or discount change
+                    if ($itemsModified || $discountChanged || ($_POST['is_final'] ?? '') === '1') {
+                        error_log("AUTO-UPDATING COMPLIMENTARIES for customer $customerId with total $newTotal");
+
+                        // Auto-select complimentaries based on new value thresholds
+                        $this->autoUpdateComplimentaries($customerId, $newTotal, $id, $oldTotal);
+
+                        // Recalculate total again after resetting discount
+                        $this->service->recalculateEstimateTotal($id);
+                        $est = $this->service->getEstimateById($id);
+                    }
+                }
+
+                // Fetch updated complimentaries for frontend
+                $projectComplimentariesDetails = $this->projectService->getProjectComplimentaryDetails($projectId);
             }
         }
 
@@ -73,7 +129,10 @@ class EstimateAjaxController
             'success' => (bool) $id,
             'id' => $id,
             'project_token' => $projectToken,
-            'estimate_token' => $estimateToken
+            'estimate_token' => $estimateToken,
+            'estimate' => $est ?? null,
+            'items' => $this->service->getEstimateItems($id),
+            'projectComplimentariesDetails' => $projectComplimentariesDetails
         ]);
         exit;
     }
@@ -122,6 +181,8 @@ class EstimateAjaxController
         } elseif (in_array($field, $estimateFields)) {
             if ($estimateId) {
                 $this->service->saveEstimate(['id' => $estimateId, $field => $value]);
+                $this->service->recalculateEstimateTotal($estimateId);
+                $response['estimate'] = $this->service->getEstimateById($estimateId);
                 $this->logger->logEstimateUpdated($estimateId, $_SESSION['user_id'] ?? 0, [], [$field => $value], "Updated " . ucwords(str_replace('_', ' ', $field)));
             }
         }
@@ -260,8 +321,17 @@ class EstimateAjaxController
             }
         }
 
+        if ($estimateId) {
+            $this->service->recalculateEstimateTotal($estimateId);
+            $freshEst = $this->service->getEstimateById($estimateId);
+        }
+
         header('Content-Type: application/json');
-        echo json_encode(['status' => $result ? 'success' : 'error', 'id' => $result]);
+        echo json_encode([
+            'status' => $result ? 'success' : 'error',
+            'id' => $result,
+            'estimate' => $freshEst ?? null
+        ]);
         exit;
     }
 
@@ -306,9 +376,15 @@ class EstimateAjaxController
         }
 
         $oldValue = $estimate[$discountType] ?? 0;
+        $oldTotalValue = (float) ($estimate['project_cost'] ?? 0);
+
         $result = $this->service->saveEstimate(['id' => $estimate['id'], $discountType => $discountValue]);
         if ($result) {
             $this->service->recalculateEstimateTotal($estimate['id']);
+
+            // Re-fetch to get new total for complimentary check
+            $updatedEst = $this->service->getEstimateById($estimate['id']);
+            $this->autoUpdateComplimentaries($customerId, (float) ($updatedEst['project_cost'] ?? 0), $estimate['id'], (float) $oldTotalValue);
 
             // Log activity
             $this->logger->logDiscountChanged(
@@ -321,7 +397,12 @@ class EstimateAjaxController
         }
 
         header('Content-Type: application/json');
-        echo json_encode(['success' => (bool) $result]);
+        $finalEst = $result ? $this->service->getEstimateById($estimate['id']) : null;
+        echo json_encode([
+            'success' => (bool) $result,
+            'estimate' => $finalEst,
+            'projectComplimentariesDetails' => $result ? $this->service->getProjectComplimentaryDetails($customerId, $estimate['id']) : []
+        ]);
         exit;
     }
 
@@ -356,17 +437,25 @@ class EstimateAjaxController
             error_log("Formatted: ID=$id, apply_cash=$applyCash");
         }
 
-        error_log("Calling saveProjectComplimentaries with: " . print_r($formattedData, true));
-        $result = $this->service->saveProjectComplimentaries($customerId, $formattedData);
+        $estimateId = $_POST['estimate_id'] ?? null;
+        error_log("Calling saveProjectComplimentaries with: " . print_r($formattedData, true) . ", EstimateID: " . $estimateId);
+        $result = $this->projectService->saveProjectComplimentaries($customerId, $formattedData, $estimateId);
         error_log("Save result: " . ($result ? 'true' : 'false'));
 
         // Recalculate estimate total to apply cash discounts
-        $estimate = $this->service->getEstimateByCustomerId($customerId);
-        if ($estimate) {
-            error_log("Recalculating estimate ID: " . $estimate['id']);
-            $this->service->recalculateEstimateTotal($estimate['id']);
+        if ($estimateId) {
+            error_log("Recalculating estimate ID: " . $estimateId);
+            $this->service->recalculateEstimateTotal($estimateId);
+            $estimate = $this->service->getEstimateById($estimateId);
+        } else {
+            $estimate = $this->service->getEstimateByCustomerId($customerId);
+            if ($estimate) {
+                $this->service->recalculateEstimateTotal($estimate['id']);
+                $estimate = $this->service->getEstimateById($estimate['id']);
+            }
+        }
 
-            // Log activity
+        if ($estimate) {
             $this->logger->logComplimentariesUpdated(
                 $estimate['id'],
                 $_SESSION['user_id'] ?? 0,
@@ -374,9 +463,120 @@ class EstimateAjaxController
                 ['ids' => $complimentaryIds]
             );
         }
-
         header('Content-Type: application/json');
-        echo json_encode(['success' => (bool) $result]);
+        echo json_encode([
+            'success' => (bool) $result,
+            'estimate' => $estimate,
+            'projectComplimentariesDetails' => $this->projectService->getProjectComplimentaryDetails($customerId, $estimateId)
+        ]);
         exit;
+    }
+
+    private function autoUpdateComplimentaries($customerId, $estimateTotal, $estimateId = null, $oldTotal = null)
+    {
+        $existing = $this->projectService->getProjectComplimentaryDetails($customerId, $estimateId);
+
+        // Value Protection: Only trigger if the project value has actually changed.
+        // This ensures the assignment rules are checked whenever items/prices move,
+        // but preserves stability on standard refreshes or saves without value changes.
+        if ($oldTotal !== null && abs((float) $estimateTotal - (float) $oldTotal) < 0.01 && !empty($existing)) {
+            error_log("Project value unchanged. Skipping complimentary update.");
+            return;
+        }
+
+        $appliedCashDiscount = 0;
+        foreach ($existing as $e) {
+            if (!empty($e['apply_cash_discount'])) {
+                $appliedCashDiscount += (float) ($e['cash_discount'] ?? 0);
+            }
+        }
+
+        $stableTotal = $estimateTotal + $appliedCashDiscount;
+        error_log("Complimentary Recalculation: Threshold Check Total: " . $stableTotal);
+
+        $existingMap = [];
+        foreach ($existing as $e) {
+            $existingMap[$e['id']] = $e['apply_cash_discount'] ?? 0;
+        }
+
+        // Get all active complimentaries
+        $allComplimentaries = $this->service->getComplimentaries();
+
+        // Determine which complimentaries to auto-select based on pre-GST value
+        $autoSelectedIds = [];
+
+        // Helper to check keywords
+        $matches = function ($name, $mustHave, $mustNotHave = []) {
+            foreach ($mustHave as $word) {
+                if (strpos($name, $word) === false)
+                    return false;
+            }
+            foreach ($mustNotHave as $word) {
+                if (strpos($name, $word) !== false)
+                    return false;
+            }
+            return true;
+        };
+
+        // Get existing complimentaries for THIS estimate
+        // We sum existing cash discounts to check thresholds against PRE-discount total (stability)
+        $existing = $this->projectService->getProjectComplimentaryDetails($customerId, $estimateId);
+        $existingMap = [];
+        $appliedCashDiscount = 0;
+        foreach ($existing as $e) {
+            $existingMap[$e['id']] = $e['apply_cash_discount'] ?? 0;
+            if ($e['apply_cash_discount']) {
+                $appliedCashDiscount += (float) ($e['cash_discount'] ?? 0);
+            }
+        }
+
+        $stableTotal = $estimateTotal + $appliedCashDiscount;
+        error_log("Complimentary Logic: Threshold Check Total: " . $stableTotal . " (Base: " . $estimateTotal . " + Discount: " . $appliedCashDiscount . ")");
+
+        foreach ($allComplimentaries as $comp) {
+            $name = strtolower($comp['name']);
+            $compId = $comp['id'];
+            $applyCash = $existingMap[$compId] ?? 0; // Preserve existing choice
+
+            if ($stableTotal >= 2000000) {
+                // Slab 3: ₹20 Lakhs and Above
+                if ($matches($name, ['queen', 'king'], [])) {
+                    $autoSelectedIds[] = ['complimentary_id' => $compId, 'apply_cash_discount' => $applyCash];
+                }
+            } elseif ($stableTotal >= 1000000) {
+                // Slab 2: ₹10 Lakhs – Below ₹20 Lakhs
+                if ($matches($name, ['queen', 'cot'], ['king'])) {
+                    $autoSelectedIds[] = ['complimentary_id' => $compId, 'apply_cash_discount' => $applyCash];
+                }
+            } elseif ($stableTotal >= 600000) {
+                // Slab 1: ₹6 Lakhs – Below ₹10 Lakhs
+                if ($matches($name, ['chimney'], [])) {
+                    $autoSelectedIds[] = ['complimentary_id' => $compId, 'apply_cash_discount' => $applyCash];
+                }
+            }
+        }
+
+        error_log("Auto-selected complimentaries count: " . count($autoSelectedIds));
+
+        // Only update if there are complimentaries to set
+        if (!empty($autoSelectedIds)) {
+            error_log("Saving " . count($autoSelectedIds) . " complimentaries for customer $customerId, estimate $estimateId");
+            $this->projectService->saveProjectComplimentaries($customerId, $autoSelectedIds, $estimateId);
+        } else {
+            error_log("Clearing complimentaries for customer $customerId, estimate $estimateId (below threshold or no matches)");
+            // Clear complimentaries if below threshold
+            $this->projectService->saveProjectComplimentaries($customerId, [], $estimateId);
+        }
+    }
+
+    private function getSlab($total)
+    {
+        if ($total >= 2000000)
+            return 3; // Slab 3: 20L+
+        if ($total >= 1000000)
+            return 2; // Slab 2: 10L-20L
+        if ($total >= 600000)
+            return 1;  // Slab 1: 6L-10L
+        return 0; // Slab 0: Below 6L
     }
 }

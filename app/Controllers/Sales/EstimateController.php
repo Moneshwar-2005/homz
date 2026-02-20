@@ -37,6 +37,22 @@ class EstimateController
             die("You do not have permission to download estimate PDFs.");
         }
 
+        // Get estimate to check QC status
+        $estimate = $this->service->getEstimateByToken($token);
+        if (!$estimate) {
+            http_response_code(404);
+            die("Estimate not found.");
+        }
+
+        // Check QC download permission
+        require_once __DIR__ . '/../../Helpers/QCPermissionHelper.php';
+        $downloadPermission = QCPermissionHelper::canDownloadPDF($estimate['id']);
+
+        if (!$downloadPermission['can_download']) {
+            http_response_code(403);
+            die("PDF Download Blocked: " . $downloadPermission['reason']);
+        }
+
         try {
             $pdfContent = $this->pdfService->generatePdf($token);
 
@@ -108,6 +124,13 @@ class EstimateController
             'is_option' => $isOption,
             'source_reference' => $sourceReference,
             'price_group_id' => $priceGroupId,
+            'is_locked' => false,
+            'can_edit' => true,
+            'can_download' => false,
+            'requires_qc' => false,
+            'is_qc_head' => false,
+            'requests' => [],
+            'activities' => [],
             'title' => 'New Estimate - ' . $project['name']
         ], 'app');
     }
@@ -136,7 +159,8 @@ class EstimateController
             'project' => $project,
             'items' => $items,
             'complimentaries' => $this->service->getComplimentaries(),
-            'project_complimentaries' => $this->projectService->getProjectComplimentaries($project['id']),
+            'project_complimentaries' => $this->projectService->getProjectComplimentaries($project['id'], $estimate['id']),
+            'projectComplimentariesDetails' => $this->projectService->getProjectComplimentaryDetails($project['id'], $estimate['id']),
             'mode' => 'contract',
             'price_group_id' => $priceGroupId,
             'title' => 'Edit Contract - ' . $estimate['quote_reference']
@@ -189,50 +213,13 @@ class EstimateController
             die("Estimate not found");
         }
 
-        if ($estimate['status'] === 'booked' || ($estimate['is_locked'] ?? 0) == 1) {
-            die("This estimate is locked from editing.");
-        }
+        $isLocked = ($estimate['status'] === 'booked' || ($estimate['is_locked'] ?? 0) == 1);
 
         $project = $this->projectService->getProjectById($estimate['customer_id']);
         $items = $this->service->getEstimateItems($estimate['id']);
         $complimentaries = $this->service->getComplimentaries();
-        $projectComplimentaries = $this->projectService->getProjectComplimentaries($project['id']);
-
-        $priceGroupId = $project['price_group_id'] ?? $this->service->getGroupId($project['city_id'], $project['created_at']);
-        $floorNames = $this->service->getFloorNames($estimate['id']);
-        if (empty($floorNames) && !empty($project['id'])) {
-            $floorNames = $this->service->getFloorNames($project['id']);
-        }
-
-        view('sales.estimates.edit', [
-            'estimate' => $estimate,
-            'project' => $project,
-            'items' => $items,
-            'complimentaries' => $complimentaries,
-            'project_complimentaries' => $projectComplimentaries,
-            'mode' => 'estimate', // Default mode
-            'price_group_id' => $priceGroupId,
-            'floor_names' => $floorNames,
-            'title' => 'Edit Estimate - ' . $estimate['quote_reference']
-        ], 'app');
-    }
-
-    public function view($token)
-    {
-        AuthMiddleware::check();
-        $estimate = $this->service->getEstimateByToken($token);
-
-        if (!$estimate) {
-            die("Estimate not found");
-        }
-
-        $project = $this->projectService->getProjectById($estimate['customer_id']);
-        $items = $this->service->getEstimateItems($estimate['id']);
-
-        // Fetch complimentaries
-        $complimentaries = $this->service->getComplimentaries();
-        $projectComplimentaries = $this->projectService->getProjectComplimentaries($estimate['customer_id']);
-        $projectComplimentariesDetails = $this->projectService->getProjectComplimentaryDetails($estimate['customer_id']);
+        $projectComplimentaries = $this->projectService->getProjectComplimentaries($project['id'], $estimate['id']);
+        $projectComplimentariesDetails = $this->projectService->getProjectComplimentaryDetails($project['id'], $estimate['id']);
 
         // Fetch requests for this estimate
         $requests = $this->requestService->getRequestsByEstimate($estimate['id']);
@@ -240,37 +227,51 @@ class EstimateController
         // Fetch activity log
         $activities = $this->activityLogService->getFormattedTimeline($estimate['id']);
 
-        // Permission-based checks (using sub-permissions)
-        $canEditSpecialDiscount = PermissionService::hasAction('edit_special_discount');
-        $canEditDefaultDiscount = PermissionService::hasAction('edit_default_discount');
-        $canEditBranchDiscount = PermissionService::hasAction('edit_branch_discount');
-        $canEditRmDiscount = PermissionService::hasAction('edit_rm_discount');
-        $canEditComplimentaries = PermissionService::hasAction('edit_complimentaries');
+        $priceGroupId = $project['price_group_id'] ?? $this->service->getGroupId($project['city_id'], $project['created_at']);
+        $floorNames = $this->service->getFloorNames($estimate['id']);
+        if (empty($floorNames) && !empty($project['id'])) {
+            $floorNames = $this->service->getFloorNames($project['id']);
+        }
 
-        // Determine editability flags
-        $finalCost = $estimate['project_cost'] ?? 0;
-        $addDisc = (int) ($estimate['additional_discount'] ?? 0);
-        $addeditable = ($addDisc != 10);
-        $editable = ($finalCost > 599999);
+        // QC Permission Checks
+        require_once __DIR__ . '/../../Helpers/QCPermissionHelper.php';
+        $userEmployeeId = Auth::user()->employee_id ?? null;
 
-        view('sales.estimates.view', [
+        $qcPermission = QCPermissionHelper::canEditEstimate($estimate['id'], $userEmployeeId);
+        $downloadPermission = QCPermissionHelper::canDownloadPDF($estimate['id']);
+        $requiresQC = QCPermissionHelper::requiresQC($estimate['id']);
+        $isQCHead = QCPermissionHelper::isQCHead($userEmployeeId);
+
+        view('sales.estimates.edit', [
             'estimate' => $estimate,
             'project' => $project,
             'items' => $items,
             'complimentaries' => $complimentaries,
-            'projectComplimentaries' => $projectComplimentaries,
+            'project_complimentaries' => $projectComplimentaries,
             'projectComplimentariesDetails' => $projectComplimentariesDetails,
+            'mode' => 'estimate', // Default mode
+            'is_locked' => $isLocked,
+            'price_group_id' => $priceGroupId,
+            'floor_names' => $floorNames,
             'requests' => $requests,
             'activities' => $activities,
-            'canEditSpecialDiscount' => $canEditSpecialDiscount,
-            'canEditDefaultDiscount' => $canEditDefaultDiscount,
-            'canEditBranchDiscount' => $canEditBranchDiscount,
-            'canEditRmDiscount' => $canEditRmDiscount,
-            'canEditComplimentaries' => $canEditComplimentaries,
-            'addeditable' => $addeditable,
-            'editable' => $editable,
-            'title' => 'Estimate - ' . $estimate['quote_reference']
+            // QC-related data
+            'can_edit' => $qcPermission['can_edit'],
+            'edit_reason' => $qcPermission['reason'] ?? '',
+            'edit_warning' => $qcPermission['warning'] ?? '',
+            'can_download' => $downloadPermission['can_download'],
+            'download_reason' => $downloadPermission['reason'] ?? '',
+            'requires_qc' => $requiresQC,
+            'is_qc_head' => $isQCHead,
+            'qc_status' => $estimate['qc_status'] ?? 'pending',
+            'title' => 'Edit Estimate - ' . $estimate['quote_reference']
         ], 'app');
+    }
+
+    public function view($token)
+    {
+        header('Location: ' . BASE_PATH . '/estimates/edit/' . $token);
+        exit;
     }
 
 
@@ -337,19 +338,23 @@ class EstimateController
     {
         AuthMiddleware::check();
 
-        // Check permission
-        if (!PermissionMiddleware::hasAction('send_to_qc')) {
-            header('Content-Type: application/json');
-            echo json_encode(['success' => false, 'message' => 'You do not have permission to send estimates to QC']);
-            exit;
-        }
-
         $estimateId = $_POST['estimate_id'] ?? null;
         $userId = $_SESSION['user_id'] ?? null;
 
         if (!$estimateId) {
             header('Content-Type: application/json');
             echo json_encode(['success' => false, 'message' => 'Estimate ID is required']);
+            exit;
+        }
+
+        // Check if user has permission to edit/manage this estimate
+        require_once __DIR__ . '/../../Helpers/QCPermissionHelper.php';
+        $userEmployeeId = Auth::user()->employee_id ?? null;
+        $perm = QCPermissionHelper::canEditEstimate($estimateId, $userEmployeeId);
+
+        if (!$perm['can_edit']) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'You do not have permission to send this estimate to QC. ' . ($perm['reason'] ?? '')]);
             exit;
         }
 

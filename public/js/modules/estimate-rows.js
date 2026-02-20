@@ -12,11 +12,39 @@ function addExistingProductRow(tbody, product) {
   const discountedRate = parseFloat(product.discounted_rate) || 0;
   const area = parseFloat(product.area) || 0;
 
+  const scope = product.scope || 'normal';
+  let scopeBadge = '';
+  let rowStyle = '';
+  if (scope === 'client') {
+    scopeBadge = '<span class="badge bg-info bg-opacity-10 text-info x-small border border-info border-opacity-25 ms-1">Client Scope</span>';
+  } else if (scope === 'removed') {
+    scopeBadge = '<span class="badge bg-danger bg-opacity-10 text-danger x-small border border-danger border-opacity-25 ms-1">Removed</span>';
+    rowStyle = 'opacity: 0.6; background-color: #fff8f8;';
+  }
+
+  const isComplimentary = product.category === 'complimentary';
+  if (isComplimentary) {
+    rowStyle += ' background-color: #fff9f0;';
+  }
+
+  const isNormal = scope === 'normal';
+  const isComp = (product.category === 'complimentary');
+
+  // QC Change Highlighting
+  if (product.edited_after_qc == 1) {
+    row.classList.add('qc-edited-row');
+  }
+
+  row.style = rowStyle;
   row.innerHTML = `            
-        <td class="align-middle"><i class="bi bi-grip-vertical text-muted"></i></td>
+        <td class="align-middle">${window.IS_LOCKED ? '' : '<i class="bi bi-grip-vertical text-muted"></i>'}</td>
         <td>
             <div class="prod-details">
-                <div class="prod-name">${product.product_name || product.name || ""}</div>
+                <div class="d-flex align-items-center">
+                    <div class="prod-name">${product.product_name || product.name || ""}</div>
+                    ${scopeBadge}
+                    ${isComp ? '<span class="badge bg-warning bg-opacity-10 text-warning x-small border border-warning border-opacity-25 ms-1">Complimentary</span>' : ''}
+                </div>
                 <div class="prod-desc">${product.product_description || product.description || ""}</div>
                 ${product.note ? `<div class="small text-muted mt-1 fst-italic"><i class="bi bi-sticky"></i> ${product.note}</div>` : ''}
                 <div class="prod-meta">
@@ -24,24 +52,38 @@ function addExistingProductRow(tbody, product) {
                 </div>
             </div>
         </td>
-        <td>
-            <div class="prod-measure">Area: ${area}</div>
-            ${product.dimensions ? `<span class="prod-dim">${product.dimensions}</span>` : ''}
+        <td style="max-width: 200px;">
+            ${isNormal ? `
+                <div class="prod-measure">Area: ${area}</div>
+                ${product.dimensions ? `<span class="prod-dim text-muted small d-block text-truncate" style="max-width: 180px;" title="${product.dimensions}">${product.dimensions}</span>` : ''}
+            ` : '—'}
         </td>
         <td class="prod-price-box">
-            <div class="prod-final-price">₹${offerPrice.toFixed(2)}</div>
+            ${isComp ? '<div class="prod-final-price">COMPLIMENTARY</div>' : (isNormal ? `<div class="prod-final-price">₹${offerPrice.toFixed(2)}</div>` : '—')}
             <div class="prod-rate-info">
-                 ${actualPrice > offerPrice ? `<span class="prod-old-price">₹${actualPrice.toFixed(2)}</span>` : ''}
-                 <div>Rate: ₹${rate.toFixed(2)} ${discount > 0 ? `(-${discount}%)` : ''}</div>
+                 ${!isComp && isNormal && actualPrice > offerPrice ? `<span class="prod-old-price">₹${actualPrice.toFixed(2)}</span>` : ''}
+                 ${isNormal && !isComp ? `<div>Rate: ₹${rate.toFixed(2)} ${discount > 0 ? `(-${discount}%)` : ''}</div>` : ''}
             </div>
         </td>
         <td class="text-center">
-            <button class="action-btn btn-edit edit-row me-1" title="Edit Product">
-                <i class="bi bi-pencil-fill" style="font-size: 0.8rem;"></i>
-            </button>
+            ${window.IS_LOCKED ? `—` : `
+            <div class="btn-group me-1">
+                <button class="action-btn btn-edit edit-row" title="Edit Product">
+                    <i class="bi bi-pencil-fill" style="font-size: 0.8rem;"></i>
+                </button>
+                <button class="action-btn btn-outline-secondary px-1 dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false" style="border: 1px solid #eee; background: white; border-left: 0;">
+                    <span class="visually-hidden">Toggle Scope</span>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 small">
+                    <li><h6 class="dropdown-header">Item Scope</h6></li>
+                    <li><a class="dropdown-item ${scope === 'normal' ? 'active' : ''}" href="#" onclick="updateItemScope(this, 'normal')">Normal</a></li>
+                    <li><a class="dropdown-item ${scope === 'client' ? 'active' : ''}" href="#" onclick="updateItemScope(this, 'client')">Client Scope</a></li>
+                    <li><a class="dropdown-item ${scope === 'removed' ? 'active' : ''}" href="#" onclick="updateItemScope(this, 'removed')">Removed</a></li>
+                </ul>
+            </div>
             <button class="action-btn btn-delete delete-row" title="Delete Product">
                 <i class="bi bi-trash-fill" style="font-size: 0.8rem;"></i>
-            </button>
+            </button>`}
         </td>
     `;
 
@@ -58,25 +100,139 @@ function addExistingProductRow(tbody, product) {
     offer_price: offerPrice,
     note: product.note,
     dimensions: product.dimensions,
-    category: product.category,
+    category: product.category || 'room',
+    scope: scope,
+    complimentary_id: product.complimentary_id,
+    edited_after_qc: product.edited_after_qc
   }));
 
-  row.querySelector(".delete-row").addEventListener("click", (e) => {
-    e.preventDefault();
-    const productName = product.product_name || product.name || "this product";
-    if (confirm(`Are you sure you want to delete "${productName}"?\n\nThis action cannot be undone.`)) {
-      row.remove();
-      if (typeof triggerAutoSave === 'function') triggerAutoSave();
-    }
-  });
+  if (!window.IS_LOCKED) {
+    row.querySelector(".delete-row").addEventListener("click", (e) => {
+      e.preventDefault();
+      const productName = product.product_name || product.name || "this product";
+      if (confirm(`Are you sure you want to delete "${productName}"?\n\nThis action cannot be undone.`)) {
+        row.remove();
+        if (typeof triggerAutoSave === 'function') triggerAutoSave();
+      }
+    });
 
-  row.querySelector(".edit-row").addEventListener("click", (e) => {
-    e.preventDefault();
-    openEditModal(row);
-  });
+    row.querySelector(".edit-row").addEventListener("click", (e) => {
+      e.preventDefault();
+      openEditModal(row);
+    });
+  }
 
   tbody.appendChild(row);
 }
+
+function updateItemScope(link, newScope) {
+  const row = link.closest("tr");
+  if (!row) return;
+
+  const data = JSON.parse(row.getAttribute("data-product-data"));
+  data.scope = newScope;
+  row.setAttribute("data-product-data", JSON.stringify(data));
+
+  // Re-render row or update UI
+  // For simplicity, let's just trigger a re-render of this specific row by calling addExistingProductRow again
+  const tbody = row.parentElement;
+  const nextSibling = row.nextSibling;
+  row.remove();
+
+  // We need to call addExistingProductRow but we don't want it to append
+  // Modification to addExistingProductRow might be needed to support insertion or we just append to a fragment
+  addExistingProductRow(tbody, data);
+
+  // If we had a next sibling, we need to move the newly appended row back
+  if (nextSibling) {
+    tbody.insertBefore(tbody.lastChild, nextSibling);
+  }
+
+  if (typeof triggerAutoSave === 'function') triggerAutoSave();
+}
+window.updateItemScope = updateItemScope;
+
+function addRoomComplimentary(btn) {
+  const roomCard = btn.closest(".room-card");
+  if (!roomCard) return;
+
+  const tbody = roomCard.querySelector("tbody.products");
+  if (!tbody) return;
+
+  window.currentComplimentaryTable = tbody;
+
+  const listContainer = document.getElementById("complimentaryList");
+  if (!listContainer) return;
+
+  const grantedComp = window.PROJECT_COMPLIMENTARIES_DETAILS || [];
+
+  // Identify complimentaries already added to ANY room
+  const usedCompIds = Array.from(document.querySelectorAll('.products tr'))
+    .map(tr => {
+      try {
+        const data = JSON.parse(tr.getAttribute('data-product-data') || tr.dataset.productData || '{}');
+        return data.complimentary_id;
+      } catch (e) { return null; }
+    })
+    .filter(id => id != null);
+
+  if (grantedComp.length === 0) {
+    listContainer.innerHTML = `
+      <div class="text-center py-4 bg-light rounded-3">
+        <i class="bi bi-info-circle fs-2 mb-2 text-muted"></i>
+        <p class="mb-0 small text-muted px-4">This project is not currently eligible for any automated complimentaries based on its value.</p>
+      </div>
+    `;
+  } else {
+    listContainer.innerHTML = grantedComp.map(c => {
+      const isUsed = usedCompIds.includes(c.id) || usedCompIds.includes(String(c.id));
+      return `
+      <button type="button" 
+        class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-3 ${isUsed ? 'disabled bg-light opacity-75' : ''}" 
+        ${isUsed ? '' : `onclick="window.selectProjectComplimentary(${c.id}, '${c.name.replace(/'/g, "\\'")}')"`}
+        style="${isUsed ? 'cursor: not-allowed;' : ''}">
+        <div>
+          <div class="fw-bold ${isUsed ? 'text-muted' : 'text-dark'}">${c.name}</div>
+          <div class="extra-small text-muted">${isUsed ? 'Already added to a room' : 'Authorized Complimentary'}</div>
+        </div>
+        ${isUsed ? '<i class="bi bi-check-circle-fill text-success"></i>' : '<i class="bi bi-plus-circle text-primary fs-5"></i>'}
+      </button>`;
+    }).join('');
+  }
+
+  const modal = new bootstrap.Modal(document.getElementById("complimentaryModal"));
+  modal.show();
+}
+
+/**
+ * High-level selection handler for the Complimentary Modal
+ */
+window.selectProjectComplimentary = function (compId, name) {
+  if (!window.currentComplimentaryTable) return;
+
+  const product = {
+    product_name: name,
+    product_description: "Project Complimentary (Authorized)",
+    category: "complimentary",
+    complimentary_id: compId,
+    rate: 0,
+    area: 1,
+    actual_price: 0,
+    offer_price: 0,
+    discount: 0,
+    scope: 'normal'
+  };
+
+  addExistingProductRow(window.currentComplimentaryTable, product);
+
+  const modalEl = document.getElementById("complimentaryModal");
+  const modal = bootstrap.Modal.getInstance(modalEl);
+  if (modal) modal.hide();
+
+  if (typeof triggerAutoSave === 'function') triggerAutoSave();
+};
+
+window.addRoomComplimentary = addRoomComplimentary;
 
 function findOrCreateRoom(roomsDiv, roomName) {
   const existingRooms = roomsDiv.querySelectorAll(".mb-3");
@@ -102,9 +258,9 @@ function findOrCreateRoom(roomsDiv, roomName) {
         <div class="card-header d-flex justify-content-between align-items-center">
             <div class="d-flex align-items-center gap-2 flex-grow-1">
                 <i class="bi bi-door-open text-muted me-2"></i>
-                <input type="text" class="form-control form-control-sm room-name" style="max-width: 250px;" placeholder="Room Name" value="${roomName}">
+                <input type="text" class="form-control form-control-sm room-name" style="max-width: 250px;" placeholder="Room Name" value="${roomName}" ${window.IS_LOCKED ? 'readonly disabled' : ''}>
             </div>
-            <button class="btn btn-sm btn-outline-danger delete-room border-0" title="Delete Room"><i class="bi bi-trash"></i></button>
+            ${window.IS_LOCKED ? '' : '<button class="btn btn-sm btn-outline-danger delete-room border-0" title="Delete Room"><i class="bi bi-trash"></i></button>'}
         </div>
         <div class="room-content">
             <div class="card-body p-0">
@@ -112,14 +268,19 @@ function findOrCreateRoom(roomsDiv, roomName) {
                     <thead>${addTableHeaders()}</thead>
                     <tbody class="products"></tbody>
                 </table>
-                <div class="p-2 text-center border-top">
+                <div class="p-2 border-top d-flex gap-2">
+                    ${window.IS_LOCKED ? '' : `
                     <button type="button" class="btn btn-sm btn-outline-dark add-product w-100" data-type="room">
                         <i class="bi bi-plus-circle"></i> Add Product
                     </button>
+                    <button type="button" class="btn btn-sm btn-outline-warning w-50" onclick="window.addRoomComplimentary(this)">
+                        <i class="bi bi-gift text-warning"></i> Add Complimentary
+                    </button>`}
                 </div>
             </div>
         </div>
     `;
+
 
   // Master-Detail: Add Sidebar Link
   const roomNav = document.getElementById("roomNav");

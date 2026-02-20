@@ -1,15 +1,19 @@
 <link href="<?= BASE_PATH ?>/public/assets/css/modules/estimate-sortable.css" rel="stylesheet">
 
+<?php
+$breadcrumb = [
+    'title' => 'Create New Estimate',
+    'items' => [
+        ['label' => 'Projects', 'link' => BASE_PATH . '/projects'],
+        ['label' => $project['name'], 'link' => BASE_PATH . '/projects/view/' . $project['token']],
+        ['label' => 'New Estimate']
+    ]
+];
+include __DIR__ . '/../../components/breadcrumb.php';
+?>
+
 <div class="row justify-content-center">
     <div class="col-lg-12">
-        <nav aria-label="breadcrumb" class="mb-4">
-            <ol class="breadcrumb">
-                <li class="breadcrumb-item"><a href="<?= BASE_PATH ?>/projects" class="text-dark">Projects</a></li>
-                <li class="breadcrumb-item"><a href="<?= BASE_PATH ?>/projects/view/<?= $project['token'] ?>"
-                        class="text-dark"><?= htmlspecialchars($project['name'] ?? 'Project') ?></a></li>
-                <li class="breadcrumb-item active">New Estimate</li>
-            </ol>
-        </nav>
         <?php include __DIR__ . '/partials/form.php'; ?>
     </div>
 </div>

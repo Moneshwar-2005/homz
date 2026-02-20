@@ -390,28 +390,69 @@ class ProjectRepository extends BaseRepository
         return ['active_projects' => $activeProjects, 'pending_tasks' => $pendingTasks, 'revenue_this_month' => $revenue, 'active_leads' => $activeLeads, 'recent_activity' => $recentActivity, 'upcoming_deadlines' => $upcomingDeadlines, 'project_status' => $statusBreakdown, 'total_employees' => $totalEmployees, 'present_employees' => $presentEmployees, 'pending_requests' => $pendingRequestsCount];
     }
 
-    public function getProjectComplimentaryDetails($customer_id): array
+    public function getProjectComplimentaryDetails($customer_id, $estimate_id = null): array
     {
-        $stmt = $this->db->prepare("SELECT c.*, pc.apply_cash_discount FROM project_complimentaries pc JOIN complimentaries c ON pc.complimentary_id = c.id WHERE pc.customer_id = ?");
-        $stmt->execute([$customer_id]);
+        if ($estimate_id) {
+            $stmt = $this->db->prepare("SELECT c.*, pc.apply_cash_discount FROM project_complimentaries pc JOIN complimentaries c ON pc.complimentary_id = c.id WHERE pc.estimate_id = ?");
+            $stmt->execute([$estimate_id]);
+        } else {
+            $stmt = $this->db->prepare("SELECT c.*, pc.apply_cash_discount FROM project_complimentaries pc JOIN complimentaries c ON pc.complimentary_id = c.id WHERE pc.customer_id = ?");
+            $stmt->execute([$customer_id]);
+        }
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    public function getProjectComplimentaries($customer_id): array
+    public function getProjectComplimentaries($customer_id, $estimate_id = null): array
     {
-        $stmt = $this->db->prepare("SELECT complimentary_id FROM project_complimentaries WHERE customer_id = ?");
-        $stmt->execute([$customer_id]);
+        if ($estimate_id) {
+            $stmt = $this->db->prepare("SELECT complimentary_id FROM project_complimentaries WHERE estimate_id = ?");
+            $stmt->execute([$estimate_id]);
+        } else {
+            $stmt = $this->db->prepare("SELECT complimentary_id FROM project_complimentaries WHERE customer_id = ?");
+            $stmt->execute([$customer_id]);
+        }
         return $stmt->fetchAll(PDO::FETCH_COLUMN);
     }
 
-    public function saveProjectComplimentaries($customer_id, array $complimentaryIds)
+    public function saveProjectComplimentaries($customer_id, array $complimentaryIds, $estimate_id = null)
     {
-        $this->delete('project_complimentaries', $customer_id, 'customer_id');
-        if (empty($complimentaryIds))
-            return true;
-        foreach ($complimentaryIds as $item) {
-            $this->insert('project_complimentaries', ['customer_id' => $customer_id, 'complimentary_id' => is_array($item) ? ($item['id'] ?? $item['complimentary_id']) : $item, 'apply_cash_discount' => is_array($item) ? ($item['apply_cash_discount'] ?? 0) : 0]);
+        if ($estimate_id) {
+            $this->db->prepare("DELETE FROM project_complimentaries WHERE estimate_id = ?")->execute([$estimate_id]);
+        } else {
+            $this->db->prepare("DELETE FROM project_complimentaries WHERE customer_id = ?")->execute([$customer_id]);
         }
+
+        if (!empty($complimentaryIds)) {
+            foreach ($complimentaryIds as $item) {
+                $data = [
+                    'customer_id' => $customer_id,
+                    'complimentary_id' => is_array($item) ? ($item['id'] ?? $item['complimentary_id']) : $item,
+                    'apply_cash_discount' => is_array($item) ? ($item['apply_cash_discount'] ?? 0) : 0
+                ];
+                if ($estimate_id) {
+                    $data['estimate_id'] = $estimate_id;
+                }
+                $this->insert('project_complimentaries', $data);
+            }
+        }
+
+        // --- NEW: Remove estimate_items that are no longer authorized ---
+        if ($estimate_id) {
+            $authorizedIds = array_map(function ($c) {
+                return is_array($c) ? ($c['complimentary_id'] ?? $c['id']) : $c;
+            }, $complimentaryIds);
+
+            if (empty($authorizedIds)) {
+                $this->db->prepare("DELETE FROM estimate_items WHERE estimate_id = ? AND category = 'complimentary' AND complimentary_id IS NOT NULL")
+                    ->execute([$estimate_id]);
+            } else {
+                $placeholders = implode(',', array_fill(0, count($authorizedIds), '?'));
+                $sql = "DELETE FROM estimate_items WHERE estimate_id = ? AND category = 'complimentary' AND complimentary_id IS NOT NULL AND complimentary_id NOT IN ($placeholders)";
+                $params = array_merge([$estimate_id], $authorizedIds);
+                $this->db->prepare($sql)->execute($params);
+            }
+        }
+
         return true;
     }
 
@@ -445,7 +486,7 @@ class ProjectRepository extends BaseRepository
     {
         return $this->getRequests('pending');
     }
-    public function getRequests($status = null): array
+    public function getRequests($status = null, array $approveCityIds = [], $employeeId = null, $isSuperadmin = false): array
     {
         $where = "WHERE 1=1";
         $params = [];
@@ -453,6 +494,22 @@ class ProjectRepository extends BaseRepository
             $where .= " AND r.request_status = ?";
             $params[] = $status;
         }
+
+        if (!$isSuperadmin && $employeeId) {
+            $subWhere = "(r.created_by = ?";
+            $params[] = $employeeId;
+
+            if (!empty($approveCityIds)) {
+                $placeholders = implode(',', array_fill(0, count($approveCityIds), '?'));
+                $subWhere .= " OR (r.created_by != ? AND p.city IN ($placeholders))";
+                $params[] = $employeeId;
+                $params = array_merge($params, $approveCityIds);
+            }
+
+            $subWhere .= ")";
+            $where .= " AND $subWhere";
+        }
+
         $sql = "SELECT r.*, p.project_name, p.project_reference, e.quote_reference, e.token as estimate_token, u.full_name as created_by_name FROM raise_requests r JOIN projects p ON p.id = r.customer_id LEFT JOIN estimates e ON e.id = r.estimate_id LEFT JOIN employee u ON u.employee_id = r.created_by $where ORDER BY r.created_at DESC";
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);
@@ -460,8 +517,28 @@ class ProjectRepository extends BaseRepository
     }
     public function getRequestsByEstimate($estimateId): array
     {
-        $stmt = $this->db->prepare("SELECT r.*, p.project_name, p.project_reference, e.quote_reference FROM raise_requests r JOIN projects p ON p.id = r.customer_id LEFT JOIN estimates e ON e.id = r.estimate_id WHERE r.estimate_id = ? ORDER BY r.created_at DESC");
+        $sql = "SELECT r.*, p.project_name, p.project_reference, e.quote_reference, u.full_name as created_by_name 
+                FROM raise_requests r 
+                JOIN projects p ON p.id = r.customer_id 
+                LEFT JOIN estimates e ON e.id = r.estimate_id 
+                LEFT JOIN employee u ON u.employee_id = r.created_by 
+                WHERE r.estimate_id = ? 
+                ORDER BY r.created_at DESC";
+        $stmt = $this->db->prepare($sql);
         $stmt->execute([$estimateId]);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+    public function getRequestsByProject($projectId): array
+    {
+        $sql = "SELECT r.*, p.project_name, p.project_reference, e.quote_reference, e.token as estimate_token, u.full_name as created_by_name 
+                FROM raise_requests r 
+                JOIN projects p ON p.id = r.customer_id 
+                LEFT JOIN estimates e ON e.id = r.estimate_id 
+                LEFT JOIN employee u ON u.employee_id = r.created_by 
+                WHERE r.customer_id = ? 
+                ORDER BY r.created_at DESC";
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute([$projectId]);
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
     public function updateRequestStatus($id, $status)
@@ -477,6 +554,10 @@ class ProjectRepository extends BaseRepository
         $stmt = $this->db->prepare("SELECT r.*, p.project_name, u.full_name as created_by_name FROM raise_requests r JOIN projects p ON p.id = r.customer_id LEFT JOIN employee u ON u.employee_id = r.created_by WHERE r.id = ?");
         $stmt->execute([$id]);
         return $stmt->fetch(PDO::FETCH_ASSOC);
+    }
+    public function deleteRaiseRequest($id)
+    {
+        return $this->delete('raise_requests', $id);
     }
     public function addMOM($trackingId, $text, $date, $userId = null)
     {

@@ -54,6 +54,10 @@
             $historicalEstimates = [];
 
             foreach ($estimates as $e) {
+                // Filter out snapshots from the list
+                if (!empty($e['is_snapshot']) || ($e['status'] ?? '') === 'snapshot')
+                    continue;
+
                 $status = strtolower($e['status'] ?? '');
 
                 // 1. Always show Active or Booked estimates, or Current marked ones
@@ -88,25 +92,42 @@
                 </tr>
             <?php else: ?>
                 <?php foreach ($visibleList as $e): ?>
-                    <tr>
+                    <tr onclick="window.location.href='<?= BASE_PATH ?>/estimates/edit/<?= $e['token'] ?>'"
+                        style="cursor: pointer;">
                         <td class="ps-3 fw-medium col-ref">
-                            <?= $e['quote_reference'] ?>
-                            <?php if (!empty($e['is_current'])): ?>
-                                <span class="badge bg-primary ms-1" style="font-size: 0.6rem;">Active</span>
-                            <?php endif; ?>
-                            <?php if (!empty($e['is_locked']) || !empty($e['linked_step_names'])): ?>
-                                <?php if (stripos($e['linked_step_names'] ?? '', 'Contract') !== false): ?>
-                                    <span class="badge bg-success ms-1" style="font-size: 0.6rem;"><i
-                                            class="bi bi-patch-check-fill"></i> CONTRACT</span>
-                                <?php else: ?>
-                                    <span class="badge bg-danger ms-1" style="font-size: 0.6rem;"><i class="bi bi-lock-fill"></i>
-                                        <?= !empty($e['linked_step_names']) ? $e['linked_step_names'] : (!empty($e['locked_at_stage']) ? 'Stage ' . $e['locked_at_stage'] : 'Locked') ?>
-                                    </span>
+                            <div class="d-flex align-items-center">
+                                <span class="text-dark"><?= $e['quote_reference'] ?></span>
+                                <?php if (!empty($e['is_current'])): ?>
+                                    <span class="badge bg-primary ms-2" style="font-size: 0.6rem;">CURRENT</span>
                                 <?php endif; ?>
+                            </div>
+                            <?php if (!empty($e['estimate_label'])): ?>
+                                <div class="small text-primary fw-bold mt-1"><i
+                                        class="bi bi-tag-fill me-1"></i><?= $e['estimate_label'] ?></div>
+                            <?php endif; ?>
+
+                            <?php if (!empty($e['is_locked']) || !empty($e['linked_step_names'])): ?>
+                                <div class="mt-1">
+                                    <?php if (stripos($e['linked_step_names'] ?? '', 'Contract') !== false): ?>
+                                        <span class="badge bg-success" style="font-size: 0.6rem;"><i class="bi bi-patch-check-fill"></i>
+                                            CONTRACT</span>
+                                    <?php else: ?>
+                                        <span class="badge bg-danger" style="font-size: 0.6rem;"><i class="bi bi-lock-fill"></i>
+                                            <?= !empty($e['linked_step_names']) ? $e['linked_step_names'] : (!empty($e['locked_at_stage']) ? 'Stage ' . $e['locked_at_stage'] : 'Locked') ?>
+                                        </span>
+                                    <?php endif; ?>
+                                </div>
                             <?php endif; ?>
                         </td>
                         <td class="col-date"><?= date('d M Y', strtotime($e['proposal_date'])) ?></td>
-                        <td class="col-value">₹<?= number_format($e['project_cost'] ?? 0) ?></td>
+                        <td class="col-value">
+                            <?php
+                            $baseCost = (float) ($e['project_cost'] ?? 0);
+                            $gstP = (float) ($e['gst_percentage'] ?? 18);
+                            $totalWithGst = $baseCost * (1 + $gstP / 100);
+                            ?>
+                            ₹<?= number_format($totalWithGst, 0) ?>
+                        </td>
                         <td class="col-team">
                             <div class="small text-muted mb-1"><i class="bi bi-person-badge me-1"></i> RM:
                                 <?= $project['rm_name'] ?: 'N/A' ?>
@@ -126,23 +147,35 @@
                                     style="font-size: 0.6rem;">QC: <?= ucfirst($e['qc_status']) ?></span>
                             <?php endif; ?>
                         </td>
-                        <td class="text-end pe-3">
+                        <td class="text-end pe-3" onclick="event.stopPropagation();">
                             <div class="dropdown">
                                 <button class="btn btn-sm btn-light border dropdown-toggle" type="button"
                                     data-bs-toggle="dropdown"><i class="bi bi-three-dots-vertical"></i></button>
                                 <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0">
-                                    <li><a class="dropdown-item" href="<?= BASE_PATH ?>/estimates/view/<?= $e['token'] ?>"><i
-                                                class="bi bi-eye me-2"></i>View</a></li>
+
+                                    <?php if (empty($e['is_current'])): ?>
+                                        <li><a class="dropdown-item py-2 text-primary fw-bold" href="#"
+                                                onclick="markAsCurrent(<?= $e['id'] ?>); return false;"><i
+                                                    class="bi bi-pin-angle-fill me-2"></i> Mark as Current</a></li>
+                                        <div class="dropdown-divider"></div>
+                                    <?php endif; ?>
+
+                                    <li><a class="dropdown-item py-2" href="#"
+                                            onclick="renameEstimate(<?= $e['id'] ?>, '<?= addslashes($e['estimate_label'] ?? '') ?>'); return false;"><i
+                                                class="bi bi-tag me-2"></i> Rename Estimate</a></li>
+
                                     <?php if (empty($e['is_locked'])): ?>
                                         <li><a class="dropdown-item" href="<?= BASE_PATH ?>/estimates/edit/<?= $e['token'] ?>"><i
                                                     class="bi bi-pencil me-2"></i>Edit</a></li>
                                     <?php endif; ?>
                                     <li><a class="dropdown-item"
-                                            href="<?= BASE_PATH ?>/estimates/download_pdf/<?= $e['token'] ?>"><i
-                                                class="bi bi-file-pdf me-2"></i>PDF</a></li>
-                                    <li><a class="dropdown-item py-2"
-                                            href="<?= BASE_PATH ?>/estimates/add?project=<?= $project['token'] ?>&source=<?= $e['token'] ?>"><i
-                                                class="bi bi-copy me-2"></i> Revise</a></li>
+                                            href="<?= BASE_PATH ?>/estimates/download/<?= $e['token'] ?>"><i
+                                                class="bi bi-file-pdf me-2"></i>Download PDF</a></li>
+                                    <li><a class="dropdown-item py-2" href="#"
+                                            onclick='raiseRequestModal(<?= htmlspecialchars(json_encode($e), ENT_QUOTES, "UTF-8") ?>); return false;'>
+                                            <i class="bi bi-megaphone me-2"></i> Raise Request
+                                        </a></li>
+
                                     <li><a class="dropdown-item py-2" href="#"
                                             onclick="duplicateAsOption('<?= $e['token'] ?>'); return false;"><i
                                                 class="bi bi-diagram-3 me-2"></i> Duplicate as Option</a></li>
@@ -164,7 +197,9 @@
                         </td>
                     </tr>
                     <?php foreach ($historicalEstimates as $e): ?>
-                        <tr class="collapse historical-rows bg-light bg-opacity-25 text-muted">
+                        <tr class="collapse historical-rows bg-light bg-opacity-25 text-muted"
+                            onclick="window.location.href='<?= BASE_PATH ?>/estimates/edit/<?= $e['token'] ?>'"
+                            style="cursor: pointer;">
                             <td class="ps-3 small col-ref">
                                 <i class="bi bi-arrow-return-right me-2 opacity-50"></i>
                                 <?= $e['quote_reference'] ?>
@@ -176,16 +211,26 @@
                                 <?php endif; ?>
                             </td>
                             <td class="small col-date opacity-75"><?= date('d M Y', strtotime($e['proposal_date'])) ?></td>
-                            <td class="small col-value opacity-75">₹<?= number_format($e['project_cost'] ?? 0) ?></td>
+                            <td class="small col-value opacity-75">
+                                <?php
+                                $hBase = (float) ($e['project_cost'] ?? 0);
+                                $hGst = (float) ($e['gst_percentage'] ?? 18);
+                                $hTotal = $hBase * (1 + $hGst / 100);
+                                ?>
+                                ₹<?= number_format($hTotal, 0) ?>
+                            </td>
                             <td class="col-team opacity-50">
                                 <div class="x-small">-</div>
                             </td>
                             <td class="col-status opacity-75">
                                 <span class="badge bg-secondary bg-opacity-25 text-secondary rounded-pill px-2">Locked</span>
                             </td>
-                            <td class="text-end pe-3 opacity-75">
-                                <a href="<?= BASE_PATH ?>/estimates/view/<?= $e['token'] ?>"
+                            <td class="text-end pe-3 opacity-75" onclick="event.stopPropagation();">
+                                <a href="<?= BASE_PATH ?>/estimates/edit/<?= $e['token'] ?>"
                                     class="btn btn-xs btn-outline-secondary" title="View Snapshot"><i class="bi bi-eye"></i></a>
+                                <a href="<?= BASE_PATH ?>/estimates/download/<?= $e['token'] ?>"
+                                    class="btn btn-xs btn-outline-secondary ms-1" title="Download PDF"><i
+                                        class="bi bi-file-pdf"></i></a>
                             </td>
                         </tr>
                     <?php endforeach; ?>
@@ -282,6 +327,32 @@
             .catch(err => {
                 console.error(err);
                 alert('Network error occurred');
+            });
+    }
+
+    function renameEstimate(estimateId, currentLabel) {
+        const newLabel = prompt('Enter a name for this estimate (e.g. Master Plan, Option A):', currentLabel);
+        if (newLabel === null) return; // User cancelled
+
+        const formData = new FormData();
+        formData.append('estimate_id', estimateId);
+        formData.append('estimate_label', newLabel);
+
+        fetch('<?= BASE_PATH ?>/api/project/rename-estimate', {
+            method: 'POST',
+            body: formData
+        })
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) {
+                    location.reload();
+                } else {
+                    alert(data.message || 'Failed to rename estimate.');
+                }
+            })
+            .catch(err => {
+                console.error(err);
+                alert('Error renaming estimate.');
             });
     }
 </script>

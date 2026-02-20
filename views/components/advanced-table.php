@@ -7,12 +7,14 @@ foreach ($tableConfig['columns'] as $key => $val) {
             'label' => $val['label'] ?? '',
             'visible' => $val['visible'] ?? true,
             'locked' => $val['locked'] ?? false,
+            'sortable' => $val['sortable'] ?? false,
         ];
     } else {
         $normalizedColumns[$key] = [
             'label' => $val,
             'visible' => true,
             'locked' => false,
+            'sortable' => false,
         ];
     }
     if (!$normalizedColumns[$key]['visible']) {
@@ -20,6 +22,16 @@ foreach ($tableConfig['columns'] as $key => $val) {
     }
 }
 ?>
+<style>
+    .sort-header {
+        cursor: pointer;
+        user-select: none;
+        white-space: nowrap;
+    }
+    .sort-header:hover {
+        background-color: rgba(0,0,0,0.02);
+    }
+</style>
 <div class="card mb-3">
     <div class="d-flex justify-content-between align-items-center px-3 ">
         <h5 class="card-title">Filters</h5>
@@ -114,11 +126,17 @@ foreach ($tableConfig['columns'] as $key => $val) {
 
     <div class="card-body">
 
-        <table class="table table-striped" id="<?= $tableConfig['id'] ?>">
+        <table class="table table-striped table-hover" id="<?= $tableConfig['id'] ?>">
             <thead>
                 <tr>
                     <?php foreach ($normalizedColumns as $key => $col): ?>
-                        <th class="col-<?= $key ?>"><?= $col['label'] ?></th>
+                        <th class="col-<?= $key ?> <?= $col['sortable'] ? 'sort-header' : '' ?>"
+                            <?= $col['sortable'] ? 'data-sort="' . $key . '" onclick="erpTable.sortBy(\'' . $tableConfig['id'] . '\', \'' . $key . '\')"' : '' ?>>
+                            <?= $col['label'] ?>
+                            <?php if ($col['sortable']): ?>
+                                <i class="bi bi-arrow-down-up sort-icon ms-1 opacity-25"></i>
+                            <?php endif; ?>
+                        </th>
                     <?php endforeach; ?>
                     <th>Actions</th>
                 </tr>

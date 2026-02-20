@@ -1,3 +1,23 @@
+<!-- Complimentary Selection Modal -->
+<div class="modal fade" id="complimentaryModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header bg-warning text-dark">
+                <h5 class="modal-title fw-bold"><i class="bi bi-gift-fill me-2"></i> Select Complimentary</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p class="text-muted small mb-4">Select an authorized project complimentary to add to this room. These
+                    items
+                    are grounded in the project value thresholds.</p>
+                <div id="complimentaryList" class="list-group">
+                    <!-- Dynamic List -->
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- Add Product Modal -->
 <div class="modal fade" id="addProductModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-xl">

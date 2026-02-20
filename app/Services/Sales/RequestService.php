@@ -89,9 +89,14 @@ class RequestService
     {
         return $this->projectRepo->getPendingRequests();
     }
-    public function getRequests($status = null): array
+    public function getRequests($status = null, array $cityIds = [], $employeeId = null, $isSuperadmin = false): array
     {
-        return $this->projectRepo->getRequests($status);
+        return $this->projectRepo->getRequests($status, $cityIds, $employeeId, $isSuperadmin);
+    }
+    public function getUserCities($actionSlug)
+    {
+        $permRepo = new PermissionRepository();
+        return $permRepo->getUserCities($actionSlug);
     }
     public function getRequestsByEstimate($estimateId): array
     {
@@ -117,5 +122,23 @@ class RequestService
     public function updateRequest($id, array $data)
     {
         return $this->projectRepo->updateRequest($id, $data);
+    }
+    public function deleteRequest($id)
+    {
+        $req = $this->projectRepo->getRequestById($id);
+        if (!$req)
+            return false;
+
+        // Only allow the original requester or Superadmin to delete
+        if ($req['created_by'] != Auth::user()->employee_id && Auth::user()->role !== 'Superadmin') {
+            return false;
+        }
+
+        // Also check if request is still pending
+        if ($req['request_status'] !== 'pending') {
+            return false;
+        }
+
+        return $this->projectRepo->deleteRaiseRequest($id);
     }
 }

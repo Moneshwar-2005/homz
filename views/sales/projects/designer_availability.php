@@ -13,81 +13,80 @@ $busyDesigners = $totalDesigners - $availableNow;
 $avgLoad = $totalDesigners > 0 ? array_sum(array_column($designers, 'active_count')) / $totalDesigners : 0;
 ?>
 
+<?php
+$breadcrumb = [
+    'title' => 'Designer Availability',
+    'items' => [
+        ['label' => 'Sales', 'link' => BASE_PATH . '/projects'],
+        ['label' => 'Designer Availability']
+    ]
+];
+include __DIR__ . '/../../components/breadcrumb.php';
+?>
+
 <div class="availability-dashboard">
-    <!-- Clean Header -->
-    <div class="dashboard-header border-bottom bg-white">
-        <div class="container-fluid px-4 py-4">
-            <div class="d-flex justify-content-between align-items-start mb-4">
-                <div>
-                    <nav aria-label="breadcrumb">
-                        <ol class="breadcrumb mb-1"> 
-                            <li class="breadcrumb-item"><a href="<?= BASE_PATH ?>/projects" class="text-decoration-none text-primary fw-medium">Sales</a></li>
-                            <li class="breadcrumb-item active fw-bold text-dark" aria-current="page">Designer Availability</li>
-                        </ol>
-                    </nav>
-                    <h2 class="fw-bold text-dark mb-0">Designer Availability</h2>
-                    <p class="text-muted small mb-0">Monitor designer workloads and project timelines in real-time.</p>
-                </div>
+    <div class="container-fluid px-4">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <p class="text-muted small mb-0">Monitor designer workloads and project timelines in real-time.</p>
 
-                <div class="d-flex gap-2">
-                    <form action="" method="GET" class="d-flex gap-2" id="filterForm">
-                        <select name="city" class="form-select filter-select" onchange="this.form.submit()">
-                            <option value="">All Cities</option>
-                            <?php foreach ($cities as $city): ?>
-                                <option value="<?= $city['id'] ?>" <?= ($filters['city'] ?? '') == $city['id'] ? 'selected' : '' ?>>
-                                    <?= htmlspecialchars($city['name']) ?>
-                                </option>
-                            <?php endforeach; ?>
-                        </select>
-                        <select name="branch" class="form-select filter-select" onchange="this.form.submit()">
-                            <option value="">All Branches</option>
-                            <?php foreach ($branches as $branch): ?>
-                                <option value="<?= $branch['id'] ?>" <?= ($filters['branch'] ?? '') == $branch['id'] ? 'selected' : '' ?>>
-                                    <?= htmlspecialchars($branch['branch_name']) ?>
-                                </option>
-                            <?php endforeach; ?>
-                        </select>
-                    </form>
+            <div class="d-flex gap-2">
+                <form action="" method="GET" class="d-flex gap-2" id="filterForm">
+                    <select name="city" class="form-select filter-select" onchange="this.form.submit()">
+                        <option value="">All Cities</option>
+                        <?php foreach ($cities as $city): ?>
+                            <option value="<?= $city['id'] ?>" <?= ($filters['city'] ?? '') == $city['id'] ? 'selected' : '' ?>>
+                                <?= htmlspecialchars($city['name']) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                    <select name="branch" class="form-select filter-select" onchange="this.form.submit()">
+                        <option value="">All Branches</option>
+                        <?php foreach ($branches as $branch): ?>
+                            <option value="<?= $branch['id'] ?>" <?= ($filters['branch'] ?? '') == $branch['id'] ? 'selected' : '' ?>>
+                                <?= htmlspecialchars($branch['branch_name']) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </form>
+            </div>
+        </div>
+
+        <!-- Enhanced Summary Bar -->
+        <div class="row g-3 mb-4">
+            <div class="col-md-4">
+                <div class="stat-minimal-card filter-card active h-100" data-filter="all">
+                    <div class="d-flex align-items-center gap-2 mb-1">
+                        <i class="bi bi-people text-muted"></i>
+                        <span class="small text-muted fw-bold text-uppercase">All Designers</span>
+                    </div>
+                    <div class="h3 fw-bold text-dark mb-0"><?= $totalDesigners ?></div>
                 </div>
             </div>
-
-            <!-- Enhanced Summary Bar -->
-            <div class="row g-3 mb-4">
-                <div class="col-md-4">
-                    <div class="stat-minimal-card filter-card active h-100" data-filter="all">
-                        <div class="d-flex align-items-center gap-2 mb-1">
-                            <i class="bi bi-people text-muted"></i>
-                            <span class="small text-muted fw-bold text-uppercase">All Designers</span>
-                        </div>
-                        <div class="h3 fw-bold text-dark mb-0"><?= $totalDesigners ?></div>
+            <div class="col-md-4">
+                <div class="stat-minimal-card filter-card h-100" data-filter="busy">
+                    <div class="d-flex align-items-center gap-2 mb-1">
+                        <i class="bi bi-speedometer2 text-muted"></i>
+                        <span class="small text-muted fw-bold text-uppercase">Assigned</span>
                     </div>
-                </div>
-                <div class="col-md-4">
-                    <div class="stat-minimal-card filter-card h-100" data-filter="busy">
-                        <div class="d-flex align-items-center gap-2 mb-1">
-                            <i class="bi bi-speedometer2 text-muted"></i>
-                            <span class="small text-muted fw-bold text-uppercase">Assigned</span>
-                        </div>
-                        <div class="h3 fw-bold text-dark mb-0"><?= $busyDesigners ?></div>
-                    </div>
-                </div>
-                <div class="col-md-4">
-                    <div class="stat-minimal-card filter-card border-start-success h-100" data-filter="free">
-                        <div class="d-flex align-items-center gap-2 mb-1">
-                            <i class="bi bi-calendar-check text-success"></i>
-                            <span class="small text-muted fw-bold text-uppercase">Not Assigned</span>
-                        </div>
-                        <div class="h3 fw-bold text-success mb-0"><?= $availableNow ?></div>
-                    </div>
+                    <div class="h3 fw-bold text-dark mb-0"><?= $busyDesigners ?></div>
                 </div>
             </div>
-
-            <!-- Search Section (Tabs removed) -->
-            <div class="d-flex flex-wrap justify-content-end align-items-center gap-3">
-                <div class="search-box">
-                    <i class="bi bi-search"></i>
-                    <input type="text" id="designerSearch" class="form-control" placeholder="Search by designer name...">
+            <div class="col-md-4">
+                <div class="stat-minimal-card filter-card border-start-success h-100" data-filter="free">
+                    <div class="d-flex align-items-center gap-2 mb-1">
+                        <i class="bi bi-calendar-check text-success"></i>
+                        <span class="small text-muted fw-bold text-uppercase">Not Assigned</span>
+                    </div>
+                    <div class="h3 fw-bold text-success mb-0"><?= $availableNow ?></div>
                 </div>
+            </div>
+        </div>
+
+        <!-- Search Section -->
+        <div class="d-flex flex-wrap justify-content-end align-items-center gap-3">
+            <div class="search-box">
+                <i class="bi bi-search"></i>
+                <input type="text" id="designerSearch" class="form-control" placeholder="Search by designer name...">
             </div>
         </div>
     </div>

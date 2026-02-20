@@ -112,10 +112,24 @@ document.addEventListener("DOMContentLoaded", function () {
       paymentSection.dataset.isInclusive = step.is_inclusive_step ? '1' : '0';
       paymentSection.dataset.isBooking = (step.step_name && step.step_name.toLowerCase().includes('booking')) ? '1' : '0';
 
+      const isPaymentInput = document.getElementById("form_is_payment_step");
+      const isPaidHidden = document.getElementById("form_is_paid_hidden");
+      if (isPaymentInput) isPaymentInput.value = '1';
+      if (isPaidHidden) isPaidHidden.value = '1';
+
       if (isPaidCheck) isPaidCheck.checked = step.is_paid == 1;
       if (paidAmountInput) paidAmountInput.value = step.is_paid == 1 && step.paid_amount ? step.paid_amount : step.expected_amount;
       if (paymentDateInput) paymentDateInput.value = step.payment_date || new Date().toISOString().split("T")[0];
       if (paymentDateWrapper) paymentDateWrapper.style.display = step.is_paid == 1 ? "flex" : "none";
+
+      const proofInput = document.getElementById("form_payment_proof");
+      if (proofInput) {
+        proofInput.required = true;
+        const proofLabel = proofInput.previousElementSibling;
+        if (proofLabel && !proofLabel.querySelector('.text-danger')) {
+          proofLabel.innerHTML += ' <span class="text-danger fw-bold">*</span>';
+        }
+      }
 
       const estSelect = document.getElementById("form_estimate_id");
       if (estSelect) estSelect.value = step.estimate_id || '';
@@ -125,6 +139,20 @@ document.addEventListener("DOMContentLoaded", function () {
         expectedDisplay.innerText = "₹" + parseFloat(step.expected_amount).toLocaleString("en-IN");
     } else if (paymentSection) {
       paymentSection.dataset.hasPayment = '0';
+      const isPaymentInput = document.getElementById("form_is_payment_step");
+      const isPaidHidden = document.getElementById("form_is_paid_hidden");
+      if (isPaymentInput) isPaymentInput.value = '0';
+      if (isPaidHidden) isPaidHidden.value = '0';
+
+      const proofInput = document.getElementById("form_payment_proof");
+      if (proofInput) {
+        proofInput.required = false;
+        const proofLabel = proofInput.previousElementSibling;
+        if (proofLabel) {
+          const star = proofLabel.querySelector('.text-danger');
+          if (star) star.remove();
+        }
+      }
     }
 
     // Trigger visibility update
@@ -294,99 +322,103 @@ document.addEventListener("DOMContentLoaded", function () {
     }
   }
 
-  // Main form submission is handled inline in timeline.php to ensure reliability and facilitate debugging.
+  // Trigger initial calculation if form is present
+  setTimeout(calculatePaymentDetails, 100);
+});
+
+// Main form submission is handled inline in timeline.php to ensure reliability and facilitate debugging.
 
 
 
-  window.generateTimelinePreview = function () {
-    const displayArea = document.getElementById("timeline-display-area");
-    const editArea = document.getElementById("timeline-edit-area");
-    const tableBody = document.querySelector("#proposed-steps-table tbody");
+window.generateTimelinePreview = function () {
+  const displayArea = document.getElementById("timeline-display-area");
+  const editArea = document.getElementById("timeline-edit-area");
+  const tableBody = document.querySelector("#proposed-steps-table tbody");
 
-    if (tableBody) tableBody.innerHTML = '<tr><td colspan="3" class="text-center py-4"><span class="spinner-border spinner-border-sm text-primary me-2"></span> Calculating...</td></tr>';
-    if (displayArea) displayArea.style.display = "none";
-    if (editArea) editArea.style.display = "block";
+  if (tableBody) tableBody.innerHTML = '<tr><td colspan="3" class="text-center py-4"><span class="spinner-border spinner-border-sm text-primary me-2"></span> Calculating...</td></tr>';
+  if (displayArea) displayArea.style.display = "none";
+  if (editArea) editArea.style.display = "block";
 
-    fetch(window.BASE_PATH + "/api/project/generate-timeline?project_id=" + window.PROJECT_ID, { method: "POST" })
-      .then((r) => r.json())
-      .then((data) => {
-        if (data.success) {
-          renderProposedSteps(data.steps);
-        } else {
-          alert("Failed to generate preview.");
-          cancelTimelinePreview();
-        }
-      })
-      .catch((err) => {
-        console.error(err);
-        alert("Error calculating timeline.");
+  fetch(window.BASE_PATH + "/api/project/generate-timeline?project_id=" + window.PROJECT_ID, { method: "POST" })
+    .then((r) => r.json())
+    .then((data) => {
+      if (data.success) {
+        renderProposedSteps(data.steps);
+      } else {
+        alert("Failed to generate preview.");
         cancelTimelinePreview();
-      });
-  };
-
-  const HOLIDAYS = [];
-  fetch(window.BASE_PATH + '/api/holidays')
-    .then(r => r.json())
-    .then(data => {
-      if (data.success && Array.isArray(data.holidays)) {
-        data.holidays.forEach(h => HOLIDAYS.push(h));
       }
     })
-    .catch(e => console.error("Failed to load holidays", e));
+    .catch((err) => {
+      console.error(err);
+      alert("Error calculating timeline.");
+      cancelTimelinePreview();
+    });
+};
 
-  function isWorkingDay(date) {
-    const day = date.getDay();
-    const dateString = date.toISOString().split('T')[0];
-    return day !== 2 && !HOLIDAYS.includes(dateString);
-  }
-
-  function addWorkingDays(startDateStr, days) {
-    let date = new Date(startDateStr);
-    let added = 0;
-    let direction = days >= 0 ? 1 : -1;
-    days = Math.abs(days);
-
-    while (added < days) {
-      date.setDate(date.getDate() + direction);
-      if (isWorkingDay(date)) {
-        added++;
-      }
+const HOLIDAYS = [];
+fetch(window.BASE_PATH + '/api/holidays')
+  .then(r => r.json())
+  .then(data => {
+    if (data.success && Array.isArray(data.holidays)) {
+      data.holidays.forEach(h => HOLIDAYS.push(h));
     }
-    return date.toISOString().split('T')[0];
-  }
+  })
+  .catch(e => console.error("Failed to load holidays", e));
 
-  function getWorkingDaysDiff(startDateStr, endDateStr) {
-    let start = new Date(startDateStr);
-    let end = new Date(endDateStr);
-    if (start > end) return -getWorkingDaysDiff(endDateStr, startDateStr);
+function isWorkingDay(date) {
+  const day = date.getDay();
+  const dateString = date.toISOString().split('T')[0];
+  return day !== 2 && !HOLIDAYS.includes(dateString);
+}
 
-    let count = 0;
-    let curr = new Date(start);
-    while (curr < end) {
-      curr.setDate(curr.getDate() + 1);
-      if (isWorkingDay(curr)) count++;
+function addWorkingDays(startDateStr, days) {
+  let date = new Date(startDateStr);
+  let added = 0;
+  let direction = days >= 0 ? 1 : -1;
+  days = Math.abs(days);
+
+  while (added < days) {
+    date.setDate(date.getDate() + direction);
+    if (isWorkingDay(date)) {
+      added++;
     }
-    return count;
   }
+  return date.toISOString().split('T')[0];
+}
 
-  function renderProposedSteps(steps) {
-    const tableBody = document.querySelector("#proposed-steps-table tbody");
-    if (!tableBody) return;
-    tableBody.innerHTML = "";
+function getWorkingDaysDiff(startDateStr, endDateStr) {
+  let start = new Date(startDateStr);
+  let end = new Date(endDateStr);
+  if (start > end) return -getWorkingDaysDiff(endDateStr, startDateStr);
 
-    let currentStage = 0;
-    steps.forEach((step, index) => {
-      if (currentStage !== step.stage_number) {
-        currentStage = step.stage_number;
-        const headerTr = document.createElement("tr");
-        headerTr.className = "table-light";
-        headerTr.innerHTML = `<td colspan="4" class="fw-bold small text-uppercase ps-4">${step.stage_label}</td>`;
-        tableBody.appendChild(headerTr);
-      }
+  let count = 0;
+  let curr = new Date(start);
+  while (curr < end) {
+    curr.setDate(curr.getDate() + 1);
+    if (isWorkingDay(curr)) count++;
+  }
+  return count;
+}
 
-      const tr = document.createElement("tr");
-      tr.setAttribute("data-index", index);
-      tr.innerHTML = `
+function renderProposedSteps(steps) {
+  const tableBody = document.querySelector("#proposed-steps-table tbody");
+  if (!tableBody) return;
+  tableBody.innerHTML = "";
+
+  let currentStage = 0;
+  steps.forEach((step, index) => {
+    if (currentStage !== step.stage_number) {
+      currentStage = step.stage_number;
+      const headerTr = document.createElement("tr");
+      headerTr.className = "table-light";
+      headerTr.innerHTML = `<td colspan="4" class="fw-bold small text-uppercase ps-4">${step.stage_label}</td>`;
+      tableBody.appendChild(headerTr);
+    }
+
+    const tr = document.createElement("tr");
+    tr.setAttribute("data-index", index);
+    tr.innerHTML = `
                 <td class="ps-4">
                     <div class="fw-semibold">${step.step_name}</div>
                     <input type="hidden" class="step-id-input" value="${step.step_id}">
@@ -402,114 +434,114 @@ document.addEventListener("DOMContentLoaded", function () {
                     <button class="btn btn-xs btn-outline-danger border-0" onclick="removeStep(this)" title="Skip Step"><i class="bi bi-trash"></i></button>
                 </td>
             `;
-      tableBody.appendChild(tr);
+    tableBody.appendChild(tr);
+  });
+
+  attachTimelineListeners();
+}
+
+window.removeStep = function (btn) {
+  if (!confirm("Are you sure you want to remove this step?")) return;
+  const row = btn.closest('tr');
+  const rows = document.querySelectorAll("#proposed-steps-table tbody tr:not(.table-light)");
+  const index = Array.from(rows).indexOf(row);
+  row.remove();
+  cascadeDates(index);
+};
+
+function attachTimelineListeners() {
+  const rows = document.querySelectorAll("#proposed-steps-table tbody tr:not(.table-light)");
+  rows.forEach((row, index) => {
+    const delayInput = row.querySelector('.delay-input');
+    const dateInput = row.querySelector('.planned-date-input');
+
+    delayInput.addEventListener('change', function () {
+      updateRowDateFromDelay(index);
+      cascadeDates(index + 1);
+    });
+    delayInput.addEventListener('keyup', function () {
+      updateRowDateFromDelay(index);
+      cascadeDates(index + 1);
     });
 
-    attachTimelineListeners();
-  }
-
-  window.removeStep = function (btn) {
-    if (!confirm("Are you sure you want to remove this step?")) return;
-    const row = btn.closest('tr');
-    const rows = document.querySelectorAll("#proposed-steps-table tbody tr:not(.table-light)");
-    const index = Array.from(rows).indexOf(row);
-    row.remove();
-    cascadeDates(index);
-  };
-
-  function attachTimelineListeners() {
-    const rows = document.querySelectorAll("#proposed-steps-table tbody tr:not(.table-light)");
-    rows.forEach((row, index) => {
-      const delayInput = row.querySelector('.delay-input');
-      const dateInput = row.querySelector('.planned-date-input');
-
-      delayInput.addEventListener('change', function () {
-        updateRowDateFromDelay(index);
-        cascadeDates(index + 1);
-      });
-      delayInput.addEventListener('keyup', function () {
-        updateRowDateFromDelay(index);
-        cascadeDates(index + 1);
-      });
-
-      dateInput.addEventListener('change', function () {
-        const val = this.value;
-        if (val) {
-          let d = new Date(val);
-          if (!isWorkingDay(d)) {
-            alert("Selected date is a holiday/Tuesday. Moving to next working day.");
-            while (!isWorkingDay(d)) {
-              d.setDate(d.getDate() + 1);
-            }
-            this.value = d.toISOString().split('T')[0];
+    dateInput.addEventListener('change', function () {
+      const val = this.value;
+      if (val) {
+        let d = new Date(val);
+        if (!isWorkingDay(d)) {
+          alert("Selected date is a holiday/Tuesday. Moving to next working day.");
+          while (!isWorkingDay(d)) {
+            d.setDate(d.getDate() + 1);
           }
+          this.value = d.toISOString().split('T')[0];
         }
-        updateDelayFromDate(index);
-        cascadeDates(index + 1);
-      });
+      }
+      updateDelayFromDate(index);
+      cascadeDates(index + 1);
     });
+  });
+}
+
+function updateRowDateFromDelay(index) {
+  const rows = document.querySelectorAll("#proposed-steps-table tbody tr:not(.table-light)");
+  if (index < 0 || index >= rows.length) return;
+  const row = rows[index];
+  const delay = parseInt(row.querySelector('.delay-input').value) || 0;
+  let baseDateStr;
+  if (index === 0) {
+    return;
+  } else {
+    const prevRow = rows[index - 1];
+    baseDateStr = prevRow.querySelector('.planned-date-input').value;
   }
-
-  function updateRowDateFromDelay(index) {
-    const rows = document.querySelectorAll("#proposed-steps-table tbody tr:not(.table-light)");
-    if (index < 0 || index >= rows.length) return;
-    const row = rows[index];
-    const delay = parseInt(row.querySelector('.delay-input').value) || 0;
-    let baseDateStr;
-    if (index === 0) {
-      return;
-    } else {
-      const prevRow = rows[index - 1];
-      baseDateStr = prevRow.querySelector('.planned-date-input').value;
-    }
-    if (baseDateStr) {
-      const newDate = addWorkingDays(baseDateStr, delay);
-      row.querySelector('.planned-date-input').value = newDate;
-    }
+  if (baseDateStr) {
+    const newDate = addWorkingDays(baseDateStr, delay);
+    row.querySelector('.planned-date-input').value = newDate;
   }
+}
 
-  function updateDelayFromDate(index) {
-    const rows = document.querySelectorAll("#proposed-steps-table tbody tr:not(.table-light)");
-    const row = rows[index];
-    const dateStr = row.querySelector('.planned-date-input').value;
-    let baseDateStr;
-    if (index === 0) {
-      return;
-    } else {
-      const prevRow = rows[index - 1];
-      baseDateStr = prevRow.querySelector('.planned-date-input').value;
-    }
-    if (baseDateStr && dateStr) {
-      const diff = getWorkingDaysDiff(baseDateStr, dateStr);
-      row.querySelector('.delay-input').value = diff;
-    }
+function updateDelayFromDate(index) {
+  const rows = document.querySelectorAll("#proposed-steps-table tbody tr:not(.table-light)");
+  const row = rows[index];
+  const dateStr = row.querySelector('.planned-date-input').value;
+  let baseDateStr;
+  if (index === 0) {
+    return;
+  } else {
+    const prevRow = rows[index - 1];
+    baseDateStr = prevRow.querySelector('.planned-date-input').value;
   }
-
-  function cascadeDates(startIndex) {
-    const rows = document.querySelectorAll("#proposed-steps-table tbody tr:not(.table-light)");
-    for (let i = startIndex; i < rows.length; i++) {
-      updateRowDateFromDelay(i);
-    }
+  if (baseDateStr && dateStr) {
+    const diff = getWorkingDaysDiff(baseDateStr, dateStr);
+    row.querySelector('.delay-input').value = diff;
   }
+}
 
-  window.cancelTimelinePreview = function () {
-    const display = document.getElementById("timeline-display-area");
-    const edit = document.getElementById("timeline-edit-area");
-    if (display) display.style.display = "block";
-    if (edit) edit.style.display = "none";
-  };
+function cascadeDates(startIndex) {
+  const rows = document.querySelectorAll("#proposed-steps-table tbody tr:not(.table-light)");
+  for (let i = startIndex; i < rows.length; i++) {
+    updateRowDateFromDelay(i);
+  }
+}
 
-  window.addCustomStep = function () {
-    const rows = document.querySelectorAll("#proposed-steps-table tbody tr:not(.table-light)");
-    let prevDate = new Date().toISOString().split('T')[0];
-    if (rows.length > 0) {
-      prevDate = rows[rows.length - 1].querySelector('.planned-date-input').value;
-    }
-    const newDate = addWorkingDays(prevDate, 0);
-    const tableBody = document.querySelector("#proposed-steps-table tbody");
-    const tr = document.createElement("tr");
-    tr.className = "bg-primary bg-opacity-10";
-    tr.innerHTML = `
+window.cancelTimelinePreview = function () {
+  const display = document.getElementById("timeline-display-area");
+  const edit = document.getElementById("timeline-edit-area");
+  if (display) display.style.display = "block";
+  if (edit) edit.style.display = "none";
+};
+
+window.addCustomStep = function () {
+  const rows = document.querySelectorAll("#proposed-steps-table tbody tr:not(.table-light)");
+  let prevDate = new Date().toISOString().split('T')[0];
+  if (rows.length > 0) {
+    prevDate = rows[rows.length - 1].querySelector('.planned-date-input').value;
+  }
+  const newDate = addWorkingDays(prevDate, 0);
+  const tableBody = document.querySelector("#proposed-steps-table tbody");
+  const tr = document.createElement("tr");
+  tr.className = "bg-primary bg-opacity-10";
+  tr.innerHTML = `
             <td class="ps-4">
                 <input type="text" class="form-control form-control-sm task-name-input fw-bold text-primary" placeholder="Enter Task Name" required>
                 <input type="hidden" class="step-id-input" value="">
@@ -525,17 +557,17 @@ document.addEventListener("DOMContentLoaded", function () {
                 <button class="btn btn-xs btn-outline-danger border-0" onclick="removeStep(this)" title="Remove Step"><i class="bi bi-trash"></i></button>
             </td>
         `;
-    tableBody.appendChild(tr);
-    attachTimelineListeners();
-  };
+  tableBody.appendChild(tr);
+  attachTimelineListeners();
+};
 
-  window.addCustomStepAfter = function (btn) {
-    const currentRow = btn.closest('tr');
-    const prevDate = currentRow.querySelector('.planned-date-input').value;
-    const newDate = addWorkingDays(prevDate, 0);
-    const newTr = document.createElement("tr");
-    newTr.className = "bg-primary bg-opacity-10";
-    newTr.innerHTML = `
+window.addCustomStepAfter = function (btn) {
+  const currentRow = btn.closest('tr');
+  const prevDate = currentRow.querySelector('.planned-date-input').value;
+  const newDate = addWorkingDays(prevDate, 0);
+  const newTr = document.createElement("tr");
+  newTr.className = "bg-primary bg-opacity-10";
+  newTr.innerHTML = `
             <td class="ps-4">
                 <input type="text" class="form-control form-control-sm task-name-input fw-bold text-primary" placeholder="Enter Task Name" required>
                 <input type="hidden" class="step-id-input" value="">
@@ -551,104 +583,104 @@ document.addEventListener("DOMContentLoaded", function () {
                 <button class="btn btn-xs btn-outline-danger border-0" onclick="removeStep(this)" title="Remove Step"><i class="bi bi-trash"></i></button>
             </td>
         `;
-    currentRow.after(newTr);
-    attachTimelineListeners();
-    const rows = document.querySelectorAll("#proposed-steps-table tbody tr:not(.table-light)");
-    const index = Array.from(rows).indexOf(newTr);
-    cascadeDates(index + 1);
-  };
+  currentRow.after(newTr);
+  attachTimelineListeners();
+  const rows = document.querySelectorAll("#proposed-steps-table tbody tr:not(.table-light)");
+  const index = Array.from(rows).indexOf(newTr);
+  cascadeDates(index + 1);
+};
 
-  window.saveTimelineSteps = function () {
-    const btn = document.getElementById("save-timeline-btn");
-    btn.disabled = true;
-    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Saving...';
+window.saveTimelineSteps = function () {
+  const btn = document.getElementById("save-timeline-btn");
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Saving...';
 
-    const steps = [];
-    let valid = true;
-    document.querySelectorAll("#proposed-steps-table tbody tr:not(.table-light)").forEach((tr) => {
-      const stepId = tr.querySelector(".step-id-input").value;
-      const taskNameInput = tr.querySelector(".task-name-input");
-      const taskName = taskNameInput ? taskNameInput.value.trim() : "";
-      if (!stepId && !taskName) {
-        valid = false;
-        if (taskNameInput) taskNameInput.classList.add('is-invalid');
-      }
-      steps.push({
-        step_id: stepId,
-        task_name: taskName,
-        planned_date: tr.querySelector(".planned-date-input").value,
-      });
-    });
-
-    if (!valid) {
-      alert("Please enter names for all custom tasks.");
-      btn.disabled = false;
-      btn.innerHTML = '<i class="bi bi-check-circle me-1"></i> Confirm & Save Timeline';
-      return;
+  const steps = [];
+  let valid = true;
+  document.querySelectorAll("#proposed-steps-table tbody tr:not(.table-light)").forEach((tr) => {
+    const stepId = tr.querySelector(".step-id-input").value;
+    const taskNameInput = tr.querySelector(".task-name-input");
+    const taskName = taskNameInput ? taskNameInput.value.trim() : "";
+    if (!stepId && !taskName) {
+      valid = false;
+      if (taskNameInput) taskNameInput.classList.add('is-invalid');
     }
-
-    const formData = new FormData();
-    formData.append("project_id", window.PROJECT_ID);
-    steps.forEach((s, i) => {
-      formData.append(`steps[${i}][step_id]`, s.step_id);
-      formData.append(`steps[${i}][task_name]`, s.task_name);
-      formData.append(`steps[${i}][planned_date]`, s.planned_date);
+    steps.push({
+      step_id: stepId,
+      task_name: taskName,
+      planned_date: tr.querySelector(".planned-date-input").value,
     });
+  });
 
-    fetch(window.BASE_PATH + "/api/project/save-timeline-steps", {
-      method: "POST",
-      body: formData,
-    })
-      .then((r) => r.json())
-      .then((data) => {
-        if (data.success) {
-          const url = new URL(window.location.href);
-          url.searchParams.delete("generate_timeline");
-          window.location.href = url.toString();
-        } else {
-          alert(data.message || "Error saving timeline");
-          btn.disabled = false;
-          btn.innerHTML = '<i class="bi bi-check-circle me-1"></i> Confirm & Save Timeline';
-        }
-      })
-      .catch((e) => {
-        console.error(e);
-        alert("An unexpected error occurred.");
-        btn.disabled = false;
-        btn.innerHTML = '<i class="bi bi-check-circle me-1"></i> Confirm & Save Timeline';
-      });
-  };
-
-  const urlParams = new URLSearchParams(window.location.search);
-  const noTimelineElement = document.querySelector("#timeline-display-area .alert-info");
-  if (urlParams.get("generate_timeline") === "1" && noTimelineElement) {
-    const tabBtn = document.querySelector('[data-bs-target="#timeline"]');
-    if (tabBtn) {
-      tabBtn.click();
-      setTimeout(() => window.generateTimelinePreview(), 300);
-    }
+  if (!valid) {
+    alert("Please enter names for all custom tasks.");
+    btn.disabled = false;
+    btn.innerHTML = '<i class="bi bi-check-circle me-1"></i> Confirm & Save Timeline';
+    return;
   }
 
-  // MOM & Comment Modal Logic
-  window.openMOMs = function (trackingId) {
-    const modalEl = document.getElementById('momModal');
-    if (!modalEl) return;
-    loadMOMs(trackingId);
-    new bootstrap.Modal(modalEl).show();
-  };
+  const formData = new FormData();
+  formData.append("project_id", window.PROJECT_ID);
+  steps.forEach((s, i) => {
+    formData.append(`steps[${i}][step_id]`, s.step_id);
+    formData.append(`steps[${i}][task_name]`, s.task_name);
+    formData.append(`steps[${i}][planned_date]`, s.planned_date);
+  });
 
-  function loadMOMs(trackingId) {
-    const list = document.getElementById('mom-list');
-    list.innerHTML = '<div class="text-center"><div class="spinner-border spinner-border-sm"></div> Loading...</div>';
-    fetch(window.BASE_PATH + '/api/project/timeline/moms?tracking_id=' + trackingId)
-      .then(r => r.json())
-      .then(data => {
-        if (data.success) {
-          if (data.data.length === 0) {
-            list.innerHTML = '<p class="text-muted text-center">No MOMs found.</p>';
-            return;
-          }
-          list.innerHTML = data.data.map(m => `
+  fetch(window.BASE_PATH + "/api/project/save-timeline-steps", {
+    method: "POST",
+    body: formData,
+  })
+    .then((r) => r.json())
+    .then((data) => {
+      if (data.success) {
+        const url = new URL(window.location.href);
+        url.searchParams.delete("generate_timeline");
+        window.location.href = url.toString();
+      } else {
+        alert(data.message || "Error saving timeline");
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-check-circle me-1"></i> Confirm & Save Timeline';
+      }
+    })
+    .catch((e) => {
+      console.error(e);
+      alert("An unexpected error occurred.");
+      btn.disabled = false;
+      btn.innerHTML = '<i class="bi bi-check-circle me-1"></i> Confirm & Save Timeline';
+    });
+};
+
+const urlParams = new URLSearchParams(window.location.search);
+const noTimelineElement = document.querySelector("#timeline-display-area .alert-info");
+if (urlParams.get("generate_timeline") === "1" && noTimelineElement) {
+  const tabBtn = document.querySelector('[data-bs-target="#timeline"]');
+  if (tabBtn) {
+    tabBtn.click();
+    setTimeout(() => window.generateTimelinePreview(), 300);
+  }
+}
+
+// MOM & Comment Modal Logic
+window.openMOMs = function (trackingId) {
+  const modalEl = document.getElementById('momModal');
+  if (!modalEl) return;
+  loadMOMs(trackingId);
+  new bootstrap.Modal(modalEl).show();
+};
+
+function loadMOMs(trackingId) {
+  const list = document.getElementById('mom-list');
+  list.innerHTML = '<div class="text-center"><div class="spinner-border spinner-border-sm"></div> Loading...</div>';
+  fetch(window.BASE_PATH + '/api/project/timeline/moms?tracking_id=' + trackingId)
+    .then(r => r.json())
+    .then(data => {
+      if (data.success) {
+        if (data.data.length === 0) {
+          list.innerHTML = '<p class="text-muted text-center">No MOMs found.</p>';
+          return;
+        }
+        list.innerHTML = data.data.map(m => `
                         <div class="card mb-2 bg-light border-0">
                             <div class="card-body p-2">
                                  <div class="small text-muted mb-1">${m.mom_date}</div>
@@ -656,36 +688,36 @@ document.addEventListener("DOMContentLoaded", function () {
                             </div>
                         </div>
                     `).join('');
-        } else {
-          list.innerHTML = '<p class="text-danger">Failed to load.</p>';
+      } else {
+        list.innerHTML = '<p class="text-danger">Failed to load.</p>';
+      }
+    }).catch(e => {
+      list.innerHTML = '<p class="text-danger">Error loading MOMs.</p>';
+    });
+}
+
+
+
+window.openComments = function (trackingId) {
+  const modalEl = document.getElementById('commentsModal');
+  if (!modalEl) return;
+  document.getElementById('comment-tracking-id').value = trackingId;
+  loadComments(trackingId);
+  new bootstrap.Modal(modalEl).show();
+};
+
+function loadComments(trackingId) {
+  const list = document.getElementById('comments-list');
+  list.innerHTML = '<div class="text-center"><div class="spinner-border spinner-border-sm"></div> Loading...</div>';
+  fetch(window.BASE_PATH + '/api/project/timeline/comments?tracking_id=' + trackingId)
+    .then(r => r.json())
+    .then(data => {
+      if (data.success) {
+        if (data.data.length === 0) {
+          list.innerHTML = '<p class="text-muted text-center">No comments found.</p>';
+          return;
         }
-      }).catch(e => {
-        list.innerHTML = '<p class="text-danger">Error loading MOMs.</p>';
-      });
-  }
-
-
-
-  window.openComments = function (trackingId) {
-    const modalEl = document.getElementById('commentsModal');
-    if (!modalEl) return;
-    document.getElementById('comment-tracking-id').value = trackingId;
-    loadComments(trackingId);
-    new bootstrap.Modal(modalEl).show();
-  };
-
-  function loadComments(trackingId) {
-    const list = document.getElementById('comments-list');
-    list.innerHTML = '<div class="text-center"><div class="spinner-border spinner-border-sm"></div> Loading...</div>';
-    fetch(window.BASE_PATH + '/api/project/timeline/comments?tracking_id=' + trackingId)
-      .then(r => r.json())
-      .then(data => {
-        if (data.success) {
-          if (data.data.length === 0) {
-            list.innerHTML = '<p class="text-muted text-center">No comments found.</p>';
-            return;
-          }
-          list.innerHTML = data.data.map(c => `
+        list.innerHTML = data.data.map(c => `
                         <div class="d-flex align-items-start mb-2">
                             <div class="bg-light p-2 rounded w-100">
                                  <div style="white-space: pre-wrap;">${c.comment_text}</div>
@@ -693,213 +725,279 @@ document.addEventListener("DOMContentLoaded", function () {
                             </div>
                         </div>
                     `).join('');
-        } else {
-          list.innerHTML = '<p class="text-danger">Failed to load.</p>';
-        }
-      }).catch(e => {
-        list.innerHTML = '<p class="text-danger">Error loading comments.</p>';
-      });
-  }
-
-  const commentForm = document.getElementById('add-comment-form');
-  if (commentForm) {
-    commentForm.addEventListener('submit', function (e) {
-      e.preventDefault();
-      const fd = new FormData(this);
-      fetch(window.BASE_PATH + '/api/project/timeline/comment/add', {
-        method: 'POST',
-        body: fd
-      }).then(r => r.json()).then(d => {
-        if (d.success) {
-          this.querySelector('textarea').value = '';
-          loadComments(fd.get('tracking_id'));
-        }
-      });
+      } else {
+        list.innerHTML = '<p class="text-danger">Failed to load.</p>';
+      }
+    }).catch(e => {
+      list.innerHTML = '<p class="text-danger">Error loading comments.</p>';
     });
-  }
+}
 
-  // Handle Main Form - Mark as Completed Toggle (Delegated)
-  document.addEventListener('change', function (e) {
-    if (e.target && e.target.id === 'chk_complete_step') {
-      const isCompleted = e.target.checked;
-      const finalStatus = document.getElementById('form_final_status');
-      if (finalStatus) finalStatus.value = isCompleted ? 'completed' : 'pending';
-
-      // Visuals
-      const statusCard = document.getElementById('status_card');
-      const lblComplete = document.getElementById('lbl_complete_step');
-      const hint = document.getElementById('chk_hint');
-
-      if (statusCard) {
-        statusCard.style.backgroundColor = isCompleted ? '#198754' : '#f8f9fa';
-        statusCard.classList.toggle('text-white', isCompleted);
-
-        // Adjust Text Colors for Contrast
-        const updateColors = (selector, remove, add) => {
-          statusCard.querySelectorAll(selector).forEach(el => {
-            el.classList.remove(remove);
-            el.classList.add(add);
-          });
-        };
-
-        if (isCompleted) {
-          updateColors('.text-muted', 'text-muted', 'text-white-50');
-          updateColors('.text-dark', 'text-dark', 'text-white');
-        } else {
-          updateColors('.text-white-50', 'text-white-50', 'text-muted');
-          updateColors('.text-white', 'text-white', 'text-dark');
-        }
+const commentForm = document.getElementById('add-comment-form');
+if (commentForm) {
+  commentForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    const fd = new FormData(this);
+    fetch(window.BASE_PATH + '/api/project/timeline/comment/add', {
+      method: 'POST',
+      body: fd
+    }).then(r => r.json()).then(d => {
+      if (d.success) {
+        this.querySelector('textarea').value = '';
+        loadComments(fd.get('tracking_id'));
       }
+    });
+  });
+}
 
-      if (lblComplete) {
-        lblComplete.innerText = isCompleted ? "Completed" : "In Progress";
-        lblComplete.className = isCompleted ? "form-check-label fw-bold small mb-0 cursor-pointer text-white" : "form-check-label fw-bold small mb-0 cursor-pointer text-dark";
-      }
+// Handle Main Form - Mark as Completed Toggle (Delegated)
+document.addEventListener('change', function (e) {
+  if (e.target && e.target.id === 'chk_complete_step') {
+    const isCompleted = e.target.checked;
+    const finalStatus = document.getElementById('form_final_status');
+    if (finalStatus) finalStatus.value = isCompleted ? 'completed' : 'pending';
 
-      if (hint) {
-        hint.innerText = isCompleted ? "Undo" : "Tap to complete";
-        hint.className = isCompleted ? 'd-block small text-white-50' : 'd-none';
-      }
+    // Visuals
+    const statusCard = document.getElementById('status_card');
+    const lblComplete = document.getElementById('lbl_complete_step');
+    const hint = document.getElementById('chk_hint');
 
-      const uploadSection = document.getElementById('upload_form_section');
-      const paymentSection = document.getElementById('payment_form_section');
-      const momBlock = document.getElementById('mom_fields_block');
+    if (statusCard) {
+      statusCard.style.backgroundColor = isCompleted ? '#198754' : '#f8f9fa';
+      statusCard.classList.toggle('text-white', isCompleted);
 
-      if (momBlock) momBlock.style.display = 'block';
+      // Adjust Text Colors for Contrast
+      const updateColors = (selector, remove, add) => {
+        statusCard.querySelectorAll(selector).forEach(el => {
+          el.classList.remove(remove);
+          el.classList.add(add);
+        });
+      };
 
-      if (uploadSection) {
-        uploadSection.style.display = 'block';
-        const file2d = document.getElementById('form_file_2d');
-        const file3d = document.getElementById('form_file_3d');
-        const fileMl = document.getElementById('form_file_material_list');
-
-        if (file2d && file3d && fileMl) {
-          const req2d = uploadSection.dataset.req2d === '1';
-          const req3d = uploadSection.dataset.req3d === '1';
-          const reqMl = uploadSection.dataset.reqMl === '1';
-          const has2d = uploadSection.dataset.hasFile2d === '1';
-          const has3d = uploadSection.dataset.hasFile3d === '1';
-          const hasMl = uploadSection.dataset.hasFileMl === '1';
-
-          if (isCompleted) {
-            file2d.required = (req2d && !has2d);
-            file3d.required = (req3d && !has3d);
-            fileMl.required = (reqMl && !hasMl);
-          } else {
-            file2d.required = false;
-            file3d.required = false;
-            fileMl.required = false;
-          }
-        }
-      }
-      if (paymentSection) {
-        paymentSection.style.display = (paymentSection.dataset.hasPayment === '1') ? 'block' : 'none';
-      }
-
-      const momInput = document.getElementById('form_new_mom_text');
-      if (momInput) {
-        momInput.placeholder = isCompleted ? "Completion notes (MOM Required)..." : "Update notes...";
-        momInput.required = true;
+      if (isCompleted) {
+        updateColors('.text-muted', 'text-muted', 'text-white-50');
+        updateColors('.text-dark', 'text-dark', 'text-white');
+      } else {
+        updateColors('.text-white-50', 'text-white-50', 'text-muted');
+        updateColors('.text-white', 'text-white', 'text-dark');
       }
     }
-  });
 
-  // Handle Modal Submissions
-  function handleFormSubmit(formId, btnText) {
-    const form = document.getElementById(formId);
-    if (!form) return;
+    if (lblComplete) {
+      lblComplete.innerText = isCompleted ? "Completed" : "In Progress";
+      lblComplete.className = isCompleted ? "form-check-label fw-bold small mb-0 cursor-pointer text-white" : "form-check-label fw-bold small mb-0 cursor-pointer text-dark";
+    }
 
-    form.addEventListener('submit', function (e) {
-      e.preventDefault();
-      const btn = this.querySelector('button[type="submit"]');
-      if (btn) {
-        btn.disabled = true;
-        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Saving...';
+    if (hint) {
+      hint.innerText = isCompleted ? "Undo" : "Tap to complete";
+      hint.className = isCompleted ? 'd-block small text-white-50' : 'd-none';
+    }
+
+    const uploadSection = document.getElementById('upload_form_section');
+    const paymentSection = document.getElementById('payment_form_section');
+    const momBlock = document.getElementById('mom_fields_block');
+
+    if (momBlock) momBlock.style.display = 'block';
+
+    if (uploadSection) {
+      uploadSection.style.display = 'block';
+      const file2d = document.getElementById('form_file_2d');
+      const file3d = document.getElementById('form_file_3d');
+      const fileMl = document.getElementById('form_file_material_list');
+
+      if (file2d && file3d && fileMl) {
+        const req2d = uploadSection.dataset.req2d === '1';
+        const req3d = uploadSection.dataset.req3d === '1';
+        const reqMl = uploadSection.dataset.reqMl === '1';
+        const has2d = uploadSection.dataset.hasFile2d === '1';
+        const has3d = uploadSection.dataset.hasFile3d === '1';
+        const hasMl = uploadSection.dataset.hasFileMl === '1';
+
+        if (isCompleted) {
+          file2d.required = (req2d && !has2d);
+          file3d.required = (req3d && !has3d);
+          fileMl.required = (reqMl && !hasMl);
+        } else {
+          file2d.required = false;
+          file3d.required = false;
+          fileMl.required = false;
+        }
       }
+    }
+    if (paymentSection) {
+      paymentSection.style.display = (paymentSection.dataset.hasPayment === '1') ? 'block' : 'none';
+    }
 
-      const fd = new FormData(this);
-      fetch(window.BASE_PATH + "/estimates/update-timeline-date", {
-        method: "POST",
-        body: fd
-      })
-        .then(r => r.json())
-        .then(data => {
-          if (data.success) {
-            if (formId === 'formSkip') {
-              const modalEl = document.getElementById('skipModal');
-              const modal = bootstrap.Modal.getInstance(modalEl);
-              if (modal) modal.hide();
-
-              const skippedId = fd.get('id');
-              const row = document.querySelector(`tr[data-step-id="${skippedId}"]`);
-              if (row) {
-                const badge = row.querySelector('.step-status-badge');
-                if (badge) {
-                  badge.className = 'step-status-badge badge bg-secondary rounded-pill';
-                  badge.innerText = 'Skipped';
-                }
-                let nextRow = row.nextElementSibling;
-                while (nextRow) {
-                  if (nextRow.hasAttribute('data-step-id')) {
-                    nextRow.click();
-                    if (btn) { btn.disabled = false; btn.innerHTML = btnText; }
-                    return;
-                  }
-                  nextRow = nextRow.nextElementSibling;
-                }
-              }
-              const url = new URL(window.location.href);
-              url.searchParams.set('tab', 'timeline');
-              window.location.href = url.toString();
-            } else {
-              const url = new URL(window.location.href);
-              url.searchParams.set('tab', 'timeline');
-              window.location.href = url.toString();
-            }
-          } else {
-            alert(data.message || "Operation failed");
-            if (btn) {
-              btn.disabled = false;
-              btn.innerHTML = btnText;
-            }
-          }
-        })
-        .catch(e => {
-          console.error(e);
-          alert("Error connecting to server");
-          if (btn) {
-            btn.disabled = false;
-            btn.innerHTML = btnText;
-          }
-        });
-    });
+    const momInput = document.getElementById('form_new_mom_text');
+    if (momInput) {
+      momInput.placeholder = isCompleted ? "Completion notes (MOM Required)..." : "Update notes...";
+      momInput.required = true;
+    }
   }
+});
 
-  handleFormSubmit('formReschedule', 'Confirm Reschedule');
-  handleFormSubmit('formSkip', 'Confirm Skip');
+// Handle Modal Submissions
+function handleFormSubmit(formId, btnText) {
+  const form = document.getElementById(formId);
+  if (!form) return;
 
-  window.resetTimeline = function (projectId) {
-    if (!confirm("Are you sure you want to remove ALL timeline history for this project? This cannot be undone.")) return;
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    const btn = this.querySelector('button[type="submit"]');
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Saving...';
+    }
 
-    const fd = new FormData();
-    fd.append('project_id', projectId);
-
-    fetch(BASE_PATH + '/api/project/timeline/reset', {
-      method: 'POST',
+    const fd = new FormData(this);
+    fetch(window.BASE_PATH + "/estimates/update-timeline-date", {
+      method: "POST",
       body: fd
     })
       .then(r => r.json())
       .then(data => {
         if (data.success) {
-          location.reload();
+          if (formId === 'formSkip') {
+            const modalEl = document.getElementById('skipModal');
+            const modal = bootstrap.Modal.getInstance(modalEl);
+            if (modal) modal.hide();
+
+            const skippedId = fd.get('id');
+            const row = document.querySelector(`tr[data-step-id="${skippedId}"]`);
+            if (row) {
+              const badge = row.querySelector('.step-status-badge');
+              if (badge) {
+                badge.className = 'step-status-badge badge bg-secondary rounded-pill';
+                badge.innerText = 'Skipped';
+              }
+              let nextRow = row.nextElementSibling;
+              while (nextRow) {
+                if (nextRow.hasAttribute('data-step-id')) {
+                  nextRow.click();
+                  if (btn) { btn.disabled = false; btn.innerHTML = btnText; }
+                  return;
+                }
+                nextRow = nextRow.nextElementSibling;
+              }
+            }
+            const url = new URL(window.location.href);
+            url.searchParams.set('tab', 'timeline');
+            window.location.href = url.toString();
+          } else {
+            const url = new URL(window.location.href);
+            url.searchParams.set('tab', 'timeline');
+            window.location.href = url.toString();
+          }
         } else {
-          alert("Failed to reset timeline: " + (data.message || 'Unknown error'));
+          alert(data.message || "Operation failed");
+          if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = btnText;
+          }
         }
       })
       .catch(e => {
         console.error(e);
-        alert("Error connecting to server. Check console.");
+        alert("Error connecting to server");
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = btnText;
+        }
       });
-  };
+  });
+}
 
-});
+handleFormSubmit('formReschedule', 'Confirm Reschedule');
+handleFormSubmit('formSkip', 'Confirm Skip');
+
+window.resetTimeline = function (projectId) {
+  if (!confirm("Are you sure you want to remove ALL timeline history for this project? This cannot be undone.")) return;
+
+  const fd = new FormData();
+  fd.append('project_id', projectId);
+
+  fetch(BASE_PATH + '/api/project/timeline/reset', {
+    method: 'POST',
+    body: fd
+  })
+    .then(r => r.json())
+    .then(data => {
+      if (data.success) {
+        location.reload();
+      } else {
+        alert("Failed to reset timeline: " + (data.message || 'Unknown error'));
+      }
+    })
+    .catch(e => {
+      console.error(e);
+      alert("Error connecting to server. Check console.");
+    });
+};
+
+// Update Payment Calculation when estimate is changed
+window.updatePaymentCalculation = function () {
+  const estimateSelect = document.getElementById('form_estimate_id');
+  if (!estimateSelect) return;
+
+  const selectedOption = estimateSelect.options[estimateSelect.selectedIndex];
+  const postGstValue = parseFloat(selectedOption.dataset.postGst || 0);
+  const bookingAmount = parseFloat(selectedOption.dataset.booking || 0);
+
+  // Get payment section data
+  const paymentSection = document.getElementById('payment_form_section');
+  if (!paymentSection) return;
+
+  const stepPercent = parseFloat(paymentSection.dataset.percentage || 0);
+  const isBooking = paymentSection.dataset.isBooking === '1';
+
+  // Calculate milestone share based on post-GST value
+  const milestoneShare = (postGstValue * stepPercent) / 100;
+
+  // Get carry forward from the step data (this doesn't change with estimate selection)
+  const carryForward = parseFloat(document.querySelector('[name="carry_forward_amount"]')?.value || 0);
+
+  // Calculate booking deduction (only for Stage 1, non-booking steps)
+  let bookingDeduction = 0;
+  if (!isBooking && stepPercent > 0) {
+    bookingDeduction = bookingAmount;
+  }
+
+  // Calculate target amount
+  const targetAmount = Math.max(0, milestoneShare - bookingDeduction + carryForward);
+
+  // Update the paid amount field
+  const paidAmountField = document.getElementById('form_paid_amount');
+  if (paidAmountField && !paidAmountField.value) {
+    paidAmountField.value = targetAmount.toFixed(2);
+  }
+
+  // Update the display in calculation breakdown
+  const baseDisplay = document.getElementById('form_base_display');
+  if (baseDisplay) {
+    baseDisplay.textContent = '₹' + targetAmount.toLocaleString('en-IN', { maximumFractionDigits: 0 });
+  }
+};
+
+// Payment Date Delay Detection
+const paymentDateInput = document.getElementById('form_payment_date');
+if (paymentDateInput) {
+  paymentDateInput.addEventListener('change', function () {
+    const selectedDate = new Date(this.value);
+    const plannedDate = new Date(this.dataset.plannedDate);
+    const delayIndicator = document.getElementById('payment_delay_indicator');
+    const isDelayedField = document.getElementById('form_is_delayed');
+
+    if (selectedDate > plannedDate) {
+      // Payment is delayed
+      if (delayIndicator) delayIndicator.style.display = 'block';
+      if (isDelayedField) isDelayedField.value = '1';
+    } else {
+      // Payment is on time or early
+      if (delayIndicator) delayIndicator.style.display = 'none';
+      if (isDelayedField) isDelayedField.value = '0';
+    }
+  });
+
+  // Trigger on page load to check initial state
+  paymentDateInput.dispatchEvent(new Event('change'));
+}

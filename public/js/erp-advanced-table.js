@@ -10,6 +10,8 @@ window.erpTable = {
       search: "",
       filters: defaultFilters,
       hiddenColumns: defaultHidden,
+      sort: "",
+      order: "desc",
     };
     this.renderStyles(id);
     this.load(id);
@@ -25,6 +27,34 @@ window.erpTable = {
     this.state[id].filters[key] = value;
     this.state[id].page = 1;
     this.load(id);
+  },
+
+  sortBy(id, key) {
+    const s = this.state[id];
+    if (s.sort === key) {
+      s.order = s.order === "asc" ? "desc" : "asc";
+    } else {
+      s.sort = key;
+      s.order = "asc";
+    }
+    s.page = 1;
+    this.updateSortIcons(id);
+    this.load(id);
+  },
+
+  updateSortIcons(id) {
+    const s = this.state[id];
+    const ths = document.querySelectorAll(`#${id} thead th[data-sort]`);
+    ths.forEach((th) => {
+      const icon = th.querySelector("i.sort-icon");
+      if (icon) {
+        if (th.dataset.sort === s.sort) {
+          icon.className = `bi bi-sort-${s.order === "asc" ? "up" : "down"} sort-icon ms-1 text-primary`;
+        } else {
+          icon.className = "bi bi-arrow-down-up sort-icon ms-1 opacity-25";
+        }
+      }
+    });
   },
 
   setLimit(id, limit) {
@@ -55,6 +85,8 @@ window.erpTable = {
       page: s.page,
       limit: s.limit,
       search: s.search,
+      sort: s.sort,
+      order: s.order,
       ...s.filters,
     });
 

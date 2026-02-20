@@ -1,82 +1,428 @@
 <?php
 
-class ProductController
+class ProductController extends BaseController
 {
     protected ProductService $service;
     protected ProjectService $projectService;
+    protected ProductActivityLogService $logger;
 
-    public function __construct(ProductService $service, ProjectService $projectService)
-    {
+    public function __construct(
+        ProductService $service,
+        ProjectService $projectService,
+        ProductActivityLogService $logger
+    ) {
         $this->service = $service;
         $this->projectService = $projectService;
+        $this->logger = $logger;
     }
 
+    /**
+     * Main products page - city-group based listing with server-side pagination
+     */
     public function index()
     {
         AuthMiddleware::check();
-        $products = $this->service->getAllProducts();
-        view('sales.products.index', ['products' => $products, 'title' => 'Product Management'], 'app');
+        PermissionMiddleware::page('products');
+
+        $perPage = 30;
+        $page = max(1, (int) ($this->query('page') ?? 1));
+        $cityId = $this->query('city_id');
+        $groupNo = $this->query('group_no');
+        $category = $this->query('category');
+        $status = $this->query('status');
+        $search = $this->query('search');
+
+        $cities = $this->service->getCities();
+        $groupTypes = $this->service->getGroupTypes();
+
+        // Default to first city if none selected
+        if (!$cityId && !empty($cities)) {
+            $cityId = $cities[0]['id'];
+        }
+
+        // Auto-select the ongoing group if none chosen
+        if (!$groupNo && $cityId) {
+            $ongoingGroup = $this->service->getOngoingGroupForCity((int) $cityId);
+            if ($ongoingGroup) {
+                $groupNo = $ongoingGroup['group_no'];
+            } elseif (!empty($this->service->getGroupTypesByCity($cityId))) {
+                // Fallback: most recent group
+                $groups = $this->service->getGroupTypesByCity($cityId);
+                $groupNo = $groups[0]['group_no'] ?? null;
+            }
+        }
+
+        $filters = array_filter([
+            'city_id' => $cityId,
+            'group_no' => $groupNo,
+            'category' => $category,
+            'status' => $status,
+            'search' => $search
+        ]);
+
+        // Paginated products + total count (two fast queries)
+        $products = $this->service->getProductsByFilters($filters, $page, $perPage);
+        $totalCount = $this->service->countProductsByFilters($filters);
+        $totalPages = (int) ceil($totalCount / $perPage);
+
+        // Groups for selected city only (lightweight)
+        $cityGroups = $cityId ? $this->service->getGroupTypesByCity($cityId) : [];
+
+        // Stats: lightweight aggregates only
+        $stats = $this->service->getProductStats();
+        $cityStats = $this->service->getProductCountByCity();
+
+        // Pending badge count only — full list loaded via AJAX in offcanvas
+        $pendingCount = 0;
+        $canApprove = PermissionMiddleware::hasAction('product_approve');
+        if ($canApprove) {
+            $pendingCount = $this->service->getPendingRequestsCount();
+        }
+
+        $canAdd = PermissionMiddleware::hasAction('product_add');
+        $canEdit = PermissionMiddleware::hasAction('product_edit');
+        $canDelete = PermissionMiddleware::hasAction('product_delete');
+        $canManageGroups = PermissionMiddleware::hasAction('product_manage_groups');
+
+        $this->render('sales.products.index', [
+            'products' => $products,
+            'totalCount' => $totalCount,
+            'totalPages' => $totalPages,
+            'currentPage' => $page,
+            'perPage' => $perPage,
+            'cities' => $cities,
+            'groupTypes' => $groupTypes,
+            'cityGroups' => $cityGroups,
+            'stats' => $stats,
+            'cityStats' => $cityStats,
+            'pendingCount' => $pendingCount,
+            'filters' => $filters,
+            'selectedCityId' => $cityId,
+            'selectedGroupNo' => $groupNo,
+            'canAdd' => $canAdd,
+            'canEdit' => $canEdit,
+            'canDelete' => $canDelete,
+            'canApprove' => $canApprove,
+            'canManageGroups' => $canManageGroups,
+            'title' => 'Product Management'
+        ]);
     }
 
+    /**
+     * Add product form
+     */
     public function create()
     {
         AuthMiddleware::check();
-        $roomTypes = $this->service->getAllRoomTypes();
-        view('sales.products.form', ['roomTypes' => $roomTypes, 'title' => 'Add Product'], 'app');
+        PermissionMiddleware::page('products');
+        PermissionMiddleware::action('product_add');
+
+        $cities = $this->service->getCities();
+        $groupTypes = $this->service->getGroupTypes();
+
+        $this->render('sales.products.form', [
+            'cities' => $cities,
+            'groupTypes' => $groupTypes,
+            'title' => 'Add Product'
+        ]);
     }
 
+    /**
+     * Store new product
+     */
     public function store()
     {
         AuthMiddleware::check();
-        $data = $_POST;
+        PermissionMiddleware::page('products');
+        PermissionMiddleware::action('product_add');
+
+        $data = $this->request();
         if (!empty($data)) {
-            $this->service->saveProduct($data);
-            header('Location: /sales/products');
+            $isAdmin = PermissionMiddleware::hasAction('product_approve');
+            $this->service->saveProduct($data, $isAdmin);
+            header('Location: ' . BASE_PATH . '/sales/products');
             exit;
         }
     }
 
+    /**
+     * Edit product form
+     */
     public function edit()
     {
         AuthMiddleware::check();
-        $id = $_GET['id'] ?? null;
+        PermissionMiddleware::page('products');
+        PermissionMiddleware::action('product_edit');
+
+        $id = $this->query('id');
         if ($id) {
             $product = $this->service->getProductById($id);
-            $roomTypes = $this->service->getAllRoomTypes();
-            view('sales.products.form', [
+            $cities = $this->service->getCities();
+            $groupTypes = $this->service->getGroupTypes();
+            $pendingRequest = $this->service->getPendingRequestByProduct($id);
+            $canApprove = PermissionMiddleware::hasAction('product_approve');
+
+            $this->render('sales.products.form', [
                 'product' => $product,
-                'roomTypes' => $roomTypes,
+                'cities' => $cities,
+                'groupTypes' => $groupTypes,
+                'pendingRequest' => $pendingRequest,
+                'canApprove' => $canApprove,
                 'title' => 'Edit Product'
-            ], 'app');
+            ]);
         } else {
-            header('Location: /sales/products');
+            header('Location: ' . BASE_PATH . '/sales/products');
             exit;
         }
     }
 
+    /**
+     * Update product
+     */
     public function update()
     {
         AuthMiddleware::check();
-        $data = $_POST;
+        PermissionMiddleware::page('products');
+        PermissionMiddleware::action('product_edit');
+
+        $data = $this->request();
         if (!empty($data) && !empty($data['id'])) {
-            $this->service->saveProduct($data);
-            header('Location: /sales/products');
+            $isAdmin = PermissionMiddleware::hasAction('product_approve');
+            $this->service->saveProduct($data, $isAdmin);
+            header('Location: ' . BASE_PATH . '/sales/products');
             exit;
         }
     }
 
+    /**
+     * Delete product
+     */
     public function delete()
     {
         AuthMiddleware::check();
-        $id = $_POST['id'] ?? null;
+        PermissionMiddleware::page('products');
+        PermissionMiddleware::action('product_delete');
+
+        $id = $this->request('id');
         if ($id) {
             $this->service->deleteProduct($id);
-            header('Content-Type: application/json');
-            echo json_encode(['success' => true]);
-            exit;
+            $this->jsonResponse(['success' => true]);
+        }
+        $this->jsonResponse(['success' => false], 400);
+    }
+
+    /**
+     * Approve a product request (admin only)
+     */
+    public function approveRequest()
+    {
+        AuthMiddleware::check();
+        PermissionMiddleware::page('products');
+        PermissionMiddleware::action('product_approve');
+
+        $requestId = $this->request('request_id');
+        $remarks = $this->request('remarks');
+        $employeeId = $_SESSION['user_employee_id'] ?? null;
+
+        if ($requestId && $employeeId) {
+            $result = $this->service->approveRequest($requestId, $employeeId, $remarks);
+            $this->jsonResponse(['success' => $result]);
+        }
+        $this->jsonResponse(['success' => false], 400);
+    }
+
+    /**
+     * Reject a product request (admin only)
+     */
+    public function rejectRequest()
+    {
+        AuthMiddleware::check();
+        PermissionMiddleware::page('products');
+        PermissionMiddleware::action('product_approve');
+
+        $requestId = $this->request('request_id');
+        $remarks = $this->request('remarks');
+        $employeeId = $_SESSION['user_employee_id'] ?? null;
+
+        if ($requestId && $employeeId) {
+            $result = $this->service->rejectRequest($requestId, $employeeId, $remarks);
+            $this->jsonResponse(['success' => $result]);
+        }
+        $this->jsonResponse(['success' => false], 400);
+    }
+
+    /**
+     * Get pending requests as JSON (for admin panel)
+     */
+    public function apiPendingRequests()
+    {
+        AuthMiddleware::check();
+        PermissionMiddleware::page('products');
+        PermissionMiddleware::action('product_approve');
+
+        $requests = $this->service->getPendingRequests();
+        $this->jsonResponse($requests);
+    }
+
+    /**
+     * Get all requests history as JSON
+     */
+    public function apiRequestHistory()
+    {
+        AuthMiddleware::check();
+        PermissionMiddleware::page('products');
+
+        $requests = $this->service->getAllRequests();
+        $this->jsonResponse($requests);
+    }
+
+    /**
+     * Save group type (admin only)
+     */
+    public function saveGroupType()
+    {
+        AuthMiddleware::check();
+        PermissionMiddleware::page('products');
+        PermissionMiddleware::action('product_manage_groups');
+
+        $data = $this->request();
+        if (!empty($data)) {
+            $this->service->saveGroupType($data);
+            $this->jsonResponse(['success' => true]);
+        }
+        $this->jsonResponse(['success' => false], 400);
+    }
+
+    public function apiBulkAdd()
+    {
+        AuthMiddleware::check();
+        PermissionMiddleware::page('products');
+        PermissionMiddleware::action('product_add');
+
+        $cityId = (int) $this->request('city_id');
+        $groupNo = (int) $this->request('group_no');
+        $productsJson = $this->request('products');
+        $products = json_decode($productsJson, true);
+
+        if ($cityId && $groupNo && !empty($products)) {
+            $count = $this->service->bulkSaveProducts($products, $cityId, $groupNo);
+            $this->jsonResponse(['success' => true, 'count' => $count]);
+        }
+        $this->jsonResponse(['success' => false, 'message' => 'Invalid data'], 400);
+    }
+
+    /**
+     * Delete group type (admin only)
+     */
+    public function deleteGroupType()
+    {
+        AuthMiddleware::check();
+        PermissionMiddleware::page('products');
+        PermissionMiddleware::action('product_manage_groups');
+
+        $groupNo = $this->request('group_no');
+        if ($groupNo) {
+            $this->service->deleteGroupType($groupNo);
+            $this->jsonResponse(['success' => true]);
+        }
+        $this->jsonResponse(['success' => false], 400);
+    }
+
+    /**
+     * Duplicate a group within the same city (admin only).
+     * Dates are automatic: source closes today, new group starts tomorrow.
+     */
+    public function duplicateGroup()
+    {
+        AuthMiddleware::check();
+        PermissionMiddleware::page('products');
+        PermissionMiddleware::action('product_manage_groups');
+
+        $sourceGroupNo = (int) $this->request('source_group_no');
+        $newGroupName = trim($this->request('new_group_name') ?? '');
+
+        if (!$sourceGroupNo || !$newGroupName) {
+            $this->jsonResponse(['success' => false, 'message' => 'Source group and new name required'], 400);
+        }
+
+        try {
+            $copiedCount = $this->service->duplicateGroup($sourceGroupNo, $newGroupName);
+            $this->jsonResponse([
+                'success' => true,
+                'copied' => $copiedCount,
+                'closed_on' => date('d M Y'),
+                'starts_on' => date('d M Y', strtotime('+1 day')),
+            ]);
+        } catch (Exception $e) {
+            $this->jsonResponse(['success' => false, 'message' => $e->getMessage()], 500);
         }
     }
 
+    /**
+     * Get groups for a city (AJAX)
+     */
+    public function apiGetGroups()
+    {
+        AuthMiddleware::check();
+        $cityId = $this->query('city_id');
+        $groups = $cityId ? $this->service->getGroupTypesByCity($cityId) : $this->service->getGroupTypes();
+        $this->jsonResponse($groups);
+    }
+
+    /**
+     * Get products filtered (AJAX for table reload)
+     */
+    public function apiGetProducts()
+    {
+        AuthMiddleware::check();
+        PermissionMiddleware::page('products');
+
+        $perPage = 30;
+        $page = max(1, (int) ($this->query('page') ?? 1));
+
+        $filters = array_filter([
+            'city_id' => $this->query('city_id'),
+            'group_no' => $this->query('group_no'),
+            'category' => $this->query('category'),
+            'status' => $this->query('status'),
+            'search' => $this->query('search'),
+        ]);
+
+        $products = $this->service->getProductsByFilters($filters, $page, $perPage);
+        $totalCount = $this->service->countProductsByFilters($filters);
+        $totalPages = (int) ceil($totalCount / $perPage);
+
+        $this->jsonResponse([
+            'products' => $products,
+            'totalCount' => $totalCount,
+            'totalPages' => $totalPages,
+            'currentPage' => $page,
+            'perPage' => $perPage
+        ]);
+    }
+
+    /**
+     * Bulk status update
+     */
+    public function bulkStatusUpdate()
+    {
+        AuthMiddleware::check();
+        PermissionMiddleware::page('products');
+        PermissionMiddleware::action('product_approve');
+
+        $ids = json_decode($this->request('ids'), true);
+        $status = $this->request('status');
+
+        if (!empty($ids) && in_array($status, ['active', 'inactive'])) {
+            $this->service->bulkUpdateStatus($ids, $status);
+            $this->jsonResponse(['success' => true]);
+        }
+        $this->jsonResponse(['success' => false], 400);
+    }
+
+    /**
+     * Product search API (used by estimates)
+     */
     public function apiSearch()
     {
         AuthMiddleware::check();
@@ -116,5 +462,50 @@ class ProductController
         header('Content-Type: application/json');
         echo json_encode($products);
         exit;
+    }
+    /**
+     * Get recent product activity log (AJAX)
+     */
+    public function apiGetActivityLog()
+    {
+        AuthMiddleware::check();
+        PermissionMiddleware::page('products');
+
+        $limit = (int) ($this->query('limit') ?? 50);
+        $logs = $this->logger->getRecentActivities($limit);
+
+        // Format dates and descriptions if needed
+        foreach ($logs as &$log) {
+            $log['formatted_date'] = date('d M Y, H:i', strtotime($log['created_at']));
+
+            // Clean up description if it's too technical
+            if ($log['action_type'] === 'bulk_status_changed') {
+                $ids = json_decode($log['old_value'] ?? '[]', true)['ids'] ?? [];
+                $status = json_decode($log['new_value'] ?? '[]', true)['status'] ?? '';
+                $log['action_description'] = "Bulk updated " . count($ids) . " products to " . ucfirst($status);
+            }
+
+            // Generate Diff for updates
+            $log['diff'] = [];
+            if ($log['action_type'] === 'updated' && !empty($log['old_value']) && !empty($log['new_value'])) {
+                $old = json_decode($log['old_value'], true);
+                $new = json_decode($log['new_value'], true);
+
+                $fieldsToTrack = ['name', 'rate', 'discount', 'status', 'category', 'finish', 'group_name', 'from_date', 'to_date'];
+                foreach ($fieldsToTrack as $f) {
+                    $oldVal = $old[$f] ?? null;
+                    $newVal = $new[$f] ?? null;
+                    if ($oldVal != $newVal && ($oldVal !== null || $newVal !== null)) {
+                        $log['diff'][] = [
+                            'field' => ucfirst(str_replace('_', ' ', $f)),
+                            'old' => $oldVal,
+                            'new' => $newVal
+                        ];
+                    }
+                }
+            }
+        }
+
+        $this->jsonResponse($logs);
     }
 }

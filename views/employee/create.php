@@ -1,13 +1,13 @@
-<div class="pagetitle mb-4">
-    <h1>Register Employee</h1>
-    <nav>
-        <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="/dashboard">Dashboard</a></li>
-            <li class="breadcrumb-item"><a href="../employees">Employees</a></li>
-            <li class="breadcrumb-item active">Register Employee</li>
-        </ol>
-    </nav>
-</div>
+<?php
+$breadcrumb = [
+    'title' => 'Register Employee',
+    'items' => [
+        ['label' => 'Employee Master', 'link' => BASE_PATH . '/employees'],
+        ['label' => 'Register Employee']
+    ]
+];
+include __DIR__ . '/../components/breadcrumb.php';
+?>
 
 <div class="container-fluid">
     <div class="card">
@@ -20,26 +20,15 @@
                 <div class="row mb-3">
                     <div class="col-sm-6">
                         <label class="form-label">Employee ID</label>
-                        <input type="text"
-                            name="employee_id"
-                            class="form-control"
-                            required
-                            pattern="[A-Z0-9]+"
-                            minlength="3"
-                            maxlength="20"
-                            placeholder="EMP001"
+                        <input type="text" name="employee_id" class="form-control" required pattern="[A-Z0-9]+"
+                            minlength="3" maxlength="20" placeholder="EMP001"
                             title="Only uppercase letters and numbers, no spaces">
                     </div>
 
                     <div class="col-sm-6">
                         <label class="form-label">Full Name</label>
-                        <input type="text"
-                            name="full_name"
-                            class="form-control"
-                            required
-                            pattern="[A-Za-z ]{3,}"
-                            placeholder="John Doe"
-                            title="Only letters and spaces, minimum 3 characters">
+                        <input type="text" name="full_name" class="form-control" required pattern="[A-Za-z ]{3,}"
+                            placeholder="John Doe" title="Only letters and spaces, minimum 3 characters">
                     </div>
                 </div>
 
@@ -47,25 +36,15 @@
                 <div class="row mb-3">
                     <div class="col-sm-6">
                         <label class="form-label">Official Email</label>
-                        <input type="email"
-                            name="official_email"
-                            class="form-control"
-                            required
+                        <input type="email" name="official_email" class="form-control" required
                             placeholder="name@company.in">
                     </div>
 
                     <div class="col-sm-6">
                         <label class="form-label">Official Number</label>
-                        <input type="text"
-                            name="official_number"
-                            class="form-control"
-                            required
-                            pattern="[0-9]{10}"
-                            maxlength="10"
-                            minlength="10"
-                            oninput="this.value = this.value.replace(/[^0-9]/g, '')"
-                            placeholder="10 digit mobile number"
-                            title="Enter a valid 10-digit mobile number">
+                        <input type="text" name="official_number" class="form-control" required pattern="[0-9]{10}"
+                            maxlength="10" minlength="10" oninput="this.value = this.value.replace(/[^0-9]/g, '')"
+                            placeholder="10 digit mobile number" title="Enter a valid 10-digit mobile number">
                     </div>
                 </div>
 
@@ -73,19 +52,13 @@
                 <div class="row mb-3">
                     <div class="col-sm-4">
                         <label class="form-label">Date of Joining</label>
-                        <input type="date"
-                            name="date_of_joining"
-                            class="form-control"
-                            required value="<?= date('Y-m-d') ?>">
+                        <input type="date" name="date_of_joining" class="form-control" required
+                            value="<?= date('Y-m-d') ?>">
                     </div>
 
                     <div class="col-sm-4">
                         <label class="form-label">Job Position</label>
-                        <input type="text"
-                            name="job_position"
-                            class="form-control"
-                            required
-                            minlength="2"
+                        <input type="text" name="job_position" class="form-control" required minlength="2"
                             placeholder="Sales Executive">
                     </div>
 

@@ -32,16 +32,24 @@
         transform: rotate(180deg)
     }
 </style>
-<div class="pagetitle mb-4">
-    <h1>Manage Permissions</h1>
-    <nav>
-        <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="/dashboard">Dashboard</a></li>
-            <li class="breadcrumb-item"><a href="../superadmin/assign-permissions">Assign Permissions</a></li>
-            <li class="breadcrumb-item active">Manage Permissions</li>
-        </ol>
-    </nav>
-</div>
+<?php
+$breadcrumb = [
+    'title' => 'Manage Permissions',
+    'items' => [
+        ['label' => 'Assign Permissions', 'link' => '../superadmin/assign-permissions'],
+        ['label' => 'Manage Permissions']
+    ],
+    'buttons' => [
+        [
+            'label' => 'Add Page',
+            'icon' => 'bi bi-plus-lg',
+            'class' => 'btn-action btn-primary-action',
+            'dataset' => ['bs-toggle' => 'modal', 'bs-target' => '#addPageModal']
+        ]
+    ]
+];
+include __DIR__ . '/../components/breadcrumb.php';
+?>
 <section class="section">
     <div class="container-fluid">
 
@@ -63,13 +71,13 @@
 
                                         <div class="d-flex justify-content-between align-items-center  mb-2">
                                             <div>
-                                                <h6><i class="<?= $page['icon'] ?>"></i> <?= htmlspecialchars($page['name']) ?></h6>
+                                                <h6><i class="<?= $page['icon'] ?>"></i> <?= htmlspecialchars($page['name']) ?>
+                                                </h6>
                                                 <code><?= htmlspecialchars($page['slug']) ?></code>
                                             </div>
                                             <div class="btn-group gap-1">
-                                                <button class="btn btn-sm btn-outline-warning edit-page"
-                                                    data-bs-toggle="modal" data-bs-target="#editPageModal"
-                                                    data-id="<?= $page['id'] ?>"
+                                                <button class="btn btn-sm btn-outline-warning edit-page" data-bs-toggle="modal"
+                                                    data-bs-target="#editPageModal" data-id="<?= $page['id'] ?>"
                                                     data-name="<?= htmlspecialchars($page['name']) ?>"
                                                     data-slug="<?= htmlspecialchars($page['slug']) ?>"
                                                     data-link="<?= htmlspecialchars($page['link']) ?>"
@@ -80,7 +88,8 @@
 
                                                 <form method="POST" action="../superadmin/manage-permissions/page">
                                                     <input type="hidden" name="id" value="<?= $page['id'] ?>">
-                                                    <button class="btn btn-sm btn-outline-danger" name="delete_page" onclick="return confirm('Delete this permission page?')">
+                                                    <button class="btn btn-sm btn-outline-danger" name="delete_page"
+                                                        onclick="return confirm('Delete this permission page?')">
                                                         <i class="bi bi-trash"></i>
                                                     </button>
                                                 </form>
@@ -94,10 +103,8 @@
 
                                         <div class="sub-body" id="subs<?= $page['id'] ?>">
                                             <div class="text-end mb-2">
-                                                <button class="btn btn-sm btn-dark"
-                                                    data-bs-toggle="modal"
-                                                    data-bs-target="#addSubModal"
-                                                    data-page="<?= $page['id'] ?>">+ Add</button>
+                                                <button class="btn btn-sm btn-dark" data-bs-toggle="modal"
+                                                    data-bs-target="#addSubModal" data-page="<?= $page['id'] ?>">+ Add</button>
                                             </div>
                                             <div class="row">
                                                 <?php if (empty($page['sub_permissions'])): ?>
@@ -105,7 +112,8 @@
                                                 <?php else: ?>
                                                     <?php foreach ($page['sub_permissions'] as $sp): ?>
                                                         <div class="col-md-6">
-                                                            <div class="sub-card d-flex align-items-center justify-content-between mb-2">
+                                                            <div
+                                                                class="sub-card d-flex align-items-center justify-content-between mb-2">
                                                                 <div class="flex-grow-1">
                                                                     <div class="fw-semibold small d-flex align-items-center gap-2">
                                                                         <?= $sp['permission_name'] ?>
@@ -116,13 +124,15 @@
                                                                         $hasBranch = !empty($sp['has_branch_constraint']);
 
                                                                         if ($hasCity): ?>
-                                                                            <span class="badge bg-info text-white" style="font-size:9px" title="Requires City Selection">
+                                                                            <span class="badge bg-info text-white" style="font-size:9px"
+                                                                                title="Requires City Selection">
                                                                                 <i class="bi bi-geo-alt-fill"></i> CITY
                                                                             </span>
                                                                         <?php endif; ?>
 
                                                                         <?php if ($hasBranch): ?>
-                                                                            <span class="badge bg-warning text-dark" style="font-size:9px" title="Requires Branch Selection">
+                                                                            <span class="badge bg-warning text-dark" style="font-size:9px"
+                                                                                title="Requires Branch Selection">
                                                                                 <i class="bi bi-building"></i> BRANCH
                                                                             </span>
                                                                         <?php endif; ?>
@@ -132,8 +142,7 @@
                                                                 <div class="btn-group gap-1">
                                                                     <button class="btn btn-sm btn-outline-warning edit-sub"
                                                                         data-bs-toggle="modal" data-bs-target="#editSubModal"
-                                                                        data-id="<?= $sp['id'] ?>"
-                                                                        data-page="<?= $page['id'] ?>"
+                                                                        data-id="<?= $sp['id'] ?>" data-page="<?= $page['id'] ?>"
                                                                         data-name="<?= $sp['permission_name'] ?>"
                                                                         data-slug="<?= $sp['slug'] ?>"
                                                                         data-city="<?= $sp['requires_city_scope'] ?? 0 ?>"
@@ -142,7 +151,9 @@
                                                                     </button>
                                                                     <form method="POST" action="../superadmin/manage-permissions/sub">
                                                                         <input type="hidden" name="id" value="<?= $sp['id'] ?>">
-                                                                        <button class="btn btn-sm btn-outline-danger" name="delete_sub_permission" onclick="return confirm('Delete this permission?')">
+                                                                        <button class="btn btn-sm btn-outline-danger"
+                                                                            name="delete_sub_permission"
+                                                                            onclick="return confirm('Delete this permission?')">
                                                                             <i class="bi bi-trash"></i>
                                                                         </button>
                                                                     </form>
@@ -177,7 +188,8 @@
                 <input class="form-control mb-2" name="name" placeholder="Page name" required>
                 <select class="form-select mb-2" name="module" required>
                     <option disabled selected>-- Module --</option>
-                    <?php foreach ($modules as $m): ?><option><?= $m ?></option><?php endforeach; ?>
+                    <?php foreach ($modules as $m): ?>
+                        <option><?= $m ?></option><?php endforeach; ?>
                 </select>
                 <input class="form-control mb-2" name="slug" placeholder="slug" required>
                 <input class="form-control mb-2" name="link" placeholder="/path" required>
@@ -228,7 +240,8 @@
                         </label>
                     </div>
                     <div class="form-check">
-                        <input class="form-check-input" type="checkbox" name="requires_branch_scope" id="add_branch_scope">
+                        <input class="form-check-input" type="checkbox" name="requires_branch_scope"
+                            id="add_branch_scope">
                         <label class="form-check-label small" for="add_branch_scope">
                             <i class="bi bi-building text-warning"></i> Requires Branch Selection
                         </label>
@@ -262,7 +275,8 @@
                         </label>
                     </div>
                     <div class="form-check">
-                        <input class="form-check-input" type="checkbox" name="requires_branch_scope" id="es_branch_scope">
+                        <input class="form-check-input" type="checkbox" name="requires_branch_scope"
+                            id="es_branch_scope">
                         <label class="form-check-label small" for="es_branch_scope">
                             <i class="bi bi-building text-warning"></i> Requires Branch Selection
                         </label>

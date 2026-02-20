@@ -100,12 +100,15 @@ class ProjectController
         // I'll add getEmployees to ProjectService.
 
         $employees = $this->service->getEmployees();
+        $requests = $this->service->getProjectRequests($project['id']);
+        $masterData = $this->service->getMasterData();
 
-        view('sales.projects.view', array_merge($employees, [
+        view('sales.projects.view', array_merge($employees, $masterData, [
             'project' => $project,
             'estimates' => $estimates,
             'timeline' => $timeline,
             'documents' => $dashboard['documents'],
+            'requests' => $requests,
             'receipts' => $dashboard['receipts'],
             'title' => 'Project Dashboard - ' . $project['name']
         ]), 'app');
@@ -181,6 +184,15 @@ class ProjectController
         $estimateId = $_POST['estimate_id'] ?? null;
 
         if ($id && $date) {
+            $isPaymentStep = isset($_POST['is_payment_step']) && $_POST['is_payment_step'] == '1';
+
+            // Ensure payment proof is provided ONLY if it's a payment update
+            if ($isPaymentStep && $isPaid && empty($_FILES['payment_proof']['name'])) {
+                header('Content-Type: application/json');
+                echo json_encode(['success' => false, 'message' => 'Payment proof is mandatory for recorded payments.']);
+                exit;
+            }
+
             $files = [];
             $uploadDir = "public/uploads/projects/";
             if (!is_dir($uploadDir))
@@ -468,6 +480,23 @@ class ProjectController
 
         if ($estimateId && $projectId) {
             $res = $this->service->markEstimateAsCurrent($estimateId, $projectId);
+            header('Content-Type: application/json');
+            echo json_encode(['success' => (bool) $res]);
+            exit;
+        }
+
+        http_response_code(400);
+    }
+
+    public function renameEstimate()
+    {
+        AuthMiddleware::check();
+
+        $estimateId = $_POST['estimate_id'] ?? null;
+        $label = $_POST['estimate_label'] ?? null;
+
+        if ($estimateId) {
+            $res = $this->service->renameEstimate($estimateId, $label);
             header('Content-Type: application/json');
             echo json_encode(['success' => (bool) $res]);
             exit;

@@ -32,6 +32,22 @@ class PermissionRepository extends BaseRepository
     }
 
     /**
+     * Get all user IDs that have a specific sub-permission
+     */
+    public function getUsersBySubPermission(string $slug): array
+    {
+        $stmt = $this->db->prepare("
+            SELECT u.id
+            FROM sub_permission_assignments spa
+            JOIN sub_permissions sp ON sp.id = spa.sub_permission_id
+            JOIN users u ON u.employee_id = spa.employee_id
+            WHERE sp.slug = ? AND u.status = 'active'
+        ");
+        $stmt->execute([$slug]);
+        return $stmt->fetchAll(PDO::FETCH_COLUMN);
+    }
+
+    /**
      * Get sub_permission_id by slug
      */
     public function getSubPermissionIdBySlug($slug)

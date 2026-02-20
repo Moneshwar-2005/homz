@@ -114,6 +114,10 @@ class ProjectService
     {
         return $this->estRepo->getProjectEstimates($customerId);
     }
+    public function getProjectRequests($customerId)
+    {
+        return $this->repo->getRequestsByProject($customerId);
+    }
 
     public function getEmployees(): array
     {
@@ -399,8 +403,11 @@ class ProjectService
         $timeline = $this->repo->getTrackingTimeline($customerId);
         $estimates = $this->estRepo->getProjectEstimates($customerId);
         $currentEstimate = current(array_filter($estimates, fn($e) => !empty($e['is_current']))) ?: current(array_filter($estimates, fn($e) => in_array($e['status'], ['active', 'booked', 'registered']))) ?: ($estimates[0] ?? null);
-        $totalBudget = $currentEstimate ? (float) $currentEstimate['project_cost'] : 0;
+        $baseBudget = $currentEstimate ? (float) $currentEstimate['project_cost'] : 0;
+        $gstPercent = $currentEstimate ? (float) ($currentEstimate['gst_percentage'] ?? 18) : 18;
+        $totalBudget = $baseBudget * (1 + $gstPercent / 100);
         $bookingAmount = $currentEstimate ? (float) ($currentEstimate['booking_amount'] ?: 0) : 0;
+        // Booking amounts are treated as flat inclusive figures by default
 
         $totalIdealSoFar = 0;
         $totalActualCollected = 0;
@@ -435,7 +442,8 @@ class ProjectService
                 // Inclusive logic: first percentage step includes previous fixed booking
                 if (!$firstPercentageStepFound && $stepPercentage > 0) {
                     $t['is_inclusive_step'] = true;
-                    $stepIdeal = max(0, $stepIdeal - $totalFixedIdealSoFar);
+                    $t['booking_deduction'] = $totalFixedIdealSoFar;
+                    $stepIdeal = $stepIdeal - $totalFixedIdealSoFar;
                     $firstPercentageStepFound = true;
                 }
                 $totalPercentageSoFar += $stepPercentage;
@@ -456,9 +464,10 @@ class ProjectService
                 }
 
                 if ($histEst) {
-                    $histBudget = (float) $histEst['project_cost'];
+                    $histGst = (float) ($histEst['gst_percentage'] ?? 18);
+                    $histBudget = ((float) $histEst['project_cost']) * (1 + $histGst / 100);
                     if ($isBooking) {
-                        $histBase = (float) ($histEst['booking_amount'] ?: $histEst['booking_amount']);
+                        $histBase = ((float) ($histEst['booking_amount'] ?: 0)) * (1 + $histGst / 100);
                         // If actual paid matches booking amount, assume base was that amount
                         if (abs((float) $t['paid_amount'] - $histBase) < 1)
                             $histBase = (float) $t['paid_amount'];
@@ -466,17 +475,26 @@ class ProjectService
                         $histBase = ($histBudget * $stepPercentage) / 100;
                         // Handle inclusive step logic historically
                         if (isset($t['is_inclusive_step']) && $t['is_inclusive_step']) {
-                            $histBooking = (float) ($histEst['booking_amount'] ?: 0);
+                            $histBooking = ((float) ($histEst['booking_amount'] ?: 0));
+                            $t['booking_deduction'] = $histBooking;
                             $histBase = max(0, $histBase - $histBooking);
                         }
                     }
                     $t['base_expected'] = $histBase;
+                    $t['base_tax_percent'] = $histGst;
+                    $t['historical_project_cost'] = $histBudget;
                     $t['adjustment_amount'] = (float) $t['paid_amount'] - $histBase;
                 }
             }
 
-            // Treat step as 'Resolved' if it's paid, skipped, or completed (even if unpaid)
-            // This ensures that missed payments on completed/skipped steps are carried forward as deficits.
+            if (!isset($t['historical_project_cost'])) {
+                $t['historical_project_cost'] = $totalBudget;
+            }
+
+            // Track the deficit arriving AT this step from all previous milestones
+            $deficit = $totalIdealSoFar - $totalActualCollected;
+            $t['carry_forward_amount'] = $deficit;
+
             if ($isPaid || in_array($t['status'], ['skipped', 'completed'])) {
                 // If already paid (or skipped/completed), expected is what was actually paid
                 $paid = (float) $t['paid_amount'];
@@ -499,27 +517,22 @@ class ProjectService
                 $totalIdealSoFar += $stepIdeal;
             } else {
                 if (!$foundNextPending && ($isBooking || $stepPercentage > 0)) {
-                    // This is the NEXT action step. It must absorb the deficit from all previous steps.
-                    $deficit = $totalIdealSoFar - $totalActualCollected;
-
+                    // This is the NEXT action step. 
                     $t['base_expected'] = $stepIdeal;
                     $t['adjustment_amount'] = $deficit;
                     $t['adjustment_breakdown'] = $adjustmentBreakdown;
-                    $t['expected_amount'] = max(0, $stepIdeal + $deficit);
 
-                    // Calculations Metadata for JS
-                    $t['prev_paid_sum'] = $totalActualCollected;
-                    $t['prev_percent_sum'] = ($totalPercentageSoFar - ($isBooking ? 0 : $stepPercentage));
+                    $calcTarget = $stepIdeal + $deficit;
+                    $t['expected_amount'] = max(0, $calcTarget);
 
-                    $effectiveFixed = ($totalFixedIdealSoFar - ($isBooking ? $stepIdeal : 0));
-                    if ($firstPercentageStepFound && empty($t['is_inclusive_step'])) {
-                        $effectiveFixed = 0;
+                    if ($t['expected_amount'] > 1) {
+                        $foundNextPending = true;
+                    } else {
+                        // This step is mathematically 'covered' by previous surpluses
+                        // We must update the counters so the excess flows to the next step
+                        $totalIdealSoFar += $stepIdeal;
+                        // totalActualCollected doesn't change because no NEW money was collected for this step
                     }
-                    $t['prev_fixed_sum'] = $effectiveFixed;
-
-                    $t['current_step_percent'] = $stepPercentage;
-
-                    $foundNextPending = true;
                 } else {
                     // Future steps or non-payment steps just show their standard portion
                     $t['base_expected'] = $stepIdeal;
@@ -535,21 +548,21 @@ class ProjectService
     {
         return $this->estService->getEstimateItems($estimateId);
     }
-    public function getProjectComplimentaries($customerId): array
+    public function getProjectComplimentaries($customerId, $estimateId = null): array
     {
-        return $this->repo->getProjectComplimentaries($customerId);
+        return $this->repo->getProjectComplimentaries($customerId, $estimateId);
     }
     public function getComplimentaries(): array
     {
         return $this->masterRepo->getComplimentaries();
     }
-    public function getProjectComplimentaryDetails($customerId): array
+    public function getProjectComplimentaryDetails($customerId, $estimateId = null): array
     {
-        return $this->repo->getProjectComplimentaryDetails($customerId);
+        return $this->repo->getProjectComplimentaryDetails($customerId, $estimateId);
     }
-    public function saveProjectComplimentaries($customerId, array $complimentaryIds)
+    public function saveProjectComplimentaries($customerId, array $complimentaryIds, $estimateId = null)
     {
-        return $this->repo->saveProjectComplimentaries($customerId, $complimentaryIds);
+        return $this->repo->saveProjectComplimentaries($customerId, $complimentaryIds, $estimateId);
     }
 
     public function getBookingInfo($token)
@@ -582,26 +595,8 @@ class ProjectService
         if ($estimate) {
             $this->repo->saveReceipt(['customer_id' => $project['id'], 'amount' => $estimate['booking_amount'], 'payment_date' => $data['booking_date'], 'payment_mode' => 'System (Booking)', 'transaction_ref' => 'Initial Booking', 'remarks' => 'Auto-generated during project booking', 'payment_stage' => 1]);
 
-            // Sync with Timeline: Mark any 'Booking' steps as paid
-            $this->generateProjectTimeline($project['id']);
-            $timeline = $this->repo->getTrackingTimeline($project['id']);
-
-            foreach ($timeline as $step) {
-                if (stripos($step['step_name'], 'Booking') !== false) {
-                    $this->repo->updateTrackingDate(
-                        $step['id'],
-                        $data['booking_date'],
-                        null,
-                        'Auto-completed on booking confirmation',
-                        'completed',
-                        (float) $estimate['booking_amount'],
-                        1,
-                        $data['booking_date'],
-                        [],
-                        $data['booking_estimate_id']
-                    );
-                }
-            }
+            // Sync Logic removed - Timeline generation must be manual via Dashboard
+            // Mark as current handled by saveProjectTimeline manually later
 
             $this->estService->recalculateEstimateTotal($data['booking_estimate_id']);
         }
@@ -701,5 +696,16 @@ class ProjectService
     public function getComments($trackingId)
     {
         return $this->repo->getComments($trackingId);
+    }
+    public function getMasterData()
+    {
+        return [
+            'cities' => $this->masterRepo->getCities() ?? [],
+            'branches' => $this->masterRepo->getBranches() ?? [],
+        ];
+    }
+    public function renameEstimate($estimateId, $label)
+    {
+        return $this->estRepo->update('estimates', ['estimate_label' => $label], $estimateId);
     }
 }

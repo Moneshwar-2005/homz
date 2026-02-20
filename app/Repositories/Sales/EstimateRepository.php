@@ -70,13 +70,32 @@ class EstimateRepository extends BaseRepository
         }
 
         $whereSql = $where ? 'WHERE ' . implode(' AND ', $where) : '';
+
+        // Sorting
+        $allowedSort = [
+            'project_reference' => 'p.project_reference',
+            'name' => 'p.name',
+            'project_name' => 'p.project_name',
+            'branch_name' => 'b.branch_name',
+            'city_name' => 'c.name',
+            'status' => 'p.status'
+        ];
+
+        $sort = $p['sort'] ?? '';
+        $order = (isset($p['order']) && strtolower($p['order']) === 'asc') ? 'ASC' : 'DESC';
+        $orderBy = "p.id DESC"; // Default
+
+        if (!empty($sort) && isset($allowedSort[$sort])) {
+            $orderBy = $allowedSort[$sort] . " " . $order;
+        }
+
         $stmt = $this->db->prepare("
             SELECT SQL_CALC_FOUND_ROWS p.*, p.id as id, b.branch_name, c.name as city_name, COUNT(e.id) as estimate_count
             FROM projects p
             LEFT JOIN estimates e ON p.id = e.customer_id
             LEFT JOIN branch b ON b.id = p.branch_id
             LEFT JOIN cities c ON c.id = p.city
-            $whereSql GROUP BY p.id ORDER BY p.id DESC LIMIT $perPage OFFSET $offset
+            $whereSql GROUP BY p.id ORDER BY $orderBy LIMIT $perPage OFFSET $offset
         ");
         $stmt->execute($params);
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -155,32 +174,7 @@ class EstimateRepository extends BaseRepository
             $newId = $this->insert('estimates', $data);
 
             if ($newId) {
-                if ($isOption && $sourceRef) {
-                    // Generate Option Reference: CoreRef-OPT1, CoreRef-OPT2...
-                    // 1. Extract Core Ref (remove existing OPT, REV, V suffixes)
-                    $coreRef = preg_replace('/(-REV.*|-S\d+.*|-V\d+.*|-OPT\d+.*)$/', '', $sourceRef);
-
-                    // 2. Find all existing options for this core ref to determine next number
-                    // We need to count how many 'coreRef-OPT%' exist.
-                    $stmt = $this->db->prepare("SELECT quote_reference FROM estimates WHERE quote_reference LIKE ?");
-                    $stmt->execute([$coreRef . '-OPT%']);
-                    $existing = $stmt->fetchAll(PDO::FETCH_COLUMN);
-
-                    $maxOpt = 0;
-                    foreach ($existing as $ref) {
-                        if (preg_match('/-OPT(\d+)/', $ref, $matches)) {
-                            $num = (int) $matches[1];
-                            if ($num > $maxOpt)
-                                $maxOpt = $num;
-                        }
-                    }
-                    $nextOpt = $maxOpt + 1;
-                    $ref = $coreRef . '-OPT' . $nextOpt;
-
-                } else {
-                    $ref = strtoupper(date('M')) . date('Y') . '-' . $newId;
-                }
-
+                $ref = strtoupper(date('M')) . date('Y') . '-' . $newId;
                 $this->update('estimates', ['quote_reference' => $ref], $newId);
                 return $newId;
             }
@@ -272,44 +266,8 @@ class EstimateRepository extends BaseRepository
             if (!$newId)
                 throw new Exception("Failed to insert new estimate");
 
-            // Improved Quote Reference Logic: Use Stage-based Versioning (e.g., -S4-V1)
-            $baseRef = $old['quote_reference'];
-
-            // Remove any existing suffix starting with -S or -REV or -V
-            // But we need to keep the core reference (e.g. FEB2026-2535)
-            // Assuming core ref is usually DATE-ID.
-            $coreRef = preg_replace('/(-REV.*|-S\d+.*|-V\d+.*)$/', '', $baseRef);
-
-            // Determine Stage Context (if available from old estimate)
-            $stageSuffix = '';
-            if (!empty($old['locked_at_stage'])) {
-                $stageSuffix = '-S' . $old['locked_at_stage'];
-            }
-
-            // Find existing versions for this core ref and stage to determine next version
-            // We can't easily query DB here without a new method, so we'll rely on the old ref to hint context.
-            // Actually, if we are duplicating a LOCKED estimate, it means we are creating a NEW revision (V1) for potentially the SAME stage or just a general revision.
-
-            // Let's stick to a simpler incremental V logic but cleaner.
-            // If previous was S4-V1, next is S4-V2.
-            // If previous was just regular, make it V1.
-
-            if (preg_match('/-V(\d+)$/', $baseRef, $matches)) {
-                $version = (int) $matches[1] + 1;
-                $newRef = preg_replace('/-V\d+$/', '-V' . $version, $baseRef);
-            } elseif (preg_match('/-S(\d+)-V(\d+)$/', $baseRef, $matches)) {
-                // S4-V1 -> S4-V2
-                $version = (int) $matches[2] + 1;
-                $newRef = preg_replace('/-V\d+$/', '-V' . $version, $baseRef);
-            } elseif (!empty($old['locked_at_stage'])) {
-                // First revision after locking at a stage: S{Stage}-V1
-                $newRef = $coreRef . '-S' . $old['locked_at_stage'] . '-V1';
-            } else {
-                // First generic revision
-                $newRef = $coreRef . '-V1';
-            }
-
-            $this->update('estimates', ['quote_reference' => $newRef], $newId);
+            $newRef = strtoupper(date('M')) . date('Y') . '-' . $newId;
+            $this->update('estimates', ['quote_reference' => $newRef, 'estimate_label' => $old['estimate_label'] ?? null], $newId);
 
             foreach ($items as $item) {
                 unset($item['id']);
@@ -408,5 +366,40 @@ class EstimateRepository extends BaseRepository
         $stmt = $this->db->prepare("SELECT id FROM estimates WHERE customer_id = ? AND created_at = ? LIMIT 1");
         $stmt->execute([$projectId, $createdAt]);
         return $stmt->fetchColumn();
+    }
+
+    public function getEstimateItems($estimateId)
+    {
+        return $this->getItems($estimateId);
+    }
+
+    public function getProjectComplimentaries($customerId)
+    {
+        $stmt = $this->db->prepare("SELECT complimentary_id FROM project_complimentaries WHERE customer_id = ?");
+        try {
+            $stmt->execute([$customerId]);
+            return $stmt->fetchAll(PDO::FETCH_COLUMN);
+        } catch (Exception $e) {
+            return [];
+        }
+    }
+
+    public function getProjectComplimentaryDetails($customerId): array
+    {
+        $stmt = $this->db->prepare("SELECT c.*, pc.apply_cash_discount FROM project_complimentaries pc JOIN complimentaries c ON pc.complimentary_id = c.id WHERE pc.customer_id = ?");
+        $stmt->execute([$customerId]);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function getEstimateComplimentaryDetails($estimateId): array
+    {
+        $stmt = $this->db->prepare("SELECT c.*, pc.apply_cash_discount FROM project_complimentaries pc JOIN complimentaries c ON pc.complimentary_id = c.id WHERE pc.estimate_id = ?");
+        $stmt->execute([$estimateId]);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function getComplimentaries()
+    {
+        return $this->all('complimentaries');
     }
 }

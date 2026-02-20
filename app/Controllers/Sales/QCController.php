@@ -135,7 +135,8 @@ class QCController
 
         $estimateId = $_POST['estimate_id'] ?? null;
         $remarks = $_POST['remarks'] ?? null;
-        $qcMemberId = $_SESSION['user_id'] ?? null;
+        $qcEmployeeId = $_SESSION['user_employee_id'] ?? null;
+        $userId = $_SESSION['user_id'] ?? null;
 
         if (!$estimateId) {
             header('Content-Type: application/json');
@@ -143,10 +144,10 @@ class QCController
             exit;
         }
 
-        $result = $this->qcService->approveQC($estimateId, $qcMemberId, $remarks);
+        $result = $this->qcService->approveQC($estimateId, $qcEmployeeId, $remarks);
 
         if ($result['success']) {
-            $this->logger->logQCApproved($estimateId, $qcMemberId, $remarks);
+            $this->logger->logQCApproved($estimateId, $userId, $remarks);
         }
 
         header('Content-Type: application/json');
@@ -170,7 +171,8 @@ class QCController
 
         $estimateId = $_POST['estimate_id'] ?? null;
         $remarks = $_POST['remarks'] ?? null;
-        $qcMemberId = $_SESSION['user_id'] ?? null;
+        $qcEmployeeId = $_SESSION['user_employee_id'] ?? null;
+        $userId = $_SESSION['user_id'] ?? null;
 
         if (!$estimateId || !$remarks) {
             header('Content-Type: application/json');
@@ -178,10 +180,10 @@ class QCController
             exit;
         }
 
-        $result = $this->qcService->rejectQC($estimateId, $qcMemberId, $remarks);
+        $result = $this->qcService->rejectQC($estimateId, $qcEmployeeId, $remarks);
 
         if ($result['success']) {
-            $this->logger->logQCRejected($estimateId, $qcMemberId, $remarks);
+            $this->logger->logQCRejected($estimateId, $userId, $remarks);
         }
 
         header('Content-Type: application/json');

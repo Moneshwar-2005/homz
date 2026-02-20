@@ -67,6 +67,10 @@ async function saveProductAuto(product, roomName, floorName, row) {
           console.error("Error updating product data JSON:", e);
         }
       }
+      if (res?.estimate) {
+        window.ESTIMATE_DATA = res.estimate;
+        if (typeof generateEstimateSummary === 'function') generateEstimateSummary();
+      }
     } else {
       console.error('[Auto-Save Failed]', res);
     }

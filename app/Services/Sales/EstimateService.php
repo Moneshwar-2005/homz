@@ -149,6 +149,15 @@ class EstimateService
             }
         }
 
+        // AUTO-MARK AS CURRENT ON EDIT
+        // If save was successful, ensure this estimate becomes the 'Current' one for the project
+        $targetEstimateId = $id ?: $res;
+        $targetCustomerId = $data['customer_id'] ?? $oldData['customer_id'] ?? null;
+
+        if ($res && $targetEstimateId && $targetCustomerId) {
+            $this->repo->markAsCurrent($targetEstimateId, $targetCustomerId);
+        }
+
         return $res;
     }
 
@@ -168,7 +177,7 @@ class EstimateService
         }
 
         $userId = Auth::check() ? Auth::user()->id : 0;
-        $fieldsToCompare = ['product_name', 'product_description', 'rate', 'finish', 'area', 'discount', 'category', 'room_name', 'floor'];
+        $fieldsToCompare = ['product_name', 'product_description', 'rate', 'finish', 'area', 'discount', 'category', 'room_name', 'floor', 'scope', 'complimentary_id'];
 
         // 1. Detect Room changes FIRST
         $oldRooms = array_unique(array_map('trim', array_filter(array_column($oldItems, 'room_name'))));
@@ -191,6 +200,11 @@ class EstimateService
         // 2. Loop through incoming items to Update or Insert
         $processedIds = [];
         $sortOrder = 0;
+        $qcResetNeeded = false;
+
+        // Fetch Estimate Status for QC Logic
+        $estHeader = $this->repo->getEstimateById($estimateId);
+        $isQCApproved = ($estHeader['qc_status'] ?? '') === 'qc_approved' || !empty($estHeader['qc_approved_at']);
 
         // Helper to handle key variations
         $getVal = function ($arr, $k) {
@@ -205,13 +219,21 @@ class EstimateService
             return $arr[$k] ?? null;
         };
 
+        // Check for added rooms
+        if (!empty($addedRooms)) {
+            $qcResetNeeded = true;
+        }
+
         foreach ($items as $item) {
             $itemId = $item['id'] ?? null;
             $item['estimate_id'] = $estimateId;
             $item['sort_order'] = $sortOrder++;
 
+            // ... (fuzzy match logic unchanged) ...
+
             // Fuzzy match with improved resilience (trim + case-insensitive)
             if (!$itemId) {
+                // ... (fuzzy match details unchanged) ...
                 $pName = trim($getVal($item, 'product_name') ?? '');
                 $rName = trim($getVal($item, 'room_name') ?? '');
                 $fName = trim($getVal($item, 'floor') ?? '');
@@ -273,18 +295,29 @@ class EstimateService
                         }
                     }
                 }
+                // Copy-paste diff logic end
+
+                // Pre-save QC Flagging
+                if (!empty($diff) && !empty($oItem['qc_approved_at'])) {
+                    $item['edited_after_qc'] = 1;
+                }
 
                 $this->repo->saveItem($item);
 
                 if (!empty($diff)) {
                     $name = $getVal($item, 'product_name') ?? $oItem['product_name'] ?? 'Item';
                     $this->activityLog->logEstimateUpdated($estimateId, $userId, $oldValues, $newValues, "Updated item '{$name}'");
+                    $qcResetNeeded = true;
                 }
                 $processedIds[$itemId] = true;
             } else {
                 // --- INSERT NEW ITEM ---
+                if ($isQCApproved) {
+                    $item['edited_after_qc'] = 1;
+                }
                 unset($item['id']);
                 $newId = $this->repo->saveItem($item);
+                $qcResetNeeded = true;
                 if ($estimateId && !empty($oldItemMap)) {
                     $name = $getVal($item, 'product_name') ?? 'New Item';
                     $this->activityLog->logEstimateUpdated($estimateId, $userId, [], $item, "Added item '{$name}'", 'added');
@@ -296,6 +329,7 @@ class EstimateService
         foreach ($oldItemMap as $id => $oItem) {
             if (!isset($processedIds[$id])) {
                 $this->repo->deleteItem($id);
+                $qcResetNeeded = true;
                 $room = trim($oItem['room_name'] ?? 'General');
                 if ($estimateId && !in_array($room, $deletedRooms)) {
                     $this->activityLog->logEstimateUpdated($estimateId, $userId, $oItem, [], "Deleted item '{$oItem['product_name']}'", 'deleted');
@@ -311,6 +345,14 @@ class EstimateService
             if (!empty($itemNames))
                 $oldVal['products_removed'] = implode(', ', $itemNames);
             $this->activityLog->logEstimateUpdated($estimateId, $userId, $oldVal, [], "Deleted room '{$room}'", 'deleted');
+            $qcResetNeeded = true;
+        }
+
+        // Trigger QC Reset if needed
+        if ($qcResetNeeded) {
+            require_once __DIR__ . '/QCService.php';
+            $qcService = new QCService();
+            $qcService->resetQCApproval($estimateId, $userId);
         }
 
         return $this->recalculateEstimateTotal($estimateId);
@@ -320,8 +362,13 @@ class EstimateService
     {
         $items = $this->repo->getItems($estimateId);
         $baseTotal = 0;
-        foreach ($items as $item)
-            $baseTotal += (float) $item['offer_price'];
+        foreach ($items as $item) {
+            $scope = $item['scope'] ?? 'normal';
+            $isComp = (strtolower($item['category'] ?? '') === 'complimentary');
+            if ($scope === 'normal' && !$isComp) {
+                $baseTotal += (float) $item['offer_price'];
+            }
+        }
 
         $stmt = $this->repo->getDb()->prepare("SELECT e.*, p.created_at as project_created_at FROM estimates e JOIN projects p ON p.id = e.customer_id WHERE e.id = ?");
         $stmt->execute([$estimateId]);
@@ -329,23 +376,42 @@ class EstimateService
         if (!$est)
             return false;
 
+        // Business Rule: Strict Discount Compliance
+        // If the project value is below the ₹6,0,000 "mark", ALL tactical discounts must be 0.
+        $markValue = 600000;
+
+        $additionalDiscountInput = (float) ($est['additional_discount'] ?? 0);
+        $additional = $additionalDiscountInput;
         $special = (float) ($est['special_discount'] ?? 0);
         $branch = (float) ($est['branch_additional_discount'] ?? 0);
         $rm = (float) ($est['rm_additional_discount'] ?? 0);
         $festive = (float) ($est['festive_discount'] ?? 0);
-        $additionalDiscountInput = (float) ($est['additional_discount'] ?? 0);
 
-        $createdDate = $est['project_created_at'] ? new DateTime($est['project_created_at']) : new DateTime();
-        $august1 = new DateTime('2025-08-01');
-        $nov4 = new DateTime('2025-11-04');
-        $additional = 0.0;
-        if ($createdDate < $august1)
-            $additional = max(0, min($additionalDiscountInput, 100));
-        elseif ($createdDate >= $august1 && $createdDate <= $nov4)
-            $additional = 5.0;
-        else {
-            if ($baseTotal >= 600000)
-                $additional = max(5, min($additionalDiscountInput, 100));
+        if ($baseTotal < $markValue) {
+            $additional = 0;
+            $special = 0;
+            $branch = 0;
+            $rm = 0;
+            $festive = 0;
+        } else {
+            // Apply a default of at least 5% Additional if we're at or above the mark
+            if ($additional < 5) {
+                $additional = 5;
+            }
+
+            // Re-verify: If applying THESE choices pushes the PRE-GST value below the mark, strip them all
+            $p1_check = $additional + $branch + $rm;
+            $afterP1_check = $baseTotal - ($baseTotal * ($p1_check / 100));
+            $afterSpecial_check = $afterP1_check - ($afterP1_check * ($special / 100));
+            $preGst_check = $afterSpecial_check - ($afterSpecial_check * ($festive / 100));
+
+            if ($preGst_check < $markValue) {
+                $additional = 0;
+                $special = 0;
+                $branch = 0;
+                $rm = 0;
+                $festive = 0;
+            }
         }
 
         $p1 = $additional + $branch + $rm;
@@ -353,8 +419,8 @@ class EstimateService
         $afterSpecial = $afterP1 - ($afterP1 * ($special / 100));
         $finalCost = $afterSpecial - ($afterSpecial * ($festive / 100));
 
-        $compStmt = $this->repo->getDb()->prepare("SELECT SUM(c.cash_discount) as total_discount FROM project_complimentaries pc JOIN complimentaries c ON pc.complimentary_id = c.id WHERE pc.customer_id = ? AND pc.apply_cash_discount = 1");
-        $compStmt->execute([$est['customer_id']]);
+        $compStmt = $this->repo->getDb()->prepare("SELECT SUM(c.cash_discount) as total_discount FROM project_complimentaries pc JOIN complimentaries c ON pc.complimentary_id = c.id WHERE pc.estimate_id = ? AND pc.apply_cash_discount = 1");
+        $compStmt->execute([$estimateId]);
         $compRes = $compStmt->fetch(PDO::FETCH_ASSOC);
         if ($compRes && $compRes['total_discount'] > 0) {
             $finalCost -= (float) $compRes['total_discount'];
@@ -435,33 +501,17 @@ class EstimateService
             'stage3_amount' => $stages[3]['amount'],
             'stage4_amount' => $stages[4]['amount'],
             'stage5_amount' => $stages[5]['amount'],
-            'additional_discount' => $additional
+            'additional_discount' => $additional,
+            'special_discount' => $special,
+            'branch_additional_discount' => $branch,
+            'rm_additional_discount' => $rm,
+            'festive_discount' => $festive
         ], true); // Set to QUIET by default for auto-recalculations
     }
 
     public function getComplimentaries(): array
     {
         return $this->masterRepo->getActiveComplimentaries();
-    }
-
-    public function getProjectComplimentaries($customerId): array
-    {
-        $stmt = $this->repo->getDb()->prepare("SELECT complimentary_id FROM project_complimentaries WHERE customer_id = ?");
-        $stmt->execute([$customerId]);
-        return $stmt->fetchAll(PDO::FETCH_COLUMN);
-    }
-
-    public function saveProjectComplimentaries($customerId, array $complimentaryIds)
-    {
-        $db = $this->repo->getDb();
-        $db->prepare("DELETE FROM project_complimentaries WHERE customer_id = ?")->execute([$customerId]);
-        if (empty($complimentaryIds))
-            return true;
-        $stmt = $db->prepare("INSERT INTO project_complimentaries (customer_id, complimentary_id) VALUES (?, ?)");
-        foreach ($complimentaryIds as $id) {
-            $stmt->execute([$customerId, $id]);
-        }
-        return true;
     }
 
     public function getFloorNames($customerId)

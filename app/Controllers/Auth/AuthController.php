@@ -44,14 +44,16 @@ class AuthController extends BaseController
     public function sendResetLink()
     {
         $email = $this->request('email', '');
-        $this->service->sendPasswordReset($email);
 
-        // redirectWithFlash is a separate helper, we can keep using it or wrap it
-        redirectWithFlash(
-            'success',
-            'If the email exists, a reset link has been sent.',
-            BASE_PATH . '/forgot-password'
-        );
+        // Generate full URL
+        $protocol = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' : 'http';
+        $host = $_SERVER['HTTP_HOST'];
+        $fullBase = $protocol . "://" . $host . BASE_PATH;
+
+        $this->service->sendPasswordReset($email, $fullBase);
+
+        setFlash('success', 'If the email exists, a reset link has been sent to your inbox.');
+        $this->redirect('/forgot-password');
     }
 
     public function resetForm()
@@ -63,12 +65,19 @@ class AuthController extends BaseController
     {
         $token = $this->request('token', '');
         $password = $this->request('password', '');
+        $confirm = $this->request('confirm_password', '');
 
-        if (!$this->service->resetPassword($token, $password)) {
-            $this->render('auth.reset_password', ['error' => "Invalid or expired link"], 'none');
+        if ($password !== $confirm) {
+            $this->render('auth.reset_password', ['error' => "Passwords do not match", 'token' => $token], 'none');
             return;
         }
 
+        if (!$this->service->resetPassword($token, $password)) {
+            $this->render('auth.reset_password', ['error' => "Invalid or expired link", 'token' => $token], 'none');
+            return;
+        }
+
+        setFlash('success', 'Password updated successfully. Please login.');
         $this->redirect('/');
     }
 
