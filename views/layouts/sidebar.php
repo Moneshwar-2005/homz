@@ -14,11 +14,11 @@ $module_icons = [
     'CRM' => 'assets/icons/sidebar/crm_icon.png',
     'Operations' => 'assets/icons/sidebar/operations_icon.png',
     'Accounts' => 'assets/icons/sidebar/accounts_icon.png',
-    'Purchase' => 'assets/icons/sidebar/purchase_icon.png',
     'IT' => 'assets/icons/sidebar/it_icon.png',
     'Architects' => 'assets/icons/sidebar/architect_icon.png',
     'Admin' => 'assets/icons/sidebar/admin_icon.png',
-    'Super Admin Panel' => 'assets/icons/sidebar/superadmin_icon.png',
+    'Superadmin' => 'bi bi-shield-lock-fill',
+    'Super Admin Panel' => 'bi bi-shield-lock-fill',
 ];
 
 $currentUri = str_replace(BASE_PATH, '', $_SERVER['REQUEST_URI']);
@@ -31,7 +31,8 @@ $currentUri = rtrim($currentUri, '/'); // Normalize trailing slash
 
         <!-- Dashboard -->
         <li class="nav-item">
-            <a class="nav-link <?= ($currentUri === '/dashboard' || $currentUri === '') ? 'active' : '' ?>" href="<?= BASE_PATH ?>/dashboard" title="Dashboard">
+            <a class="nav-link <?= ($currentUri === '/dashboard' || $currentUri === '') ? 'active' : '' ?>"
+                href="<?= BASE_PATH ?>/dashboard" title="Dashboard">
                 <i class="bi bi-house-door"></i>
             </a>
         </li>
@@ -51,12 +52,14 @@ $currentUri = rtrim($currentUri, '/'); // Normalize trailing slash
                     break;
                 }
             }
-        ?>
+            ?>
 
             <li class="nav-item position-relative">
-                <a class="nav-link sidebar-icon-link <?= $isModuleActive ? 'active' : '' ?>" href="#" title="<?= htmlspecialchars($module) ?>">
+                <a class="nav-link sidebar-icon-link <?= $isModuleActive ? 'active' : '' ?>" href="#"
+                    title="<?= htmlspecialchars($module) ?>">
                     <?php if (str_ends_with($module_icon, '.png')): ?>
-                        <img src="<?= BASE_PATH ?>/public/<?= $module_icon ?>" style="width:25px; <?= $isModuleActive ? '' : 'filter: grayscale(1) opacity(0.7); transition: all 0.3s;' ?>">
+                        <img src="<?= BASE_PATH ?>/public/<?= $module_icon ?>"
+                            style="width:25px; <?= $isModuleActive ? '' : 'filter: grayscale(1) opacity(0.7); transition: all 0.3s;' ?>">
                     <?php else: ?>
                         <i class="<?= $module_icon ?>"></i>
                     <?php endif; ?>
@@ -68,9 +71,10 @@ $currentUri = rtrim($currentUri, '/'); // Normalize trailing slash
                     <?php foreach ($pages as $p):
                         $pLink = rtrim($p['link'], '/');
                         $isPageActive = ($currentUri === $pLink);
-                    ?>
+                        ?>
                         <li>
-                            <a href="<?= BASE_PATH ?><?= $p['link']; ?>" title="<?= $p['name']; ?>" class="<?= $isPageActive ? 'active' : '' ?>">
+                            <a href="<?= BASE_PATH ?><?= $p['link']; ?>" title="<?= $p['name']; ?>"
+                                class="<?= $isPageActive ? 'active' : '' ?>">
                                 <i class="<?= $p['icon']; ?>"></i>
                                 <?= $p['name']; ?>
                             </a>
@@ -85,7 +89,8 @@ $currentUri = rtrim($currentUri, '/'); // Normalize trailing slash
     <!-- Bottom -->
     <ul class="sidebar-nav">
         <li class="nav-item">
-            <a class="nav-link <?= ($currentUri === '/settings') ? 'active' : '' ?>" title="Settings" href="<?= BASE_PATH ?>/settings">
+            <a class="nav-link <?= ($currentUri === '/settings') ? 'active' : '' ?>" title="Settings"
+                href="#">
                 <i class="bi bi-gear-fill"></i>
             </a>
         </li>

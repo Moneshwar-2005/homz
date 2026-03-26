@@ -326,15 +326,18 @@ function findOrCreateRoom(roomsDiv, roomName) {
               linksContainer.insertBefore(draggable, afterElement);
             }
 
-            // Main Content Sync
+            // Main Content Sync - Use the destination floor's container
             const roomCard = document.getElementById(draggable.dataset.targetId);
-            const contentContainer = roomCard.parentElement; // .rooms
+            const targetFloorId = linksContainer.id.replace('room-links-floor-', '');
+            const contentContainer = document.querySelector(`.floor-container[data-floor-id="${targetFloorId}"] .rooms`);
 
-            if (afterElement == null) {
-              contentContainer.appendChild(roomCard);
-            } else {
-              const afterCard = document.getElementById(afterElement.dataset.targetId);
-              contentContainer.insertBefore(roomCard, afterCard);
+            if (contentContainer) {
+              if (afterElement == null) {
+                contentContainer.appendChild(roomCard);
+              } else {
+                const afterCard = document.getElementById(afterElement.dataset.targetId);
+                contentContainer.insertBefore(roomCard, afterCard);
+              }
             }
           }
         });
@@ -377,6 +380,25 @@ function findOrCreateRoom(roomsDiv, roomName) {
         } else {
           roomsDiv.insertBefore(draggable, afterElement);
         }
+
+        // Sync Sidebar Link
+        const floorContainer = roomsDiv.closest(".floor-container");
+        const floorId = floorContainer.dataset.floorId || floorContainer.getAttribute("data-floor-id");
+        const linksContainer = document.getElementById(`room-links-floor-${floorId}`);
+        const navItem = document.getElementById(`nav-${draggable.id}`);
+        
+        if (linksContainer && navItem) {
+          if (afterElement == null) {
+            linksContainer.appendChild(navItem);
+          } else {
+            const afterNavItem = document.getElementById(`nav-${afterElement.id}`);
+            if (afterNavItem) {
+              linksContainer.insertBefore(navItem, afterNavItem);
+            } else {
+              linksContainer.appendChild(navItem);
+            }
+          }
+        }
       }
     });
     roomsDiv.dataset.dndInitialized = "true";
@@ -399,6 +421,7 @@ function findOrCreateRoom(roomsDiv, roomName) {
   // Initialize sortable for product rows in this room
   if (typeof $ !== 'undefined' && $.fn && $.fn.sortable) {
     $(roomDiv).find("tbody.products").sortable({
+      connectWith: ".room-card tbody.products",
       axis: "y",
       cursor: "move",
       placeholder: "sortable-placeholder",
@@ -448,6 +471,12 @@ function populateExistingProducts(products) {
     );
 
     if (!products || !Array.isArray(products)) return;
+
+    // Filter out blank items that have no product name (defensive – should not exist in DB after the backend fix)
+    products = products.filter(p => {
+      const pname = (p.product_name || p.name || '').trim();
+      return pname.length > 0;
+    });
 
     const productsByCategory = { room: {}, hardware: {}, service: {} };
     products.forEach((product) => {

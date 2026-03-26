@@ -7,7 +7,11 @@ class SidebarRepository extends BaseRepository
             SELECT p.id, p.name, p.module, p.slug, p.icon, p.link
             FROM page_permissions pp
             JOIN pages p ON p.id = pp.page_id
-            WHERE pp.employee_id = ?
+            WHERE pp.employee_id = ? 
+              AND p.module != 'QC'
+              AND p.name NOT LIKE '%QC%'
+              AND p.name NOT LIKE '%Designer Availability%'
+              AND p.link NOT LIKE '%/qc%'
             ORDER BY p.module, p.name
         ");
 

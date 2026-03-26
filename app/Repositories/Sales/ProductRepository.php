@@ -43,10 +43,25 @@ class ProductRepository extends BaseRepository
             $params[] = '%' . $filters['search'] . '%';
             $params[] = '%' . $filters['search'] . '%';
         }
+        if (!empty($filters['product_type'])) {
+            $sql .= " AND pc.product_type = ?";
+            $params[] = $filters['product_type'];
+        }
+
+        $allowedSortColumns = ['name', 'category', 'finish', 'rate', 'discount', 'discounted_rate', 'status', 'product_type'];
+        $sortColumn = 'pc.name';
+        if (!empty($filters['sort']) && in_array($filters['sort'], $allowedSortColumns)) {
+            $sortColumn = 'pc.' . $filters['sort'];
+        }
+
+        $order = 'ASC';
+        if (!empty($filters['order']) && strtolower($filters['order']) === 'desc') {
+            $order = 'DESC';
+        }
 
         $limit = (int) $perPage;
         $offset = (int) (($page - 1) * $perPage);
-        $sql .= " ORDER BY pc.name ASC LIMIT $limit OFFSET $offset";
+        $sql .= " ORDER BY $sortColumn $order LIMIT $limit OFFSET $offset";
 
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);
@@ -81,6 +96,10 @@ class ProductRepository extends BaseRepository
             $sql .= " AND (pc.name LIKE ? OR pc.description LIKE ?)";
             $params[] = '%' . $filters['search'] . '%';
             $params[] = '%' . $filters['search'] . '%';
+        }
+        if (!empty($filters['product_type'])) {
+            $sql .= " AND pc.product_type = ?";
+            $params[] = $filters['product_type'];
         }
 
         $stmt = $this->db->prepare($sql);
@@ -119,7 +138,7 @@ class ProductRepository extends BaseRepository
 
     public function searchProducts($filters = [])
     {
-        $sql = "SELECT id, name, description, finish, rate, discount, discounted_rate, category, group_no, city_id, id as variant_id FROM product_catalog WHERE 1=1";
+        $sql = "SELECT id, name, description, finish, rate, discount, discounted_rate, category, group_no, city_id, product_type, id as variant_id FROM product_catalog WHERE 1=1";
         $params = [];
 
         if (!empty($filters['search'])) {
@@ -137,6 +156,10 @@ class ProductRepository extends BaseRepository
         if (!empty($filters['group'])) {
             $sql .= " AND (group_no = ? OR group_no IS NULL)";
             $params[] = $filters['group'];
+        }
+        if (!empty($filters['product_type'])) {
+            $sql .= " AND (product_type = ? OR product_type IS NULL)";
+            $params[] = $filters['product_type'];
         }
 
         $sql .= " ORDER BY name ASC";
@@ -157,7 +180,7 @@ class ProductRepository extends BaseRepository
             SELECT gt.*, c.name as city_name 
             FROM group_types gt 
             LEFT JOIN cities c ON c.id = gt.city_id 
-            ORDER BY gt.city_id, gt.from_date
+            ORDER BY gt.city_id, gt.from_date DESC
         ");
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
@@ -169,7 +192,7 @@ class ProductRepository extends BaseRepository
             FROM group_types gt 
             LEFT JOIN cities c ON c.id = gt.city_id 
             WHERE gt.city_id = ? 
-            ORDER BY gt.from_date
+            ORDER BY gt.from_date DESC
         ");
         $stmt->execute([$cityId]);
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -273,7 +296,7 @@ class ProductRepository extends BaseRepository
     {
         $stmt = $this->db->query("
             SELECT pr.*, COALESCE(pc.name, 'Deleted Product') as product_name, pc.category, pc.rate, pc.city_id, pc.group_no,
-                   pc.finish, pc.description, pc.discount, pc.discounted_rate, pc.status as product_status,
+                   pc.finish, pc.description, pc.discount, pc.discounted_rate, pc.status as product_status, pc.product_type,
                    c.name as city_name, gt.group_name,
                    e.full_name as requested_by_name
             FROM product_requests pr

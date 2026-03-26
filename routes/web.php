@@ -13,6 +13,11 @@ function route($method, $path, $handler)
     if ($uri === '')
         $uri = '/';
     $uri = rtrim($uri, '/') ?: '/';
+    
+    // Only log match pokušaji for raise-request to avoid log spam
+    if (strpos($uri, 'raise-request') !== false) {
+        error_log("[Router] TRY MATCH: Method=$reqMethod, URI=$uri, PATH=$path");
+    }
 
     // Check for exact match
     if ($reqMethod === $method && $uri === $path) {
@@ -36,18 +41,30 @@ function dispatch($handler, $params = [])
     $controllerClassName = end($parts);
     require_once __DIR__ . "/../app/Controllers/$controllerPath.php";
     $container = new Container();
-    $instance = $container->resolve($controllerClassName);
-    call_user_func_array([$instance, $action], $params);
+    
+    try {
+        $instance = $container->resolve($controllerClassName);
+        call_user_func_array([$instance, $action], $params);
+    } catch (Exception $e) {
+        header('Content-Type: application/json');
+        echo json_encode(['success' => false, 'error' => $e->getMessage()]);
+    }
     exit;
 }
 
 /* ROUTES */
 route('GET', '/', 'Auth/AuthController@loginForm');
+route('GET', '/login', 'Auth/AuthController@loginForm');
 route('POST', '/login', 'Auth/AuthController@login');
+route('GET', '/client/login', 'Auth/AuthController@clientLoginForm');
+route('POST', '/client/login', 'Auth/AuthController@clientLogin');
 route('GET', '/logout', 'Auth/AuthController@logout');
 route('GET', '/dashboard', 'Shared/DashboardController@index');
 route('GET', '/dashboard/analytics', 'Shared/DashboardController@projectAnalytics');
 route('GET', '/notifications/read', 'Shared/NotificationController@read');
+route('POST', '/api/push/subscribe', 'Shared/PushSubscriptionController@subscribe');
+route('POST', '/api/push/unsubscribe', 'Shared/PushSubscriptionController@unsubscribe');
+
 route('GET', '/forgot-password', 'Auth/AuthController@forgotForm');
 route('POST', '/forgot-password', 'Auth/AuthController@sendResetLink');
 route('GET', '/change-password', 'Auth/AuthController@changePasswordForm');
@@ -63,6 +80,7 @@ route('GET', '/employees/view/{id}', 'HR/EmployeeController@view');
 route('GET', '/api/employees', 'HR/EmployeeController@apiEmployees');
 route('GET', '/projects', 'Sales/EstimateController@index');
 route('GET', '/api/estimates', 'Sales/EstimateAjaxController@apiEstimates');
+route('GET', '/api/project/export', 'Sales/ProjectController@exportToExcel');
 route('POST', '/api/project/save', 'Sales/ProjectController@saveProject');
 route('POST', '/api/estimate/save', 'Sales/EstimateAjaxController@saveEstimate');
 route('POST', '/api/project/timeline/save', 'Sales/ProjectController@saveTimeline');
@@ -76,6 +94,7 @@ route('POST', '/api/project/confirm-booking', 'Sales/ProjectController@confirmBo
 route('GET', '/client/booking/([a-f0-9]+)', 'Sales/ProjectController@showClientBookingForm');
 route('GET', '/client/proposal/([a-f0-9]+)', 'Sales/ProjectController@viewProposalPDF');
 route('POST', '/client/confirm-booking', 'Sales/ProjectController@handleClientSubmission');
+route('GET', '/client/dashboard', 'Client/DashboardController@index');
 
 route('GET', '/api/project/get', 'Sales/ProjectController@apiGetProject');
 route('GET', '/projects/view/([a-f0-9]+)', 'Sales/ProjectController@viewProject');
@@ -89,8 +108,12 @@ route('POST', '/api/project/raise-request', 'Sales/RequestController@saveRaiseRe
 route('POST', '/api/project/update-request', 'Sales/RequestController@updateRequest');
 route('GET', '/projects/requests', 'Sales/RequestController@requests');
 route('POST', '/api/project/update-request-status', 'Sales/RequestController@updateRequestStatus');
+route('POST', '/api/project/delete-request', 'Sales/RequestController@deleteRequest');
 route('POST', '/api/project/generate-timeline', 'Sales/ProjectController@generateTimeline');
+route('GET', '/api/project/get-complimentaries-detailed', 'Sales/RequestController@getProjectComplimentariesDetailed');
+route('GET', '/api/project/tab/([a-f0-9]+)/([a-z\-]+)', 'Sales/ProjectController@renderTab');
 route('POST', '/api/project/save-timeline-steps', 'Sales/ProjectController@apiSaveProjectTimeline');
+
 
 // MOM & Comments Routes
 route('POST', '/api/project/timeline/mom/add', 'Sales/ProjectController@addMOM');
@@ -99,7 +122,9 @@ route('POST', '/api/project/timeline/comment/add', 'Sales/ProjectController@addC
 route('GET', '/api/project/timeline/comments', 'Sales/ProjectController@getComments');
 route('POST', '/api/project/mark-estimate-current', 'Sales/ProjectController@markEstimateAsCurrent');
 route('POST', '/api/project/rename-estimate', 'Sales/ProjectController@renameEstimate');
-route('GET', '/sales/designer-availability', 'Sales/EstimateController@designerAvailability');
+// route('GET', '/sales/designer-availability', 'Sales/EstimateController@designerAvailability');
+
+
 
 route('GET', '/estimates/add', 'Sales/EstimateController@create');
 route('POST', '/estimates/save', 'Sales/EstimateController@save');
@@ -109,6 +134,7 @@ route('GET', '/estimates/download/([a-f0-9]+)', 'Sales/EstimateController@downlo
 route('GET', '/estimates/edit/([a-f0-9]+)', 'Sales/EstimateController@edit');
 route('GET', '/estimates/contract/([a-f0-9]+)', 'Sales/EstimateController@contract');
 route('GET', '/estimates/interim/([a-f0-9]+)', 'Sales/EstimateController@interim');
+route('GET', '/estimates/compare', 'Sales/EstimateController@compare');
 route('POST', '/estimates/autosave', 'Sales/EstimateAjaxController@autoSave');
 route('GET', '/estimates/branches', 'Sales/EstimateAjaxController@getBranches');
 route('POST', '/estimates/get-group-id', 'Sales/EstimateAjaxController@fetchGroupId');
@@ -117,18 +143,25 @@ route('GET', '/estimates/items/all', 'Sales/EstimateAjaxController@getAllEstimat
 route('GET', '/estimates/floors', 'Sales/EstimateAjaxController@getFloorNames');
 route('GET', '/estimates/products/search', 'Sales/ProductController@apiSearch');
 route('POST', '/estimates/update-discount', 'Sales/EstimateAjaxController@updateDiscount');
-route('POST', '/estimates/update-complimentaries', 'Sales/EstimateAjaxController@updateComplimentaries');
+route( 'POST', '/estimates/update-complimentaries', 'Sales/EstimateAjaxController@updateComplimentaries' );
+route( 'POST', '/estimates/toggle-lock', 'Sales/EstimateAjaxController@toggleEstimateLock' );
 route('GET', '/api/estimates/activity-log', 'Sales/EstimateController@getActivityLog');
 
 // QC Workflow Routes
-route('GET', '/sales/qc', 'Sales/QCController@dashboard');
-route('GET', '/api/qc/pending-estimates', 'Sales/QCController@getPendingEstimates');
-route('POST', '/api/estimate/send-to-qc', 'Sales/EstimateController@sendToQC');
-route('POST', '/api/qc/assign', 'Sales/QCController@assignQC');
-route('POST', '/api/qc/reassign', 'Sales/QCController@reassignQC');
-route('POST', '/api/qc/approve', 'Sales/QCController@approveEstimate');
-route('POST', '/api/qc/reject', 'Sales/QCController@rejectEstimate');
-route('GET', '/api/qc/activity-log', 'Sales/QCController@viewActivityLog');
+// route('GET', '/sales/qc', 'Sales/QCController@dashboard');
+// route('GET', '/sales/qc/queue', 'Sales/QCController@queue');
+// route('GET', '/sales/qc/evaluations', 'Sales/QCController@evaluations');
+// route('GET', '/sales/qc/head-review', 'Sales/QCController@headReview');
+// route('GET', '/sales/qc/completed', 'Sales/QCController@completed');
+// route('GET', '/api/qc/pending-estimates', 'Sales/QCController@getPendingEstimates');
+// route('POST', '/api/estimate/send-to-qc', 'Sales/EstimateController@sendToQC');
+// route('POST', '/api/qc/submit-project', 'Sales/QCController@submitProject');
+// route('POST', '/api/qc/assign', 'Sales/QCController@assignQC');
+// route('POST', '/api/qc/reassign', 'Sales/QCController@reassignQC');
+// route('POST', '/api/qc/approve', 'Sales/QCController@approveEstimate');
+// route('POST', '/api/qc/reject', 'Sales/QCController@rejectEstimate');
+// route('POST', '/api/qc/submit-head', 'Sales/QCController@submitToHead');
+// route('GET', '/api/qc/activity-log', 'Sales/QCController@viewActivityLog');
 
 
 
@@ -140,8 +173,10 @@ route('POST', '/sales/products/update', 'Sales/ProductController@update');
 route('POST', '/sales/products/delete', 'Sales/ProductController@delete');
 route('GET', '/api/products/search', 'Sales/ProductController@apiSearch');
 route('POST', '/api/products/bulk-add', 'Sales/ProductController@apiBulkAdd');
+route('POST', '/api/products/bulk-edit', 'Sales/ProductController@apiBulkEdit');
 route('GET', '/api/products/list', 'Sales/ProductController@apiGetProducts');
 route('GET', '/api/products/groups', 'Sales/ProductController@apiGetGroups');
+route('POST', '/api/products/api-store', 'Sales/ProductController@apiStore');
 route('POST', '/api/products/approve', 'Sales/ProductController@approveRequest');
 route('POST', '/api/products/reject', 'Sales/ProductController@rejectRequest');
 route('GET', '/api/products/pending-requests', 'Sales/ProductController@apiPendingRequests');

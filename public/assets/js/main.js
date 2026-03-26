@@ -45,7 +45,16 @@
   if (select('.toggle-sidebar-btn')) {
     on('click', '.toggle-sidebar-btn', function(e) {
       select('body').classList.toggle('toggle-sidebar')
-    })
+    });
+
+    // Auto-close on mobile/tablet when clicking outside (the backdrop)
+    document.addEventListener('click', function(e) {
+      if (window.innerWidth <= 1199 && select('body').classList.contains('toggle-sidebar')) {
+        if (!e.target.closest('.sidebar') && !e.target.closest('.toggle-sidebar-btn')) {
+          select('body').classList.remove('toggle-sidebar');
+        }
+      }
+    });
   }
 
   /**

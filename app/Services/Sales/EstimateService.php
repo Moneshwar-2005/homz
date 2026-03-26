@@ -6,19 +6,22 @@ class EstimateService
     private PermissionRepository $permRepo;
     private MasterRepository $masterRepo;
     private EstimateActivityLogService $activityLog;
+    private ProjectRepository $projRepo;
 
     public function __construct(
         EstimateRepository $repo,
         EmployeeRepository $empRepo,
         PermissionRepository $permRepo,
         MasterRepository $masterRepo,
-        EstimateActivityLogService $activityLog
+        EstimateActivityLogService $activityLog,
+        ProjectRepository $projRepo
     ) {
         $this->repo = $repo;
         $this->empRepo = $empRepo;
         $this->permRepo = $permRepo;
         $this->masterRepo = $masterRepo;
         $this->activityLog = $activityLog;
+        $this->projRepo = $projRepo;
     }
 
     public function datatable(array $params)
@@ -39,9 +42,22 @@ class EstimateService
             'user_employee_id' => Auth::user()->employee_id,
             'employees' => $this->empRepo->getActiveEmployees(),
             'rms' => $this->empRepo->getEmployeesByPositions(['Relationship Manager']),
-            'designers' => $this->empRepo->getEmployeesByPositions(['Interior Designer']),
-            'qc_leads' => $this->empRepo->getEmployeesByPositions(['QC', '2D Designer'])
+            'designers' => $this->getEmployeesWithWorkload(['Interior Designer']),
+            'qc_team' => $this->empRepo->getEmployeesByPositions(['QC'])
         ];
+    }
+
+    private function getEmployeesWithWorkload(array $positions): array
+    {
+        $employees = $this->empRepo->getEmployeesByPositions($positions);
+        $empIds = array_column($employees, 'employee_id');
+        $workloads = !empty($empIds) ? $this->projRepo->getEmployeeWorkload($empIds) : [];
+
+        foreach ($employees as &$emp) {
+            $id = $emp['employee_id'];
+            $emp['workload'] = $workloads[$id] ?? ['active' => 0, 'hold' => 0, 'booked' => 0, 'total' => 0];
+        }
+        return $employees;
     }
 
     public function getClients()
@@ -69,14 +85,6 @@ class EstimateService
         $id = $data['id'] ?? null;
         $oldData = [];
 
-        // Auto-Recover ID if missing but identifiers present (Prevents Duplicate Creation Loop)
-        if (!$id && !empty($data['customer_id']) && !empty($data['created_at'])) {
-            $possibleId = $this->repo->findEstimateByProjectAndDate($data['customer_id'], $data['created_at']);
-            if ($possibleId) {
-                $id = $possibleId;
-                $data['id'] = $id;
-            }
-        }
 
         if ($id) {
             $oldData = $this->repo->getEstimateById($id);
@@ -200,11 +208,8 @@ class EstimateService
         // 2. Loop through incoming items to Update or Insert
         $processedIds = [];
         $sortOrder = 0;
+        // QC Status Logic removed
         $qcResetNeeded = false;
-
-        // Fetch Estimate Status for QC Logic
-        $estHeader = $this->repo->getEstimateById($estimateId);
-        $isQCApproved = ($estHeader['qc_status'] ?? '') === 'qc_approved' || !empty($estHeader['qc_approved_at']);
 
         // Helper to handle key variations
         $getVal = function ($arr, $k) {
@@ -221,10 +226,16 @@ class EstimateService
 
         // Check for added rooms
         if (!empty($addedRooms)) {
-            $qcResetNeeded = true;
+            $qcResetNeeded = false; // Reset disabled
         }
 
         foreach ($items as $item) {
+            // Skip blank rows – items with no product name should never be persisted
+            $productName = trim($item['product_name'] ?? $item['name'] ?? '');
+            if (empty($productName)) {
+                continue;
+            }
+
             $itemId = $item['id'] ?? null;
             $item['estimate_id'] = $estimateId;
             $item['sort_order'] = $sortOrder++;
@@ -297,10 +308,7 @@ class EstimateService
                 }
                 // Copy-paste diff logic end
 
-                // Pre-save QC Flagging
-                if (!empty($diff) && !empty($oItem['qc_approved_at'])) {
-                    $item['edited_after_qc'] = 1;
-                }
+
 
                 $this->repo->saveItem($item);
 
@@ -312,12 +320,9 @@ class EstimateService
                 $processedIds[$itemId] = true;
             } else {
                 // --- INSERT NEW ITEM ---
-                if ($isQCApproved) {
-                    $item['edited_after_qc'] = 1;
-                }
                 unset($item['id']);
                 $newId = $this->repo->saveItem($item);
-                $qcResetNeeded = true;
+                $qcResetNeeded = false;
                 if ($estimateId && !empty($oldItemMap)) {
                     $name = $getVal($item, 'product_name') ?? 'New Item';
                     $this->activityLog->logEstimateUpdated($estimateId, $userId, [], $item, "Added item '{$name}'", 'added');
@@ -329,7 +334,7 @@ class EstimateService
         foreach ($oldItemMap as $id => $oItem) {
             if (!isset($processedIds[$id])) {
                 $this->repo->deleteItem($id);
-                $qcResetNeeded = true;
+                $qcResetNeeded = false;
                 $room = trim($oItem['room_name'] ?? 'General');
                 if ($estimateId && !in_array($room, $deletedRooms)) {
                     $this->activityLog->logEstimateUpdated($estimateId, $userId, $oItem, [], "Deleted item '{$oItem['product_name']}'", 'deleted');
@@ -345,21 +350,21 @@ class EstimateService
             if (!empty($itemNames))
                 $oldVal['products_removed'] = implode(', ', $itemNames);
             $this->activityLog->logEstimateUpdated($estimateId, $userId, $oldVal, [], "Deleted room '{$room}'", 'deleted');
-            $qcResetNeeded = true;
+            $qcResetNeeded = false;
         }
 
-        // Trigger QC Reset if needed
-        if ($qcResetNeeded) {
-            require_once __DIR__ . '/QCService.php';
-            $qcService = new QCService();
-            $qcService->resetQCApproval($estimateId, $userId);
-        }
+        // Logic related to QC reset removed.
 
         return $this->recalculateEstimateTotal($estimateId);
     }
 
-    public function recalculateEstimateTotal($estimateId)
+    public function recalculateEstimateTotal($estimateId, $isAdminOverride = null)
     {
+        if ($isAdminOverride === null) {
+            $userRole = $_SESSION['user_role'] ?? Auth::role() ?? '';
+            $isAdminOverride = in_array($userRole, ['Superadmin', 'Admin']) || 
+                               (class_exists('PermissionService') && PermissionService::hasAction('admin'));
+        }
         $items = $this->repo->getItems($estimateId);
         $baseTotal = 0;
         foreach ($items as $item) {
@@ -377,7 +382,7 @@ class EstimateService
             return false;
 
         // Business Rule: Strict Discount Compliance
-        // If the project value is below the ₹6,0,000 "mark", ALL tactical discounts must be 0.
+        // If the project value is below the ₹6,00,000 "mark", ALL tactical discounts must be 0.
         $markValue = 600000;
 
         $additionalDiscountInput = (float) ($est['additional_discount'] ?? 0);
@@ -387,30 +392,51 @@ class EstimateService
         $rm = (float) ($est['rm_additional_discount'] ?? 0);
         $festive = (float) ($est['festive_discount'] ?? 0);
 
-        if ($baseTotal < $markValue) {
-            $additional = 0;
-            $special = 0;
-            $branch = 0;
-            $rm = 0;
-            $festive = 0;
-        } else {
-            // Apply a default of at least 5% Additional if we're at or above the mark
-            if ($additional < 5) {
-                $additional = 5;
-            }
+        $isDiscountLocked = (bool) ($est['is_discount_locked'] ?? false);
 
-            // Re-verify: If applying THESE choices pushes the PRE-GST value below the mark, strip them all
-            $p1_check = $additional + $branch + $rm;
-            $afterP1_check = $baseTotal - ($baseTotal * ($p1_check / 100));
-            $afterSpecial_check = $afterP1_check - ($afterP1_check * ($special / 100));
-            $preGst_check = $afterSpecial_check - ($afterSpecial_check * ($festive / 100));
-
-            if ($preGst_check < $markValue) {
+        if (!$isDiscountLocked) {
+            // Business Rule: Strict Discount Compliance
+            if ($baseTotal < $markValue && !$isAdminOverride) {
                 $additional = 0;
                 $special = 0;
                 $branch = 0;
                 $rm = 0;
                 $festive = 0;
+            } elseif ($baseTotal >= $markValue && !$isAdminOverride) {
+                // Apply a default of at least 5% Additional if we're at or above the mark
+                if ($additional < 5) {
+                    $additional = 5;
+                }
+
+                // Threshold Checks for "Other Discounts"
+                $special = min($special, 5);
+                $branch = min($branch, 2);
+                $rm = min($rm, 3);
+                
+                // Combined Tactical Cap (excluding Special/Festive usually, but here checking Base+BH+RM)
+                if (($additional + $branch + $rm) > 10) {
+                    // prioritize additional? or just cap the total. 
+                    // Let's cap the total additional to 10%
+                    $totalTactical = $additional + $branch + $rm;
+                    $factor = 10 / $totalTactical;
+                    $additional *= $factor;
+                    $branch *= $factor;
+                    $rm *= $factor;
+                }
+
+                // Re-verify: If applying THESE choices pushes the PRE-GST value below the mark, strip them all
+                $p1_check = $additional + $branch + $rm;
+                $afterP1_check = $baseTotal - ($baseTotal * ($p1_check / 100));
+                $afterSpecial_check = $afterP1_check - ($afterP1_check * ($special / 100));
+                $preGst_check = $afterSpecial_check - ($afterSpecial_check * ($festive / 100));
+
+                if ($preGst_check < $markValue) {
+                    $additional = 0;
+                    $special = 0;
+                    $branch = 0;
+                    $rm = 0;
+                    $festive = 0;
+                }
             }
         }
 
@@ -556,18 +582,33 @@ class EstimateService
         unset($estimate['id']);
         if ($newName)
             $estimate['quote_reference'] = $newName;
-        $estimate['status'] = 'draft';
+        $estimate['status'] = 'active';
         $estimate['token'] = bin2hex(random_bytes(16));
         $estimate['created_at'] = date('Y-m-d H:i:s');
         $estimate['updated_at'] = date('Y-m-d H:i:s');
+
+        // Reset all tactical discounts - they will be auto-recalculated
+        $estimate['special_discount'] = 0;
+        $estimate['rm_additional_discount'] = 0;
+        $estimate['branch_additional_discount'] = 0;
+        $estimate['festive_discount'] = 0;
+        $estimate['additional_discount'] = 0;
+        $estimate['project_cost'] = 0;
+
         $newId = $this->repo->saveEstimate($estimate);
         if (!$newId)
             return false;
+
         foreach ($items as $item) {
             unset($item['id']);
             $item['estimate_id'] = $newId;
             $this->repo->saveItem($item);
         }
+
+        // Delete any copied complimentaries and recalculate totals from scratch
+        $this->repo->getDb()->prepare("DELETE FROM project_complimentaries WHERE estimate_id = ?")->execute([$newId]);
+        $this->recalculateEstimateTotal($newId);
+
         return $newId;
     }
     public function duplicateAsOption($sourceId)
@@ -581,12 +622,20 @@ class EstimateService
         $newEstimate = $source;
         unset($newEstimate['id'], $newEstimate['token'], $newEstimate['created_at'], $newEstimate['updated_at']);
 
-        $newEstimate['status'] = 'draft';
+        $newEstimate['status'] = 'active';
         $newEstimate['is_option'] = 1;
         $newEstimate['source_reference'] = $source['quote_reference'];
         $newEstimate['created_at'] = date('Y-m-d H:i:s');
         $newEstimate['is_current'] = 0;
         $newEstimate['is_locked'] = 0;
+
+        // Reset all tactical discounts - will be recalculated from item values
+        $newEstimate['special_discount'] = 0;
+        $newEstimate['rm_additional_discount'] = 0;
+        $newEstimate['branch_additional_discount'] = 0;
+        $newEstimate['festive_discount'] = 0;
+        $newEstimate['additional_discount'] = 0;
+        $newEstimate['project_cost'] = 0;
 
         $newId = $this->repo->saveEstimate($newEstimate);
 
@@ -596,6 +645,10 @@ class EstimateService
                 $item['estimate_id'] = $newId;
                 $this->repo->saveItem($item);
             }
+
+            // Remove any complimentaries copied over and recalculate from scratch
+            $this->repo->getDb()->prepare("DELETE FROM project_complimentaries WHERE estimate_id = ?")->execute([$newId]);
+            $this->recalculateEstimateTotal($newId);
 
             return $newId;
         }

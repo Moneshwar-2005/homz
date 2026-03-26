@@ -16,11 +16,20 @@ class DashboardController extends BaseController
     public function index()
     {
         AuthMiddleware::check();
-        $stats = $this->projectRepo->getDashboardStats();
+
+        $filter = $this->query('filter', 'month');
+        $validFilters = ['day', 'week', 'month', 'year'];
+        if (!in_array($filter, $validFilters)) {
+            $filter = 'month';
+        }
+
+        $stats = $this->projectRepo->getDashboardStats($filter);
 
         $this->render('index', [
             'title' => 'ERP-Dashboard',
+            'currentFilter' => $filter,
             'activeProjects' => $stats['active_projects'],
+            'totalProjects' => $stats['total_projects'],
             'pendingEstimates' => $stats['active_leads'] ?? 0,
             'thisMonthRevenue' => $stats['revenue_this_month'],
             'recentActivity' => $stats['recent_activity'],

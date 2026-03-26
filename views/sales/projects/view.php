@@ -13,24 +13,59 @@ $isBooked = ($project['status'] === 'booked') || (!empty($project['booking_date'
 // Calculate current project budget context
 $currentEstimate = current(array_filter($estimates, fn($e) => !empty($e['is_current']))) ?: current(array_filter($estimates, fn($e) => in_array($e['status'], ['active', 'booked', 'registered']))) ?: ($estimates[0] ?? null);
 $totalBudget = $currentEstimate ? (float) $currentEstimate['project_cost'] : 0;
+
+$currentUser = $_SESSION['user_employee_id'] ?? '';
+$isTeamMember = false;
+foreach (($project['team'] ?? []) as $member) {
+    if (($member['employee_id'] ?? '') === $currentUser) {
+        $isTeamMember = true;
+        break;
+    }
+}
+$canEditProject = ($isTeamMember || PermissionMiddleware::hasAction('admin') || PermissionMiddleware::hasAction('edit_project')) && ($project['status'] !== 'hold');
 ?>
 
 <?php
+$buttons = [];
+if ($canEditProject) {
+    $buttons[] = [
+        'label' => 'Edit Project',
+        'icon' => 'bi bi-pencil',
+        'onclick' => "editProject('" . $project['token'] . "')",
+        'class' => 'btn-action'
+    ];
+}
+
+if (PermissionMiddleware::hasAction('product_add') || PermissionMiddleware::hasAction('product_approve')) {
+    $buttons[] = [
+        'label' => 'Add Product',
+        'icon' => 'bi bi-plus-circle',
+        'dataset' => [
+            'bs-toggle' => 'modal',
+            'bs-target' => '#addQuickProductModal'
+        ],
+        'class' => 'btn-action btn-primary-action'
+    ];
+}
+
+if (!$isBooked && PermissionMiddleware::hasAction('project_booking_manage')) {
+    $buttons[] = [
+        'label' => 'Book Project & Confirm Timeline',
+        'icon' => 'bi bi-calendar-check',
+        'onclick' => "bookProject('" . $project['token'] . "')",
+        'class' => 'btn-action btn-success'
+    ];
+}
+
 $breadcrumb = [
-    'title' => 'Project Details',
+    'title' => 'Project Dashboard',
     'items' => [
         ['label' => 'Projects', 'link' => BASE_PATH . '/projects'],
-        ['label' => $project['name']]
+        ['label' => 'Project View']
     ],
-    'buttons' => [
-        [
-            'label' => 'Edit Project',
-            'icon' => 'bi bi-pencil',
-            'onclick' => "editProject('" . $project['token'] . "')",
-            'class' => 'btn-action'
-        ]
-    ]
+    'buttons' => $buttons
 ];
+
 include __DIR__ . '/../../components/breadcrumb.php';
 ?>
 
@@ -46,11 +81,13 @@ include __DIR__ . '/../../components/breadcrumb.php';
                     <div class="mb-4">
                         <div class="d-flex justify-content-between align-items-start mb-2">
                             <h4 class="fw-bold text-dark mb-0"><?= $project['name'] ?></h4>
+                            <?php if ($canEditProject): ?>
                             <button class="btn btn-sm btn-outline-light text-dark p-1 border-0 custom-hover-bg"
                                 style="margin-top: -5px; margin-right: -5px;"
                                 onclick="editProject('<?= $project['token'] ?>')" title="Edit Project">
                                 <i class="bi bi-pencil"></i>
                             </button>
+                            <?php endif; ?>
                         </div>
 
 
@@ -61,6 +98,8 @@ include __DIR__ . '/../../components/breadcrumb.php';
                             </span>
                         </div>
 
+                        <?php /* QC Status section removed */ ?>
+
                         <?php if ($project['status'] === 'completed'): ?>
                             <div
                                 class="alert alert-success border-0 bg-success bg-opacity-10 d-flex align-items-center p-2 mb-3 rounded-3">
@@ -68,6 +107,27 @@ include __DIR__ . '/../../components/breadcrumb.php';
                                 <div>
                                     <div class="small fw-bold text-success">Project Completed</div>
                                     <div class="x-small text-muted">Handover Done & All Payments Cleared</div>
+                                </div>
+                            </div>
+                        <?php endif; ?>
+
+                        <!-- Hold History -->
+                        <?php 
+                        $holdPeriods = array_filter($statusHistory ?? [], fn($h) => $h['status'] === 'hold');
+                        if (!empty($holdPeriods)): ?>
+                            <div class="mb-3 p-2 bg-light border-start border-warning border-3 rounded-end shadow-sm">
+                                <div class="x-small fw-bold text-warning mb-1 text-uppercase letter-spacing-1">
+                                    <i class="bi bi-pause-circle-fill me-1"></i> Hold Periods
+                                </div>
+                                <div class="x-small text-dark lh-sm">
+                                    <?php foreach ($holdPeriods as $hp): 
+                                        $start = date('d M Y', strtotime($hp['start_date']));
+                                        $end = $hp['end_date'] ? date('d M Y', strtotime($hp['end_date'])) : '<span class="text-success fw-bold">Present</span>';
+                                        ?>
+                                        <div class="mb-1 pb-1 border-bottom border-dark border-opacity-10 last-child-no-border">
+                                            <?= $start ?> to <?= $end ?>
+                                        </div>
+                                    <?php endforeach; ?>
                                 </div>
                             </div>
                         <?php endif; ?>
@@ -115,8 +175,30 @@ include __DIR__ . '/../../components/breadcrumb.php';
                                 id="tab-documents">
                                 <span><i class="bi bi-folder2-open me-2"></i> Documents</span>
                             </button>
-                        <?php endif; ?>
+                            <?php if (PermissionMiddleware::hasAction('project_boq_view')): ?>
+                            <button class="nav-link d-flex justify-content-between align-items-center text-start px-3 py-2"
+                                data-bs-toggle="pill" data-bs-target="#boq" type="button" role="tab"
+                                id="tab-boq">
+                                <span><i class="bi bi-list-check me-2"></i> BOQ</span>
+                            </button>
+                            <?php endif; ?>
 
+                            <?php if (PermissionMiddleware::hasAction('project_purchase_view')): ?>
+                            <button class="nav-link d-flex justify-content-between align-items-center text-start px-3 py-2"
+                                data-bs-toggle="pill" data-bs-target="#purchase" type="button" role="tab"
+                                id="tab-purchase">
+                                <span><i class="bi bi-cart-check me-2"></i> Purchasing</span>
+                            </button>
+                            <?php endif; ?>
+
+                            <?php if (PermissionMiddleware::hasAction('project_site_updates_view')): ?>
+                            <button class="nav-link d-flex justify-content-between align-items-center text-start px-3 py-2"
+                                data-bs-toggle="pill" data-bs-target="#site-updates" type="button" role="tab"
+                                id="tab-site-updates">
+                                <span><i class="bi bi-camera me-2"></i> Site Logs</span>
+                            </button>
+                            <?php endif; ?>
+                        <?php endif; ?>
                     </div>
 
                     <?php if ($isBooked): ?>
@@ -196,39 +278,49 @@ include __DIR__ . '/../../components/breadcrumb.php';
                         <div class="d-flex justify-content-between align-items-center mb-3">
                             <h6 class="text-uppercase text-muted fw-bold small mb-0 letter-spacing-1">Project Team
                             </h6>
-                            <?php if ($isBooked): ?>
-                                <button class="btn btn-xs btn-outline-dark border-0 p-1"
-                                    onclick="assignTeam('<?= $project['token'] ?>')" title="Assign Team">
-                                    <i class="bi bi-person-plus"></i>
-                                </button>
+                            <?php if ($canEditProject): ?>
+                            <button class="btn btn-xs btn-outline-dark border-0 p-1"
+                                onclick="manageTeam('<?= $project['token'] ?>')" title="Manage Team">
+                                <i class="bi bi-person-plus"></i>
+                            </button>
                             <?php endif; ?>
                         </div>
 
                         <div class="d-flex flex-column gap-3">
-                            <div class="d-flex align-items-center">
-                                <div class="avatar rounded-circle bg-primary bg-opacity-10 text-primary d-flex align-items-center justify-content-center fw-bold small flex-shrink-0"
-                                    style="width: 32px; height: 32px;">
-                                    <?= substr($project['rm_name'] ?? 'U', 0, 1) ?>
-                                </div>
-                                <div class="ms-2 overflow-hidden">
-                                    <div class="small fw-bold text-dark text-truncate">
-                                        <?= $project['rm_name'] ?: 'No Manager' ?>
+                            <?php if (!empty($project['team'])): ?>
+                                <?php foreach ($project['team'] as $member):
+                                    $roleColor = match ($member['role']) {
+                                        'Relationship Manager' => 'primary',
+                                        'Designer' => 'success',
+                                        'QC Team Member' => 'warning',
+                                        'Project Manager' => 'danger',
+                                        'Zonal Manager' => 'primary',
+                                        'CRM' => 'danger',
+                                        default => 'secondary',
+                                    };
+                                    ?>
+                                    <div class="d-flex align-items-center">
+                                        <div class="avatar rounded-circle bg-<?= $roleColor ?> bg-opacity-10 text-<?= $roleColor ?> d-flex align-items-center justify-content-center fw-bold small flex-shrink-0"
+                                            style="width: 32px; height: 32px;">
+                                            <?= substr($member['full_name'] ?? 'U', 0, 1) ?>
+                                        </div>
+                                        <div class="ms-2 overflow-hidden">
+                                            <div class="small fw-bold text-dark text-truncate">
+                                                <?= htmlspecialchars($member['full_name']) ?>
+                                            </div>
+                                            <div class="text-muted x-small"><?= $member['role'] ?></div>
+                                        </div>
                                     </div>
-                                    <div class="text-muted x-small">Relationship Manager</div>
-                                </div>
-                            </div>
+                                <?php endforeach; ?>
+                            <?php else: ?>
+                                <div class="text-muted small italic px-1">No team members assigned</div>
+                            <?php endif; ?>
 
-                            <div class="d-flex align-items-center">
-                                <div class="avatar rounded-circle bg-success bg-opacity-10 text-success d-flex align-items-center justify-content-center fw-bold small flex-shrink-0"
-                                    style="width: 32px; height: 32px;">
-                                    <?= substr($project['designer_name'] ?? 'U', 0, 1) ?>
-                                </div>
-                                <div class="ms-2 overflow-hidden">
-                                    <div class="small fw-bold text-dark text-truncate">
-                                        <?= $project['designer_name'] ?: 'No Designer' ?>
-                                    </div>
-                                    <div class="text-muted x-small">Project Designer</div>
-                                </div>
+                            <div class="mt-2 text-center">
+                                <button class="btn btn-xs btn-link text-decoration-none p-0 x-small"
+                                    data-bs-toggle="modal" data-bs-target="#teamHistoryModal">
+                                    <i class="bi bi-clock-history me-1"></i>View Team History
+                                </button>
                             </div>
                         </div>
                     </div>
@@ -311,20 +403,28 @@ include __DIR__ . '/../../components/breadcrumb.php';
             <div class="card border-0 shadow-sm" style="min-height: calc(100vh);">
                 <div class="card-body p-4">
                     <div class="tab-content" id="v-pills-tabContent">
-                        <!-- Estimates Tab (Default) -->
-                        <div class="tab-pane fade show active" id="estimates">
+
+                        <!-- Estimates Tab — pre-loaded on server (default active) -->
+                        <div class="tab-pane fade show active" id="estimates" data-tab-loaded="1">
                             <?php include __DIR__ . '/partials/estimates.php'; ?>
                         </div>
+
                         <?php if ($isBooked): ?>
-                            <div class="tab-pane fade" id="timeline">
-                                <?php include __DIR__ . '/partials/timeline.php'; ?>
-                            </div>
-                            <div class="tab-pane fade" id="financials">
-                                <?php include __DIR__ . '/partials/financial_breakdown.php'; ?>
-                            </div>
-                            <div class="tab-pane fade" id="documents">
-                                <?php include __DIR__ . '/partials/documents.php'; ?>
-                            </div>
+                            <div class="tab-pane fade" id="timeline"     data-tab-key="timeline"></div>
+                            <div class="tab-pane fade" id="financials"   data-tab-key="financials"></div>
+                            <div class="tab-pane fade" id="documents"    data-tab-key="documents"></div>
+
+                            <?php if (PermissionMiddleware::hasAction('project_boq_view')): ?>
+                            <div class="tab-pane fade" id="boq"          data-tab-key="boq"></div>
+                            <?php endif; ?>
+
+                            <?php if (PermissionMiddleware::hasAction('project_purchase_view')): ?>
+                            <div class="tab-pane fade" id="purchase"     data-tab-key="purchase"></div>
+                            <?php endif; ?>
+
+                            <?php if (PermissionMiddleware::hasAction('project_site_updates_view')): ?>
+                            <div class="tab-pane fade" id="site-updates" data-tab-key="site-updates"></div>
+                            <?php endif; ?>
                         <?php endif; ?>
 
                     </div>
@@ -332,7 +432,6 @@ include __DIR__ . '/../../components/breadcrumb.php';
 
             </div>
         </div>
-    </div>
     </div>
 </section>
 
@@ -378,15 +477,79 @@ include __DIR__ . '/../../components/breadcrumb.php';
     .sticky-top {
         z-index: 1000 !important;
     }
+    .last-child-no-border:last-child {
+        border-bottom: 0 !important;
+    }
 </style>
 
 <script>
-    window.BASE_PATH = '<?= BASE_PATH ?>';
+    window.BASE_PATH  = '<?= BASE_PATH ?>';
+    window.PROJECT_TOKEN = '<?= $project['token'] ?>';
+
+    // ── Spinner HTML used while a tab is loading ──────────────
+    const TAB_SPINNER = `
+        <div class="d-flex justify-content-center align-items-center py-5">
+            <div class="spinner-border text-primary opacity-50" role="status" style="width:2rem;height:2rem;">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+        </div>`;
+
+    // ── Load a tab's content via AJAX ─────────────────────────
+    function loadTab(tabKey, paneEl, forceReload) {
+        if (!forceReload && paneEl.dataset.tabLoaded === '1') return; // already loaded
+        paneEl.innerHTML = TAB_SPINNER;
+        fetch(`${window.BASE_PATH}/api/project/tab/${window.PROJECT_TOKEN}/${tabKey}`)
+            .then(r => r.text())
+            .then(html => {
+                paneEl.innerHTML = html;
+                paneEl.dataset.tabLoaded = '1';
+                // Re-run any inline scripts in the newly injected HTML
+                paneEl.querySelectorAll('script').forEach(oldScript => {
+                    const newScript = document.createElement('script');
+                    newScript.textContent = oldScript.textContent;
+                    oldScript.replaceWith(newScript);
+                });
+            })
+            .catch(() => {
+                paneEl.innerHTML = `<div class="alert alert-danger m-4">Failed to load tab. Please refresh.</div>`;
+            });
+    }
+
+    // ── Global refresh — called by partials instead of location.reload() ──
+    window.refreshTab = function(tabKey) {
+        const pane = document.getElementById(tabKey);
+        if (pane) loadTab(tabKey, pane, true);
+    };
+
+    // ── Bootstrap tab show event → lazy-load ─────────────────
+    document.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('[data-bs-toggle="pill"]').forEach(btn => {
+            btn.addEventListener('show.bs.tab', function(e) {
+                const targetId  = this.dataset.bsTarget?.replace('#', '');
+                if (!targetId) return;
+                const pane      = document.getElementById(targetId);
+                const tabKey    = pane?.dataset.tabKey;
+                if (pane && tabKey) loadTab(tabKey, pane, false);
+            });
+        });
+
+        // Handle #hash in URL — activate the right tab on load
+        const hash = window.location.hash.replace('#', '');
+        if (hash) {
+            const btn = document.querySelector(`[data-bs-target="#${hash}"]`);
+            if (btn) { new bootstrap.Tab(btn).show(); }
+        }
+    });
 </script>
-<script src="<?= BASE_PATH ?>/public/assets/js/sales/projects/view.js"></script>
+<script src="<?= BASE_PATH ?>/public/assets/js/sales/projects/view.js?v=<?= time() ?>"></script>
+
+
 
 <?php
-include __DIR__ . '/partials/modals/assign_team.php';
+include_once __DIR__ . '/partials/modals/assign_team.php';
 include __DIR__ . '/partials/modals/add_receipt.php';
 include __DIR__ . '/partials/modals/edit_project.php';
+include __DIR__ . '/partials/modals/add_product.php';
+include __DIR__ . '/partials/modals/team_history.php';
+include __DIR__ . '/partials/modals/booking_details.php';
 ?>

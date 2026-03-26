@@ -2,10 +2,12 @@
 class ProjectController
 {
     private ProjectService $service;
+    private EstimatePdfService $pdfService;
 
-    public function __construct(ProjectService $service)
+    public function __construct(ProjectService $service, EstimatePdfService $pdfService)
     {
         $this->service = $service;
+        $this->pdfService = $pdfService;
     }
 
     public function saveProject()
@@ -13,21 +15,33 @@ class ProjectController
         AuthMiddleware::check();
 
         $isEdit = !empty($_POST['id']);
-        $permission = $isEdit ? 'edit' : 'create';
+        $permission = $isEdit ? 'edit_project' : 'create_project';
 
-        if (!PermissionMiddleware::hasAction($permission)) {
+        if (!PermissionMiddleware::hasAction($permission) && !$isEdit) { // Only stop if it's create and no permission. Edit is checked below.
             header('Content-Type: application/json');
-            echo json_encode(['success' => false, 'message' => "You do not have permission to " . ($isEdit ? "edit" : "create") . " projects"]);
+            echo json_encode(['success' => false, 'message' => "You do not have permission to create projects"]);
             exit;
         }
 
-        $res = $this->service->saveProject($_POST);
-        header('Content-Type: application/json');
+        if ($isEdit && !$this->canEditProject($_POST['id'])) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => "You must be a team member or have admin privileges to edit this project"]);
+            exit;
+        }
 
-        if (is_array($res)) {
-            echo json_encode(['success' => true, 'id' => $res['id'], 'token' => $res['token']]);
-        } else {
-            echo json_encode(['success' => (bool) $res]);
+        try {
+            $res = $this->service->saveProject($_POST);
+            header('Content-Type: application/json');
+
+            if (is_array($res)) {
+                echo json_encode(['success' => true, 'id' => $res['id'], 'token' => $res['token']]);
+            } else {
+                echo json_encode(['success' => (bool) $res]);
+            }
+        } catch (Throwable $e) {
+            file_put_contents('debug_project_save.txt', $e->getMessage() . "\n" . $e->getTraceAsString());
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => $e->getMessage()]);
         }
         exit;
     }
@@ -102,16 +116,108 @@ class ProjectController
         $employees = $this->service->getEmployees();
         $requests = $this->service->getProjectRequests($project['id']);
         $masterData = $this->service->getMasterData();
+        $teamHistory = $this->service->getProjectTeamHistory($project['id']);
+        $estimates = $this->service->getProjectEstimates($project['id']);
+        $dashboard = $this->service->getProjectDashboardData($project['id']);
+        $timeline = $this->service->getAdvancedTimeline($project['id']);
+        $boqs = [];
+        $purchaseOrders = [];
+        $siteUpdates = [];
 
         view('sales.projects.view', array_merge($employees, $masterData, [
             'project' => $project,
             'estimates' => $estimates,
             'timeline' => $timeline,
-            'documents' => $dashboard['documents'],
+            'documents' => $dashboard['documents'] ?? [],
+            'receipts' => $dashboard['receipts'] ?? [],
             'requests' => $requests,
-            'receipts' => $dashboard['receipts'],
+            'teamHistory' => $teamHistory,
+            'activeEstimates' => count(array_filter($estimates, fn($e) => $e['status'] === 'active')),
+            'isBooked' => in_array($project['status'], ['booked', 'active', 'completed']),
+            'statusHistory' => $this->service->getStatusHistory($project['id']),
+            'canEditProject' => $this->canEditProject($project['id']),
             'title' => 'Project Dashboard - ' . $project['name']
         ]), 'app');
+    }
+
+    public function exportToExcel()
+    {
+        AuthMiddleware::check();
+        $this->service->exportToExcel($_GET);
+        exit;
+    }
+
+    /**
+     * AJAX endpoint: renders a single tab partial as HTML.
+     * GET /api/project/tab?token=xxx&tab=boq
+     */
+    public function renderTab($token, $tab)
+    {
+        AuthMiddleware::check();
+
+        if (!PermissionMiddleware::hasAction('view')) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => 'Permission denied']);
+            exit;
+        }
+
+        $project = $this->service->getProjectByToken($token);
+        if (!$project) {
+            http_response_code(404);
+            echo json_encode(['success' => false, 'message' => 'Project not found']);
+            exit;
+        }
+
+        // Allowed tabs and their permission gates
+        $tabMap = [
+            'estimates'  => ['file' => 'estimates.php',          'permission' => 'view'],
+            'timeline'   => ['file' => 'timeline.php',           'permission' => 'view'],
+            'financials' => ['file' => 'financial_breakdown.php', 'permission' => 'view'],
+            'documents'  => ['file' => 'documents.php',          'permission' => 'view'],
+        ];
+
+        if (!isset($tabMap[$tab])) {
+            http_response_code(400);
+            echo 'Invalid tab';
+            exit;
+        }
+
+        $tabConf = $tabMap[$tab];
+        if (!PermissionMiddleware::hasAction($tabConf['permission'])) {
+            http_response_code(403);
+            echo 'Permission denied for this tab';
+            exit;
+        }
+
+        // Fetch all data needed by any partial
+        $estimates      = $this->service->getProjectEstimates($project['id']);
+        $dashboard      = $this->service->getProjectDashboardData($project['id']);
+        $timeline       = $this->service->getAdvancedTimeline($project['id']);
+        $employees      = $this->service->getEmployees();
+        $masterData     = $this->service->getMasterData();
+        $boqs           = [];
+        $purchaseOrders = [];
+        $siteUpdates    = [];
+        $requests       = $this->service->getProjectRequests($project['id']);
+        $teamHistory    = $this->service->getProjectTeamHistory($project['id']);
+
+        // Extract all variables into scope for the partial
+        extract(array_merge($employees, $masterData));
+        $documents      = $dashboard['documents'] ?? [];
+        $receipts       = $dashboard['receipts'] ?? [];
+        $activeEstimates = count(array_filter($estimates, fn($e) => $e['status'] === 'active'));
+        $isBooked       = in_array($project['status'], ['booked', 'active', 'completed']);
+        $canEditProject = $this->canEditProject($project['id']);
+
+        // Render and return just the partial HTML
+        $partialPath = __DIR__ . '/../../../views/sales/projects/partials/' . $tabConf['file'];
+        ob_start();
+        include $partialPath;
+        $html = ob_get_clean();
+
+        header('Content-Type: text/html; charset=utf-8');
+        echo $html;
+        exit;
     }
 
     public function generateTimeline()
@@ -139,13 +245,13 @@ class ProjectController
     {
         AuthMiddleware::check();
 
-        if (!PermissionMiddleware::hasAction('edit_timeline')) {
+        $projectId = $_POST['project_id'] ?? null;
+        if (!$projectId || !$this->canEditProject($projectId)) {
             header('Content-Type: application/json');
-            echo json_encode(['success' => false, 'message' => 'Permission denied']);
+            echo json_encode(['success' => false, 'message' => 'Permission denied. You must be on the project team to update this timeline.']);
             exit;
         }
 
-        $projectId = $_POST['project_id'] ?? null;
         $steps = $_POST['steps'] ?? [];
 
         if ($projectId && !empty($steps)) {
@@ -159,18 +265,17 @@ class ProjectController
         echo json_encode(['success' => false, 'message' => 'Invalid data']);
         exit;
     }
-
     public function updateTimelineDate()
     {
         AuthMiddleware::check();
 
-        if (!PermissionMiddleware::hasAction('edit_timeline')) {
+        $id = $_POST['id'] ?? null;
+        if (!$id || !$this->canEditProjectTimeline($id)) {
             header('Content-Type: application/json');
-            echo json_encode(['success' => false, 'message' => 'Permission denied']);
+            echo json_encode(['success' => false, 'message' => 'Permission denied. You must be on the project team to update this timeline.']);
             exit;
         }
 
-        $id = $_POST['id'] ?? null;
         $date = $_POST['date'] ?? null;
         $moms = $_POST['moms'] ?? null;
         $comments = $_POST['delay_comments'] ?? null;
@@ -182,6 +287,10 @@ class ProjectController
         $isPaid = isset($_POST['is_paid']) && $_POST['is_paid'] == '1' ? 1 : 0;
         $paymentDate = ($isPaid && !empty($_POST['payment_date'])) ? $_POST['payment_date'] : null;
         $estimateId = $_POST['estimate_id'] ?? null;
+
+        $lockEstimateId = $_POST['lock_estimate_id'] ?? null;
+        $lockEstimate = !empty($lockEstimateId);
+        $lockEstimateType = $_POST['lock_estimate_type'] ?? null;
 
         if ($id && $date) {
             $isPaymentStep = isset($_POST['is_payment_step']) && $_POST['is_payment_step'] == '1';
@@ -212,7 +321,7 @@ class ProjectController
             $newMOMText = $_POST['new_mom_text'] ?? null;
             $newMOMDate = $_POST['new_mom_date'] ?? null;
 
-            $res = $this->service->rescheduleTimelineStep($id, $date, $moms, $comments, $cascade, $status, $paidAmount, $isPaid, $paymentDate, $files, $newMOMText, $newMOMDate, $estimateId);
+            $res = $this->service->rescheduleTimelineStep($id, $date, $moms, $comments, $cascade, $status, $paidAmount, $isPaid, $paymentDate, $files, $newMOMText, $newMOMDate, $estimateId, $lockEstimateId, $lockEstimateType);
 
             header('Content-Type: application/json');
             if (is_array($res)) {
@@ -235,9 +344,10 @@ class ProjectController
     {
         AuthMiddleware::check();
 
-        if (!PermissionMiddleware::hasAction('edit_timeline')) {
+        $projectId = $_POST['project_id'] ?? null;
+        if (!$projectId || !$this->canEditProject($projectId)) {
             header('Content-Type: application/json');
-            echo json_encode(['success' => false, 'message' => 'Permission denied']);
+            echo json_encode(['success' => false, 'message' => 'Permission denied. You must be on the project team to update this timeline.']);
             exit;
         }
 
@@ -371,9 +481,9 @@ class ProjectController
     {
         AuthMiddleware::check();
 
-        if (!PermissionMiddleware::hasAction('edit')) {
+        if (!PermissionMiddleware::hasAction('project_booking_manage')) {
             header('Content-Type: application/json');
-            echo json_encode(['success' => false, 'message' => 'Permission denied']);
+            echo json_encode(['success' => false, 'message' => 'Permission denied. You do not have permission to book projects.']);
             exit;
         }
 
@@ -448,19 +558,10 @@ class ProjectController
             die("Proposal details not found.");
         }
 
-        $items = $this->service->getEstimateItems($bookingEstimate['id']);
-        $complimentaries = $this->service->getProjectComplimentaryDetails($project['id']);
-
-        // Inject PdfService (or get from container if possible, but constructor is already handling it in Service)
-        // Wait, ProjectController doesn't have PdfService. ProjectService DOES.
-        // I should probably move the PDF generation logic to ProjectService and just return binary here.
-        // Actually, PdfService is a class, I can just instantiate it here or pass from Service.
-
-        $pdfService = new PdfService();
-        $pdfBinary = $pdfService->generateProposalPdf($project, $bookingEstimate, $items, $complimentaries);
+        $pdfBinary = $this->pdfService->generatePdf($bookingEstimate['token']);
 
         header('Content-Type: application/pdf');
-        header('Content-Disposition: inline; filename="proposal_' . $project['project_reference'] . '.pdf"');
+        header('Content-Disposition: inline; filename="Estimate_' . $project['project_reference'] . '.pdf"');
         echo $pdfBinary;
         exit;
     }
@@ -593,20 +694,58 @@ class ProjectController
     public function resetTimeline()
     {
         AuthMiddleware::check();
-        if (!PermissionMiddleware::hasAction('edit_timeline')) {
+
+        $projectId = $_POST['project_id'] ?? null;
+        if (!$projectId || !$this->canEditProject($projectId)) {
             header('Content-Type: application/json');
-            echo json_encode(['success' => false, 'message' => 'Permission denied']);
+            echo json_encode(['success' => false, 'message' => 'Permission denied. You must be on the project team to update this timeline.']);
             exit;
         }
 
-        $projectId = $_POST['project_id'] ?? null;
-        if ($projectId) {
-            $res = $this->service->resetProjectTimeline($projectId);
-            header('Content-Type: application/json');
-            echo json_encode(['success' => (bool) $res]);
-            exit;
-        }
-        http_response_code(400);
+        $res = $this->service->resetProjectTimeline($projectId);
+        header('Content-Type: application/json');
+        echo json_encode(['success' => (bool) $res]);
         exit;
+    }
+
+    private function canEditProject($projectTokenOrId)
+    {
+        if (PermissionMiddleware::hasAction('admin') || PermissionMiddleware::hasAction('edit_project')) {
+            return true;
+        }
+
+        $currentUser = $_SESSION['user_employee_id'] ?? null;
+        if (!$currentUser)
+            return false;
+
+        $project = is_numeric($projectTokenOrId)
+            ? $this->service->getProjectById($projectTokenOrId)
+            : $this->service->getProjectByToken($projectTokenOrId);
+
+        if (!$project)
+            return false;
+
+        $team = $project['team'] ?? [];
+        $teamMemberIds = array_column($team, 'employee_id');
+        return in_array($currentUser, $teamMemberIds);
+    }
+
+    private function canEditProjectTimeline($trackingId)
+    {
+        if (PermissionMiddleware::hasAction('admin') || PermissionMiddleware::hasAction('edit_timeline')) {
+            return true;
+        }
+
+        $currentUser = $_SESSION['user_employee_id'] ?? null;
+        if (!$currentUser)
+            return false;
+
+        $project = $this->service->getProjectByTrackingId($trackingId);
+        if (!$project)
+            return false;
+
+        $team = $project['team'] ?? [];
+        $teamMemberIds = array_column($team, 'employee_id');
+        return in_array($currentUser, $teamMemberIds);
     }
 }

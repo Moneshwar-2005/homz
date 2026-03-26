@@ -1,4 +1,5 @@
 window.erpTable = {
+  version: "1.1-debug",
   state: {},
 
   init(id, endpoint, searchFields, defaultHidden = [], defaultFilters = {}) {
@@ -11,10 +12,94 @@ window.erpTable = {
       filters: defaultFilters,
       hiddenColumns: defaultHidden,
       sort: "",
-      order: "desc",
+      order: "asc",
+      showFilters: false
     };
     this.renderStyles(id);
+    this.refreshFilterTags(id);
     this.load(id);
+  },
+
+  toggleFilters(id) {
+    const s = this.state[id];
+    s.showFilters = !s.showFilters;
+    const section = document.querySelector(`#filter_section_${id}`);
+    if (section) {
+      if (s.showFilters) {
+        section.classList.remove('d-none');
+        section.classList.add('animate__animated', 'animate__fadeInDown');
+      } else {
+        section.classList.add('d-none');
+      }
+    }
+  },
+
+  removeFilter(id, key) {
+    if (this.state[id].filters[key]) {
+      delete this.state[id].filters[key];
+      const select = document.getElementById(`filter_${key}`);
+      if (select) select.value = "";
+      this.state[id].page = 1;
+      this.load(id);
+    }
+  },
+
+  refreshFilterTags(id) {
+    const s = this.state[id];
+    const container = document.getElementById(`active_filters_${id}`);
+    if (!container) return;
+
+    container.innerHTML = "";
+    const dataExtra = container.getAttribute('data-excluded-tags');
+    let excludedKeys = ['search']; // Only core logic should be hard-excluded by default
+    if (dataExtra) {
+      try {
+        const parsed = JSON.parse(dataExtra);
+        if (Array.isArray(parsed)) excludedKeys = [...excludedKeys, ...parsed];
+      } catch (e) { }
+    }
+
+    let hasFilters = false;
+    Object.keys(s.filters).forEach(key => {
+      if (excludedKeys.includes(key)) return;
+
+      const val = s.filters[key];
+      if (val && val !== "") {
+        hasFilters = true;
+        // Find the label from the select option if possible
+        const select = document.getElementById(`filter_${key}`);
+        let label = val;
+        let displayName = key.replace('_', ' ');
+
+        if (select) {
+          const opt = Array.from(select.options).find(o => o.value === val);
+          if (opt && opt.value !== "") {
+            label = opt.text;
+            const labelEl = select.previousElementSibling;
+            if (labelEl) displayName = labelEl.innerText;
+          }
+        }
+
+        const tag = document.createElement("span");
+        tag.className = "badge bg-light text-dark border rounded-pill px-3 py-2 me-2 mb-2 d-inline-flex align-items-center animate__animated animate__fadeIn";
+        tag.style.fontSize = "0.80rem";
+        tag.style.boxShadow = "0 2px 4px rgba(0,0,0,0.03)";
+        tag.innerHTML = `
+          <span class="text-muted small text-uppercase fw-bold me-2" style="font-size:0.6rem; letter-spacing:0.3px">${displayName}:</span>
+          <span class="fw-bold">${label}</span>
+          <i class="bi bi-x-circle-fill ms-2 cursor-pointer text-secondary" 
+             style="font-size: 0.9rem; transition: color 0.2s;"
+             onmouseover="this.classList.remove('text-secondary'); this.classList.add('text-danger')"
+             onmouseout="this.classList.remove('text-danger'); this.classList.add('text-secondary')"
+             onclick="erpTable.removeFilter('${id}', '${key}')"></i>
+        `;
+        container.appendChild(tag);
+      }
+    });
+
+    if (!hasFilters) {
+      container.innerHTML = "";
+    }
   },
 
   search(id, value) {
@@ -27,6 +112,31 @@ window.erpTable = {
     this.state[id].filters[key] = value;
     this.state[id].page = 1;
     this.load(id);
+    this.refreshFilterTags(id);
+  },
+
+  clearFilters(id) {
+    if (this.state[id]) {
+      this.state[id].filters = {};
+      this.state[id].page = 1;
+      // Also reset search
+      this.state[id].search = "";
+      const searchBox = document.getElementById(`search_${id}`);
+      if (searchBox) searchBox.value = "";
+
+      // Reset all filter inputs in the UI
+      document.querySelectorAll(`#filter_section_${id} select`).forEach(s => s.value = "");
+      this.load(id);
+      this.refreshFilterTags(id);
+    }
+  },
+
+  getFilters(id) {
+    return this.state[id] ? this.state[id].filters : {};
+  },
+
+  getSearch(id) {
+    return this.state[id] ? this.state[id].search : "";
   },
 
   sortBy(id, key) {
@@ -95,10 +205,19 @@ window.erpTable = {
       .then((res) => {
         document.querySelector(`#${id} tbody`).innerHTML = res.rows;
         this.renderPagination(id, res.pagination);
+        this.refreshFilterTags(id);
+        document.dispatchEvent(new CustomEvent('erpTableLoaded', { detail: { id } }));
       });
   },
 
   renderPagination(id, p) {
+    const info = document.getElementById(`pagination_info_${id}`);
+    if (info) {
+      const start = (p.total_records === 0) ? 0 : (this.state[id].page - 1) * this.state[id].limit + 1;
+      const end = Math.min(this.state[id].page * this.state[id].limit, p.total_records);
+      info.innerText = `Showing ${start} to ${end} of ${p.total_records} entries`;
+    }
+
     const ul = document.getElementById(id + "_pagination");
     ul.innerHTML = "";
 

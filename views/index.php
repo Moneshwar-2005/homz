@@ -1,746 +1,246 @@
 <?php
-$user = Auth::user();
-$role = $user->role ?? 'employee';
+// Breadcrumb
 $breadcrumb = [
-    'title' => 'Dashboard',
+    'title' => 'Executive Dashboard',
     'items' => [['label' => 'Dashboard']],
 ];
+
+// Data Setup (Extracted from $data passed by controller)
+$isSuperadmin = in_array(strtolower($_SESSION['user_role'] ?? ''), ['superadmin', 'admin']);
+$projectRepo = new ProjectRepository();
+$requestService = new RequestService($projectRepo, new EstimateRepository(), new NotificationService(new NotificationRepository()), new EmployeeRepository());
+$allPendings = $requestService->getRequests('pending', [], $_SESSION['user_employee_id'], $isSuperadmin);
+$recentReqs = array_slice($allPendings, 0, 5);
+$count = count($allPendings);
+
+// Notification Count
+$notifRepo = new NotificationRepository();
+$notifService = new NotificationService($notifRepo);
+$notifCount = $notifService->unreadCount($_SESSION['user_id']);
+$dashboardNotifs = $notifService->getUnread($_SESSION['user_id']);
+$recentActivity = array_slice($dashboardNotifs, 0, 3);
 ?>
-<div class="row align-items-center mb-4">
-    <div class="col-12">
-        <?php include __DIR__ . '/components/breadcrumb.php'; ?>
+
+<div class="hz-dashboard animate__animated animate__fadeIn">
+    <!-- Header: Greeting & Quick Actions -->
+    <div class="d-flex flex-wrap align-items-end justify-content-between mb-5 gap-4">
+        <div>
+            <h5 class="section-tag mb-2">Overview</h5>
+            <h1 class="display-5 fw-black text-dark tracking-tighter mb-1">
+                Welcome, <span class="text-indigo"><?= explode(' ', $_SESSION['employee_name'] ?? 'Team')[0] ?></span>.
+            </h1>
+            <p class="text-muted fw-bold small m-0 ls-sm">
+                <i class="bi bi-clock-history me-2"></i>Last activity sync was <?= date('h:i A') ?>
+            </p>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+
+            <a href="<?= BASE_PATH ?>/projects?action=create" class="btn btn-dark rounded-4 px-4 py-2 fw-black shadow-sm h-100">
+                <i class="bi bi-plus-lg me-2"></i>Create Project
+            </a>
+        </div>
     </div>
-</div>
 
-<div class="d-flex justify-content-end mb-4"
-    style="margin-top: -65px; position: relative; z-index: 10; margin-right: 32px;">
-    <div class="d-inline-flex bg-white rounded-pill p-1 shadow-sm border">
-        <button class="btn btn-sm btn-white rounded-pill px-3 fw-bold text-muted border-0">Day</button>
-        <button class="btn btn-sm btn-warning rounded-pill px-3 fw-bold text-white shadow-sm border-0">Week</button>
-        <button class="btn btn-sm btn-white rounded-pill px-3 fw-bold text-muted border-0">Month</button>
-        <button class="btn btn-sm btn-white rounded-pill px-3 fw-bold text-muted border-0">Year</button>
-    </div>
-</div>
-
-<section class="section dashboard">
-    <div class="row">
-
-        <!-- LEFT COLUMN (Main Stats & Charts) -->
+    <div class="row g-5">
+        <!-- Main Column: Primary Workflow -->
         <div class="col-lg-8">
-            <div class="row g-4">
+            <div class="d-flex align-items-center justify-content-between mb-4 px-2">
+                <h4 class="fw-black text-dark m-0">Pending Approvals</h4>
+                <div class="d-flex gap-2">
+                     <button class="btn btn-white btn-sm border rounded-pill fw-bold px-3 shadow-none">All Cities <i class="bi bi-chevron-down ms-1"></i></button>
+                     <a href="<?= BASE_PATH ?>/projects/requests" class="btn btn-link btn-sm text-indigo fw-black text-decoration-none">Open Full List</a>
+                </div>
+            </div>
 
-                <!-- Welcome / Hero Card (Gradient) -->
-                <div class="col-12">
-                    <div class="card border-0 bg-gradient-brand text-white overflow-hidden position-relative">
-                        <div class="card-body p-4 d-flex justify-content-between align-items-center">
-                            <div class="z-1">
-                                <h4 class="mb-1 fw-bold">Good Morning,
-                                    <?= htmlspecialchars(explode(' ', $_SESSION['employee_name'] ?? 'User')[0]) ?>!
-                                </h4>
-                                <p class="mb-0 opacity-75">You have <?= $pendingTasks ?? 0 ?> tasks and
-                                    <?= $pendingRequests ?? 0 ?> approvals pending today.
-                                </p>
-                            </div>
-                            <div class="d-none d-md-block z-1 text-end">
-                                <p class="mb-0 opacity-75 small text-uppercase">Total Revenue</p>
-                                <h3 class="fw-bold mb-0">₹<?= number_format($thisMonthRevenue ?? 0) ?></h3>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Module Cards Row -->
-                <div class="col-md-3">
-                    <a href="<?= BASE_PATH ?>/employees" class="text-decoration-none">
-                        <div class="card border-0 h-100 hover-lift">
-                            <div class="card-body p-3 d-flex align-items-center">
-                                <div class="stat-icon bg-purple-light text-purple rounded-3 me-3"><i
-                                        class="bi bi-people"></i></div>
-                                <div>
-                                    <h6 class="mb-0 fw-bold text-dark">Employees</h6>
-                                    <small class="text-muted"><?= $totalEmployees ?? 0 ?> Active</small>
-                                </div>
-                            </div>
-                        </div>
-                    </a>
-                </div>
-                <div class="col-md-3">
-                    <a href="<?= BASE_PATH ?>/projects" class="text-decoration-none">
-                        <div class="card border-0 h-100 hover-lift">
-                            <div class="card-body p-3 d-flex align-items-center">
-                                <div class="stat-icon bg-info-light text-info rounded-3 me-3"><i
-                                        class="bi bi-cone-striped"></i></div>
-                                <div>
-                                    <h6 class="mb-0 fw-bold text-dark">Active Projects</h6>
-                                    <small class="text-muted"><?= $activeProjects ?? 0 ?> Projects</small>
-                                </div>
-                            </div>
-                        </div>
-                    </a>
-                </div>
-                <div class="col-md-3">
-                    <div class="card border-0 h-100">
-                        <div class="card-body p-3 d-flex align-items-center">
-                            <div class="stat-icon bg-danger-light text-danger rounded-3 me-3"><i
-                                    class="bi bi-list-check"></i></div>
-                            <div>
-                                <h6 class="mb-0 fw-bold text-dark">Pending Tasks</h6>
-                                <small class="text-muted"><?= $pendingTasks ?? 0 ?> Tasks</small>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Second Row of Module Cards -->
-                <div class="col-md-4">
-                    <div class="card border-0 h-100">
-                        <div class="card-body p-3 d-flex align-items-center">
-                            <div class="stat-icon bg-success-light text-success rounded-3 me-3"><i
-                                    class="bi bi-currency-rupee"></i></div>
-                            <div>
-                                <h6 class="mb-0 fw-bold text-dark">Monthly Revenue</h6>
-                                <small class="text-muted">₹<?= number_format($thisMonthRevenue ?? 0) ?></small>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <div class="col-md-4">
-                    <div class="card border-0 h-100">
-                        <div class="card-body p-3 d-flex align-items-center">
-                            <div class="stat-icon bg-warning-light text-warning rounded-3 me-3"><i
-                                    class="bi bi-file-text"></i></div>
-                            <div>
-                                <h6 class="mb-0 fw-bold text-dark">Requests</h6>
-                                <small class="text-muted"><?= $pendingRequests ?? 0 ?> Pending</small>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <div class="col-md-4">
-                    <div class="card border-0 h-100">
-                        <div class="card-body p-3 d-flex align-items-center">
-                            <div class="stat-icon bg-primary-light text-primary rounded-3 me-3"><i
-                                    class="bi bi-calendar-event"></i></div>
-                            <div>
-                                <h6 class="mb-0 fw-bold text-dark">Upcoming</h6>
-                                <small class="text-muted"><?= count($upcomingDeadlines ?? []) ?> Deadlines</small>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Revenue Trend Card with Chart -->
-                <div class="col-md-6">
-                    <div class="card border-0 h-100">
-                        <div class="card-body p-4">
-                            <div class="d-flex justify-content-between align-items-center mb-3">
-                                <div>
-                                    <h6 class="fw-bold mb-0 text-dark">Revenue Trend</h6>
-                                    <small class="text-muted">Last 7 days</small>
-                                </div>
-                                <span class="badge bg-success bg-opacity-10 text-success rounded-pill px-2">
-                                    <i class="bi bi-arrow-up"></i> 15.5%
-                                </span>
-                            </div>
-                            <div id="revenueTrendChart"></div>
-                            <div class="mt-3 d-flex justify-content-between">
-                                <div>
-                                    <small class="text-muted d-block">Today</small>
-                                    <span class="fw-bold">₹45,230</span>
-                                </div>
-                                <div>
-                                    <small class="text-muted d-block">Average</small>
-                                    <span
-                                        class="fw-bold">₹<?= number_format(($thisMonthRevenue ?? 0) / max(date('d'), 1)) ?></span>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Project Status Distribution -->
-                <div class="col-md-6">
-                    <div class="card border-0 h-100">
-                        <div class="card-body p-4">
-                            <h6 class="fw-bold mb-3 text-dark">Project Status</h6>
-                            <div class="row align-items-center">
-                                <div class="col-6">
-                                    <div id="projectStatusChart"></div>
-                                </div>
-                                <div class="col-6">
-                                    <div class="mb-2">
-                                        <div class="d-flex align-items-center mb-1">
-                                            <span class="badge bg-success me-2"
-                                                style="width: 12px; height: 12px;"></span>
-                                            <small class="text-muted">Active</small>
+            <!-- Enhanced Table -->
+            <div class="glass-container p-4 rounded-5 border border-white mb-5">
+                <div class="table-responsive">
+                    <table class="table table-borderless align-middle m-0">
+                        <thead class="text-muted extra-small text-uppercase fw-black ls-lg">
+                            <tr>
+                                <th class="pb-3">Project & Priority</th>
+                                <th class="pb-3 text-center">Type</th>
+                                <th class="pb-3 text-center">Identity</th>
+                                <th class="pb-3 text-end pe-4">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php if (empty($recentReqs)): ?>
+                                <tr>
+                                    <td colspan="4" class="text-center py-5">
+                                        <div class="p-5">
+                                            <i class="bi bi-check2-circle display-4 text-emerald opacity-25 mb-3 d-block"></i>
+                                            <h6 class="fw-black text-dark mb-1">Queue Empty</h6>
+                                            <p class="text-muted small m-0">All requests have been successfully verified.</p>
                                         </div>
-                                        <h6 class="mb-0 ms-3"><?= $projectStatus['active'] ?? 0 ?></h6>
-                                    </div>
-                                    <div class="mb-2">
-                                        <div class="d-flex align-items-center mb-1">
-                                            <span class="badge bg-warning me-2"
-                                                style="width: 12px; height: 12px;"></span>
-                                            <small class="text-muted">Booked</small>
-                                        </div>
-                                        <h6 class="mb-0 ms-3"><?= $projectStatus['booked'] ?? 0 ?></h6>
-                                    </div>
-                                    <div>
-                                        <div class="d-flex align-items-center mb-1">
-                                            <span class="badge bg-info me-2" style="width: 12px; height: 12px;"></span>
-                                            <small class="text-muted">Completed</small>
-                                        </div>
-                                        <h6 class="mb-0 ms-3"><?= $projectStatus['completed'] ?? 0 ?></h6>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Performance Metrics Card -->
-                <div class="col-md-6">
-                    <div class="card border-0 h-100 bg-light">
-                        <div class="card-body p-4">
-                            <h6 class="fw-bold mb-3 text-dark">This Month's Performance</h6>
-                            <div class="mb-3">
-                                <div class="d-flex justify-content-between mb-1">
-                                    <small class="text-muted">Projects Completed</small>
-                                    <small class="fw-bold"><?= $projectStatus['completed'] ?? 0 ?> /
-                                        <?= ($projectStatus['active'] ?? 0) + ($projectStatus['completed'] ?? 0) ?></small>
-                                </div>
-                                <div class="progress" style="height: 8px;">
-                                    <div class="progress-bar bg-success" role="progressbar"
-                                        style="width: <?= (($projectStatus['completed'] ?? 0) / max((($projectStatus['active'] ?? 0) + ($projectStatus['completed'] ?? 0)), 1)) * 100 ?>%">
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="mb-3">
-                                <div class="d-flex justify-content-between mb-1">
-                                    <small class="text-muted">Revenue Target</small>
-                                    <small class="fw-bold">₹<?= number_format($thisMonthRevenue ?? 0) ?> / ₹50L</small>
-                                </div>
-                                <div class="progress" style="height: 8px;">
-                                    <div class="progress-bar bg-warning" role="progressbar"
-                                        style="width: <?= min((($thisMonthRevenue ?? 0) / 5000000) * 100, 100) ?>%">
-                                    </div>
-                                </div>
-                            </div>
-                            <div>
-                                <div class="d-flex justify-content-between mb-1">
-                                    <small class="text-muted">Lead Conversion</small>
-                                    <small
-                                        class="fw-bold"><?= round((($activeProjects ?? 0) / max(($pendingEstimates ?? 0) + ($activeProjects ?? 0), 1)) * 100) ?>%</small>
-                                </div>
-                                <div class="progress" style="height: 8px;">
-                                    <div class="progress-bar bg-info" role="progressbar"
-                                        style="width: <?= round((($activeProjects ?? 0) / max(($pendingEstimates ?? 0) + ($activeProjects ?? 0), 1)) * 100) ?>%">
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Quick Actions Card -->
-                <div class="col-md-6">
-                    <div class="card border-0 h-100"
-                        style="background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);">
-                        <div class="card-body p-4 text-white">
-                            <h6 class="fw-bold mb-3">Quick Actions</h6>
-                            <div class="d-grid gap-2">
-                                <a href="<?= BASE_PATH ?>/estimates/add" class="btn btn-light btn-sm fw-bold text-dark">
-                                    <i class="bi bi-plus-circle me-2"></i>New Estimate
-                                </a>
-                                <a href="<?= BASE_PATH ?>/projects" class="btn btn-light btn-sm fw-bold text-dark">
-                                    <i class="bi bi-folder-plus me-2"></i>View Projects
-                                </a>
-                                <a href="<?= BASE_PATH ?>/dashboard/analytics"
-                                    class="btn btn-light btn-sm fw-bold text-dark">
-                                    <i class="bi bi-graph-up me-2"></i>MD Analytics
-                                </a>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="col-md-6">
-                    <div class="card border-0 h-100">
-                        <div class="card-body p-4">
-                            <div class="d-flex justify-content-between align-items-center mb-3">
-                                <h6 class="fw-bold mb-0 text-dark">Upcoming Deadlines</h6>
-                                <span class="badge bg-danger bg-opacity-10 text-danger rounded-pill px-2">Next 7
-                                    Days</span>
-                            </div>
-                            <div class="deadline-list">
-                                <?php if (!empty($upcomingDeadlines)): ?>
-                                    <?php foreach ($upcomingDeadlines as $deadline): ?>
-                                        <div class="d-flex align-items-center mb-3">
-                                            <div class="bg-danger bg-opacity-10 text-danger rounded-3 p-2 me-3 d-flex flex-column align-items-center justify-content-center"
-                                                style="width: 45px;">
-                                                <span class="fw-bold lh-1"
-                                                    style="font-size:10px;"><?= strtoupper(date('M', strtotime($deadline['planned_date']))) ?></span>
-                                                <span
-                                                    class="fw-bold lh-1 fs-5"><?= date('d', strtotime($deadline['planned_date'])) ?></span>
-                                            </div>
+                                    </td>
+                                </tr>
+                            <?php else: foreach ($recentReqs as $r): 
+                                $isDiscount = ($r['request_type'] == 'special_discount');
+                                $typeLabel = $isDiscount ? 'Discount' : 'Complimentary';
+                                $typeCol = $isDiscount ? 'indigo' : 'emerald';
+                                ?>
+                                <tr class="op-row">
+                                    <td class="py-4">
+                                        <div class="d-flex align-items-center gap-3">
+                                            <div class="dot-status bg-<?= $typeCol ?>"></div>
                                             <div>
-                                                <h6 class="mb-0 fw-bold small text-truncate">
-                                                    <?= htmlspecialchars($deadline['step_name']) ?>
-                                                </h6>
-                                                <p class="text-muted small mb-0">
-                                                    <?= htmlspecialchars($deadline['project_name']) ?>
-                                                </p>
+                                                <div class="fw-black text-dark fs-6 mb-0"><?= htmlspecialchars($r['project_name']) ?></div>
+                                                <small class="text-muted fw-bold extra-small text-uppercase ls-sm"><?= date('d M, Y', strtotime($r['created_at'])) ?></small>
                                             </div>
                                         </div>
-                                    <?php endforeach; ?>
-                                <?php else: ?>
-                                    <p class="text-muted small text-center my-4">No upcoming deadlines.</p>
-                                <?php endif; ?>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Recent Activity List -->
-                <div class="col-md-6">
-                    <div class="card border-0 h-100">
-                        <div class="card-body p-4">
-                            <div class="d-flex justify-content-between align-items-center mb-3">
-                                <h6 class="fw-bold mb-0 text-dark">Recent Activity</h6>
-                                <button class="btn btn-xs btn-light rounded-2"><i class="bi bi-three-dots"></i></button>
-                            </div>
-                            <div class="activity-list">
-                                <?php if (!empty($recentActivity)): ?>
-                                    <?php foreach (array_slice($recentActivity, 0, 4) as $activity): ?>
-                                        <div class="d-flex align-items-center mb-3">
-                                            <div class="activity-icon-sm bg-light text-dark rounded-circle me-3 flex-shrink-0">
-                                                <i class="bi bi-check-lg small"></i>
-                                            </div>
-                                            <div class="overflow-hidden">
-                                                <p class="mb-0 fw-bold text-truncate small">
-                                                    <?= htmlspecialchars($activity['title']) ?>
-                                                </p>
-                                                <p class="mb-0 text-muted col-10 text-truncate" style="font-size: 10px;">
-                                                    <?= htmlspecialchars($activity['project_name']) ?>
-                                                </p>
-                                            </div>
+                                    </td>
+                                    <td class="text-center">
+                                         <span class="badge bg-grad-<?= $typeCol ?> rounded-pill px-3 py-2 extra-small fw-black shadow-none border-0">
+                                            <?= strtoupper($typeLabel) ?>
+                                         </span>
+                                    </td>
+                                    <td class="text-center">
+                                        <div class="d-inline-flex align-items-center gap-2 bg-light rounded-pill px-3 py-1 border">
+                                            <span class="extra-small fw-black text-dark"><?= htmlspecialchars($r['created_by_name']) ?></span>
                                         </div>
-                                    <?php endforeach; ?>
-                                <?php else: ?>
-                                    <p class="text-muted small text-center my-4">No recent activity.</p>
-                                <?php endif; ?>
-                            </div>
-                        </div>
+                                    </td>
+                                    <td class="text-end pe-4">
+                                        <a href="<?= BASE_PATH ?>/projects/requests" class="btn btn-dark btn-sm rounded-pill px-4 fw-black shadow-sm">Process</a>
+                                    </td>
+                                </tr>
+                            <?php endforeach; endif; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <h4 class="fw-black text-dark mb-4 px-2">Recent Activity</h4>
+            <div class="activity-timeline position-relative px-2">
+               <?php foreach (array_slice($recentActivity ?? [], 0, 4) as $act): ?>
+                <div class="activity-item pb-5 position-relative">
+                    <div class="activity-marker shadow-sm"></div>
+                    <div class="activity-content bg-white p-4 rounded-5 border shadow-sm ms-4">
+                         <div class="d-flex justify-content-between mb-2">
+                            <span class="badge bg-indigo bg-opacity-10 text-indigo rounded-pill px-2 py-1 extra-small fw-black ls-sm"><?= htmlspecialchars($act['title']) ?></span>
+                            <small class="text-muted extra-small fw-bold ls-sm"><?= date('h:i A', strtotime($act['created_at'])) ?></small>
+                         </div>
+                         <p class="small text-dark m-0 fw-bold"><?= htmlspecialchars($act['message']) ?></p>
                     </div>
                 </div>
-
+               <?php endforeach; ?>
+               
+               <?php if (empty($recentActivity)): ?>
+                <div class="text-center py-5">
+                     <div class="p-5 rounded-5 bg-light border border-dashed text-muted">
+                        <i class="bi bi-stars fs-4 d-block mb-2"></i>
+                        <span class="extra-small fw-black ls-sm uppercase">No Recent Activity</span>
+                     </div>
+                </div>
+               <?php endif; ?>
             </div>
         </div>
 
-        <!-- RIGHT COLUMN (Sidebar) -->
-        <div class="col-lg-4 mt-4 mt-lg-0">
-            <div class="card border-0 h-100 sidebar-card bg-white">
-                <div class="card-body p-4">
-
-                    <!-- Circular Progress -->
-                    <div class="text-center mb-5 mt-2">
-                        <div class="position-relative d-inline-block">
-                            <div id="completionChart"></div>
-                            <div class="position-absolute top-50 start-50 translate-middle text-center">
-                                <h2 class="fw-bold mb-0">68%</h2>
-                                <p class="text-muted small mb-0">Completion</p>
-                            </div>
+        <!-- Sidebar: Shortcuts & Notifications -->
+        <div class="col-lg-4">
+             <h4 class="fw-black text-dark mb-4">Quick Actions</h4>
+             <div class="row g-3 mb-5">
+                <div class="col-12">
+                    <a href="<?= BASE_PATH ?>/projects?action=create" class="quick-cmd-btn bg-white border shadow-sm rounded-4 p-3 d-flex align-items-center text-decoration-none">
+                        <div class="cmd-icon-box bg-soft-orange text-orange me-3 shadow-none" style="width: 42px; height: 42px; min-width: 42px;"><i class="bi bi-plus-circle-fill fs-6"></i></div>
+                        <div>
+                            <h6 class="fw-black text-dark mb-0 small">Create Project</h6>
+                            <p class="extra-small text-muted fw-bold m-0 ls-sm">Add New Engagement</p>
                         </div>
-                        <h3 class="fw-bold mt-3">₹<?= number_format(($thisMonthRevenue ?? 0) + 124840) ?></h3>
-                        <p class="text-muted small">Projected Revenue</p>
-
-                        <!-- Progress Bar -->
-                        <div class="progress mt-3 rounded-pill" style="height: 6px;">
-                            <div class="progress-bar bg-purple" role="progressbar" style="width: 40%"></div>
-                            <div class="progress-bar bg-warning" role="progressbar" style="width: 30%"></div>
-                            <div class="progress-bar bg-light" role="progressbar" style="width: 30%"></div>
+                    </a>
+                </div>
+                <div class="col-12">
+                    <a href="<?= BASE_PATH ?>/sales/products" class="quick-cmd-btn bg-white border shadow-sm rounded-4 p-3 d-flex align-items-center text-decoration-none">
+                        <div class="cmd-icon-box bg-soft-emerald text-emerald me-3 shadow-none" style="width: 42px; height: 42px; min-width: 42px;"><i class="bi bi-box-fill fs-6"></i></div>
+                        <div>
+                            <h6 class="fw-black text-dark mb-0 small">View Catalog</h6>
+                            <p class="extra-small text-muted fw-bold m-0 ls-sm">Browse Items</p>
                         </div>
-                    </div>
-
-                    <!-- Stats List -->
-                    <div class="stats-list mt-4">
-                        <div class="d-flex align-items-center justify-content-between mb-3">
-                            <div class="d-flex align-items-center">
-                                <div class="stat-icon bg-purple-light text-purple rounded-3 me-3"><i
-                                        class="bi bi-file-earmark-text"></i></div>
-                                <div>
-                                    <h6 class="mb-0 fw-bold text-dark">Estimates</h6>
-                                </div>
-                            </div>
-                            <span class="fw-bold text-dark"><?= $pendingEstimates ?? 0 ?></span>
+                    </a>
+                </div>
+                <div class="col-12">
+                    <a href="#" class="quick-cmd-btn bg-white border shadow-sm rounded-4 p-3 d-flex align-items-center text-decoration-none">
+                        <div class="cmd-icon-box bg-soft-crimson text-crimson me-3 shadow-none" style="width: 42px; height: 42px; min-width: 42px;"><i class="bi bi-gear-wide-connected fs-6"></i></div>
+                        <div>
+                            <h6 class="fw-black text-dark mb-0 small">Settings</h6>
+                            <p class="extra-small text-muted fw-bold m-0 ls-sm">System Workspace</p>
                         </div>
-                        <div class="d-flex align-items-center justify-content-between mb-3">
-                            <div class="d-flex align-items-center">
-                                <div class="stat-icon bg-warning-light text-warning rounded-3 me-3"><i
-                                        class="bi bi-list-check"></i></div>
-                                <div>
-                                    <h6 class="mb-0 fw-bold text-dark">Pending Tasks</h6>
-                                </div>
-                            </div>
-                            <span class="fw-bold text-dark"><?= $pendingTasks ?? 0 ?></span>
-                        </div>
-                        <div class="d-flex align-items-center justify-content-between mb-3">
-                            <div class="d-flex align-items-center">
-                                <div class="stat-icon bg-info-light text-info rounded-3 me-3"><i
-                                        class="bi bi-people"></i></div>
-                                <div>
-                                    <h6 class="mb-0 fw-bold text-dark">Leads</h6>
-                                </div>
-                            </div>
-                            <span class="fw-bold text-dark"><?= $pendingEstimates ?? 0 ?></span>
-                        </div>
-                        <div class="d-flex align-items-center justify-content-between mb-3">
-                            <div class="d-flex align-items-center">
-                                <div class="stat-icon bg-danger-light text-danger rounded-3 me-3"><i
-                                        class="bi bi-building"></i></div>
-                                <div>
-                                    <h6 class="mb-0 fw-bold text-dark">Projects</h6>
-                                </div>
-                            </div>
-                            <span class="fw-bold text-dark"><?= $activeProjects ?? 0 ?></span>
-                        </div>
-                    </div>
-
+                    </a>
                 </div>
             </div>
-        </div>
 
+            <div class="mt-4 p-5 rounded-5 bg-grad-indigo text-white shadow-lg text-center position-relative overflow-hidden">
+                <h5 class="fw-black mb-1">Notifications</h5>
+                <p class="text-white text-opacity-75 small mb-4 fw-bold">You have <?= $notifCount ?? 0 ?> alerts waiting.</p>
+                <button type="button" data-bs-toggle="offcanvas" data-bs-target="#notificationsOffcanvas" class="btn btn-white btn-sm px-4 rounded-pill fw-black shadow-sm hZI-hover">Open Hub</button>
+                <div class="decor-circle-white"></div>
+            </div>
+        </div>
     </div>
-</section>
+</div>
 
 <script>
-    document.addEventListener("DOMContentLoaded", () => {
-        // 1. Revenue Trend Sparkline Chart
-        new ApexCharts(document.querySelector("#revenueTrendChart"), {
-            series: [{
-                name: 'Revenue',
-                data: [28000, 32000, 29000, 41000, 39000, 44000, 45230]
-            }],
-            chart: {
-                height: 80,
-                type: 'area',
-                sparkline: {
-                    enabled: true
-                }
-            },
-            stroke: {
-                curve: 'smooth',
-                width: 2,
-                colors: ['#2e7d32']
-            },
-            fill: {
-                type: "gradient",
-                gradient: {
-                    shadeIntensity: 1,
-                    opacityFrom: 0.4,
-                    opacityTo: 0.1,
-                    stops: [0, 90, 100]
-                }
-            },
-            colors: ['#2e7d32'],
-            tooltip: {
-                y: {
-                    formatter: func tion(val) {
-                        return '₹' + val.toLocaleString();
-                    }
-                }
-            }
-        }).render();
 
-        // 2. Project Status Donut Chart
-        const activeCount = <?= $projectStatus['active'] ?? 0 ?>;
-        const bookedCount = <?= $projectStatus['booked'] ?? 0 ?>;
-        const completedCount = <?= $projectStatus['completed'] ?? 0 ?>;
 
-        new ApexCharts(document.querySelector("#projectStatusChart"), {
-            series: [activeCount, bookedCount, completedCount],
-            chart: {
-                height: 180,
-                type: 'donut'
-            },
-            labels: ['Active', 'Booked', 'Completed'],
-            colors: ['#2e7d32', '#fbad18', '#4fc3f7'],
-            plotOptions: {
-                pie: {
-                    donut: {
-                        size: '65%',
-                        labels: {
-                            show: true,
-                            total: {
-                                show: true,
-                                label: 'Total',
-                                fontSize: '14px',
-                                formatter: fun ction(w) {
-                                    return w.globals.seriesTotals.reduce((a, b) => a + b, 0);
-                                }
-                            }
-                        }
-                    }
-                }
-            },
-            legend: {
-                show: false
-            },
-            dataLabels: {
-                enabled: false
-            }
-        }).render();
+    // Keyboard Shortcut Mock
 
-        // 3. Activity Wave Chart
-        new ApexCharts(document.querySelector("#activityChart"), {
-            series: [{
-                name: 'Activity',
-                data: [31, 40, 28, 51, 42, 109, 100]
-            }],
-            chart: {
-                height: 150,
-                type: 'area',
-                toolbar: {
-                    show: false
-                },
-                zoom: {
-                    enabled: false
-                }
-            },
-            dataLabels: {
-                enabled: false
-            },
-            stroke: {
-                curve: 'smooth',
-                width: 2,
-                colors: ['#9370db']
-            }, // Purple like reference
-            xaxis: {
-                type: 'datetime',
-                categories: ["2018-09-19T00:00:00.000Z", "2018-09-19T01:30:00.000Z", "2018-09-19T02:30:00.000Z", "2018-09-19T03:30:00.000Z", "2018-09-19T04:30:00.000Z", "2018-09-19T05:30:00.000Z", "2018-09-19T06:30:00.000Z"]
-            },
-            yaxis: {
-                show: false
-            },
-            xaxis: {
-                show: false,
-                labels: {
-                    show: false
-                },
-                axisBorder: {
-                    show: false
-                },
-                axisTicks: {
-                    show: false
-                }
-            },
-            grid: {
-                show: false
-            },
-            fill: {
-                type: "gradient",
-                gradient: {
-                    shadeIntensity: 1,
-                    opacityFrom: 0.7,
-                    opacityTo: 0.1,
-                    stops: [0, 90, 100],
-                    colorStops: [{
-                        offset: 0,
-                        color: "#9370db",
-                        opacity: 0.4
-                    }, {
-                        offset: 100,
-                        color: "#fff",
-                        opacity: 0
-                    }]
-                }
-            },
-            tooltip: {
-                x: {
-                    format: 'dd/MM/yy HH:mm'
-                }
-            },
-        }).render();
-
-        // 2. Payments Bar Chart
-        new ApexCharts(document.querySelector("#paymentsChart"), {
-            series: [{
-                name: 'Payments',
-                data: [44, 55, 41, 67, 22, 43, 21]
-            }],
-            chart: {
-                height: 150,
-                type: 'bar',
-                toolbar: {
-                    show: false
-                }
-            },
-            plotOptions: {
-                bar: {
-                    borderRadius: 5,
-                    columnWidth: '50%'
-                }
-            },
-            dataLabels: {
-                enabled: false
-            },
-            stroke: {
-                width: 0
-            },
-            colors: ['#fff0f0'], // Default color
-            xaxis: {
-                categories: ['Mn', 'Tu', 'Wd', 'Th', 'Fr', 'St', 'Sn'],
-                labels: {
-                    style: {
-                        fontSize: '10px'
-                    }
-                },
-                axisBorder: {
-                    show: false
-                },
-                axisTicks: {
-                    show: false
-                }
-            },
-            yaxis: {
-                show: false
-            },
-            grid: {
-                show: false
-            },
-            fill: {
-                colors: [fu nction({
-                    value,
-                    seriesIndex,
-                    w
-                }) {
-                    if(value > 60) return '#fbad18'; // Highlight bar
-        return '#fce6c5'; // Softer bars
-    }]
-            }
-        }).render();
-
-    // 3. Completion Radial Chart
-    new ApexCharts(document.querySelector("#completionChart"), {
-        series: [68],
-        chart: {
-            height: 250,
-            type: 'radialBar'
-        },
-        plotOptions: {
-            radialBar: {
-                hollow: {
-                    size: '70%'
-                },
-                track: {
-                    background: '#f8f9fa'
-                },
-                dataLabels: {
-                    show: false
-                }
-            }
-        },
-        stroke: {
-            lineCap: 'round'
-        },
-        colors: ['#9370db'], // Purple ring
-    }).render();
-    });
 </script>
 
 <style>
-    /* New Palette based on 'Purse' UI */
+    @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@900&display=swap');
+
     :root {
-        --text-dark: #1b2559;
-        --card-bg: #ffffff;
-        --accent-purple: #9370db;
-        /* Reference image purple */
-        --accent-yellow: #fbad18;
+        --hzi-indigo: #4f46e5;
+        --hzi-crimson: #f43f5e;
+        --hzi-emerald: #10b981;
+        --hzi-orange: #f59e0b;
+        --soft-indigo: rgba(79, 70, 229, 0.08);
+        --soft-blue: rgba(13, 110, 253, 0.05);
+        --soft-emerald: rgba(16, 185, 129, 0.08);
+        --soft-orange: rgba(245, 158, 11, 0.08);
+        --soft-crimson: rgba(244, 63, 94, 0.08);
     }
 
-    body {
-        background-color: #f4f7fe;
-        /* Light background */
-    }
+    .fw-black { font-weight: 800 !important; }
+    .display-5, .display-6 { font-family: 'Outfit', sans-serif !important; letter-spacing: -0.04em !important; }
+    .tracking-tighter { letter-spacing: -0.05em; }
+    .ls-sm { letter-spacing: 0.02em; }
+    .ls-lg { letter-spacing: 0.15em; }
+    .extra-small { font-size: 0.65rem; }
 
-    .card {
-        border-radius: 20px;
-        box-shadow: 0px 3px 20px rgba(112, 144, 176, 0.08);
-        /* Very soft shadow */
-    }
+    .hz-dashboard { padding: 1.5rem 0.5rem; }
 
-    .bg-gradient-brand {
-        background: linear-gradient(135deg, #fbad18 0%, #ff8c00 100%);
-        /* Yellow Spectrum: Brand Yellow to Dark Orange */
-    }
 
-    .bg-purple {
-        background-color: #9370db !important;
-    }
 
-    .text-purple {
-        color: #9370db !important;
-    }
+    /* Op Table */
+    .glass-container { background: rgba(255,255,255,0.6); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); box-shadow: 0 40px 100px -20px rgba(0,0,0,0.03); }
+    .op-row { transition: all 0.3s; border-radius: 24px; }
+    .op-row:hover { background: #fff; transform: scale(1.005); box-shadow: 0 10px 30px -10px rgba(0,0,0,0.05); cursor: pointer; }
+    .dot-status { width: 8px; height: 32px; border-radius: 100px; }
+    .bg-grad-indigo { background: linear-gradient(135deg, var(--hzi-indigo) 0%, #6366f1 100%) !important; }
+    .bg-grad-emerald { background: linear-gradient(135deg, var(--hzi-emerald) 0%, #34d399 100%) !important; }
+    
+    /* Quick Cmd */
+    .quick-cmd-btn { transition: all 0.3s ease; border-color: rgba(0,0,0,0.05) !important; position: relative; overflow: hidden; }
+    .quick-cmd-btn:hover { border-color: var(--hzi-indigo) !important; transform: translateY(-5px); box-shadow: 0 20px 40px -10px rgba(0,0,0,0.05); color: inherit; }
+    .cmd-icon-box { width: 50px; height: 50px; border-radius: 16px; display: flex; align-items: center; justify-content: center; }
+    
+    /* Activity Feed */
+    .activity-marker { position: absolute; left: 0; top: 10px; width: 12px; height: 12px; background: var(--hzi-indigo); border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 4px var(--soft-indigo); z-index: 2; }
+    .activity-timeline::before { content: ''; position: absolute; left: 5px; top: 10px; bottom: 0; width: 2px; background: #eef2f6; z-index: 1; }
+    
+    /* Utility */
+    .section-tag { font-size: 10px; font-weight: 900; background: var(--soft-emerald); color: var(--hzi-emerald); padding: 4px 12px; border-radius: 100px; display: inline-block; text-transform: uppercase; letter-spacing: 1px; }
+    .no-outline:focus { outline: none; }
+    .bg-soft-orange { background: var(--soft-orange); }
+    .text-orange { color: var(--hzi-orange); }
+    .text-emerald { color: var(--hzi-emerald); }
+    .text-indigo { color: var(--hzi-indigo); }
+    .text-crimson { color: var(--hzi-crimson); }
+    .bg-soft-emerald { background: var(--soft-emerald); }
+    .bg-soft-crimson { background: var(--soft-crimson); }
+    .decor-circle-white { position: absolute; top: -50px; right: -50px; width: 150px; height: 150px; background: rgba(255,255,255,0.1); border-radius: 50%; }
+    .hZI-hover:hover { transform: scale(1.05); }
 
-    .bg-purple-light {
-        background-color: #f2effb !important;
-    }
-
-    .bg-warning-light {
-        background-color: #fff8e8 !important;
-    }
-
-    .bg-info-light {
-        background-color: #eef2ff !important;
-    }
-
-    .bg-danger-light {
-        background-color: #fff0f0 !important;
-    }
-
-    .bg-success-light {
-        background-color: #e8f5e9 !important;
-    }
-
-    .text-success {
-        color: #2e7d32 !important;
-    }
-
-    .bg-primary-light {
-        background-color: #e3f2fd !important;
-    }
-
-    .btn-white {
-        background: #fff;
-        border: 1px solid transparent;
-    }
-
-    .btn-white:hover {
-        border-color: #e0e0e0;
-    }
-
-    .activity-icon-sm {
-        width: 30px;
-        height: 30px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-    }
-
-    .stat-icon {
-        width: 40px;
-        height: 40px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 1.2rem;
-    }
-
-    .hover-lift {
-        transition: transform 0.2s ease, box-shadow 0.2s ease;
-    }
-
-    .hover-lift:hover {
-        transform: translateY(-4px);
-        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.1) !important;
-    }
+    @keyframes pulse-emerald { 0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4); } 70% { box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); } 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); } }
 </style>

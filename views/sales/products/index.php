@@ -1,25 +1,62 @@
 <style>
     /* ─── Product Page Premium Styles ─────────────────────── */
+    body {
+        background-color: #fafaf9 !important;
+    }
+
     .product-page-header {
-        background: linear-gradient(135deg, #1e293b 0%, #334155 50%, #475569 100%);
-        border-radius: 16px;
-        padding: 28px 32px;
+        background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 50%, #db2777 100%);
+        background-size: 200% 200%;
+        animation: gradient-shift 10s ease infinite;
+        border-radius: 20px;
+        padding: 32px 36px;
         color: #fff;
         margin-bottom: 24px;
         position: relative;
         overflow: hidden;
+        box-shadow: 0 12px 35px rgba(124, 58, 237, 0.3);
+    }
+
+    @keyframes gradient-shift {
+        0% {
+            background-position: 0% 50%;
+        }
+
+        50% {
+            background-position: 100% 50%;
+        }
+
+        100% {
+            background-position: 0% 50%;
+        }
     }
 
     .product-page-header::before {
         content: '';
         position: absolute;
-        top: -50%;
-        right: -20%;
-        width: 400px;
-        height: 400px;
-        background: radial-gradient(circle, rgba(99, 102, 241, 0.15) 0%, transparent 70%);
+        top: -30%;
+        right: -10%;
+        width: 350px;
+        height: 350px;
+        background: radial-gradient(circle, rgba(255, 255, 255, 0.15) 0%, transparent 70%);
         border-radius: 50%;
+        animation: float 6s ease-in-out infinite;
     }
+
+    @keyframes float {
+        0% {
+            transform: translateY(0px) rotate(0deg);
+        }
+
+        50% {
+            transform: translateY(-20px) rotate(10deg);
+        }
+
+        100% {
+            transform: translateY(0px) rotate(0deg);
+        }
+    }
+
 
     .product-page-header h1 {
         font-size: 1.75rem;
@@ -36,30 +73,40 @@
         z-index: 1;
     }
 
-    /* Stats Cards */
+    /* Glassmorphism Stats Cards */
     .stat-card {
-        background: #fff;
-        border-radius: 14px;
-        padding: 20px 22px;
-        border: 1px solid #e2e8f0;
-        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        background: rgba(255, 255, 255, 0.85);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        border-radius: 16px;
+        padding: 24px 22px;
+        border: 1px solid rgba(255, 255, 255, 0.6);
+        transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
         position: relative;
         overflow: hidden;
+        box-shadow: 0 8px 32px rgba(31, 38, 135, 0.05);
     }
 
     .stat-card:hover {
-        transform: translateY(-3px);
-        box-shadow: 0 8px 25px rgba(0, 0, 0, 0.08);
+        transform: translateY(-6px) scale(1.03);
+        box-shadow: 0 15px 40px rgba(124, 58, 237, 0.15);
+        background: #fff;
+        border-color: rgba(255, 255, 255, 1);
     }
 
     .stat-card .stat-icon {
-        width: 48px;
-        height: 48px;
-        border-radius: 12px;
+        width: 52px;
+        height: 52px;
+        border-radius: 14px;
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 1.3rem;
+        font-size: 1.5rem;
+        transition: all 0.3s ease;
+    }
+
+    .stat-card:hover .stat-icon {
+        transform: scale(1.1) rotate(5deg);
     }
 
     .stat-card .stat-value {
@@ -97,100 +144,41 @@
         color: #e11d48;
     }
 
-    /* City Tabs */
-    .city-tabs {
-        display: flex;
-        gap: 8px;
-        margin-bottom: 20px;
-        flex-wrap: wrap;
-    }
 
-    .city-tab {
-        padding: 10px 24px;
-        border-radius: 10px;
-        background: #f1f5f9;
-        color: #475569;
-        font-weight: 600;
-        font-size: 0.9rem;
-        cursor: pointer;
-        border: 2px solid transparent;
-        transition: all 0.25s ease;
+
+    /* Modern Table Header */
+    .product-list-header {
         display: flex;
+        justify-content: space-between;
         align-items: center;
-        gap: 8px;
+        margin-bottom: 20px;
     }
 
-    .city-tab:hover {
-        background: #e2e8f0;
-        transform: translateY(-1px);
+    .search-input-group {
+        position: relative;
+        width: 350px;
     }
 
-    .city-tab.active {
-        background: linear-gradient(135deg, #4f46e5, #6366f1);
-        color: #fff;
-        border-color: transparent;
-        box-shadow: 0 4px 15px rgba(79, 70, 229, 0.3);
+    .search-input-group i {
+        position: absolute;
+        left: 16px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #94a3b8;
     }
 
-    .city-tab .badge {
-        font-size: 0.7rem;
-        padding: 3px 8px;
-        border-radius: 20px;
-        font-weight: 700;
-    }
-
-    .city-tab.active .badge {
-        background: rgba(255, 255, 255, 0.25);
-        color: #fff;
-    }
-
-    /* Group Cards */
-    .group-cards-container {
-        display: flex;
-        gap: 12px;
-        overflow-x: auto;
-        padding: 4px 0 12px;
-        margin-bottom: 8px;
-    }
-
-    .group-card {
-        min-width: 200px;
-        padding: 14px 18px;
+    .search-input-group input {
+        padding-left: 44px;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
         border-radius: 12px;
+        height: 45px;
+    }
+
+    .search-input-group input:focus {
         background: #fff;
-        border: 2px solid #e2e8f0;
-        cursor: pointer;
-        transition: all 0.25s ease;
-        flex-shrink: 0;
-    }
-
-    .group-card:hover {
-        border-color: #a5b4fc;
-        box-shadow: 0 4px 12px rgba(99, 102, 241, 0.1);
-    }
-
-    .group-card.active {
-        border-color: #6366f1;
-        background: linear-gradient(135deg, #eef2ff, #e0e7ff);
-    }
-
-    .group-card .group-name {
-        font-weight: 700;
-        font-size: 0.95rem;
-        color: #1e293b;
-    }
-
-    .group-card .group-dates {
-        font-size: 0.78rem;
-        color: #64748b;
-        margin-top: 4px;
-    }
-
-    .group-card .group-count {
-        font-size: 1.3rem;
-        font-weight: 800;
-        color: #4f46e5;
-        margin-top: 6px;
+        border-color: #2563eb;
+        box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.1);
     }
 
     /* Filter Bar */
@@ -436,6 +424,25 @@
         color: #4f46e5;
     }
 
+    .filter-card-premium {
+        background: #fff;
+        border-radius: 20px;
+        border: 1px solid #eef2f6;
+        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.04);
+        position: relative;
+        overflow: hidden;
+    }
+
+    .filter-card-premium::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 6px;
+        background: linear-gradient(90deg, #4f46e5, #ec4899);
+    }
+
     /* Approval Offcanvas */
     .request-card {
         background: #fff;
@@ -518,7 +525,7 @@
 
     #approvalTabs .nav-link.active {
         color: #4f46e5;
-        border-bottom: 3px solid #4f46e5;
+        border-bottom: 3px solid #6366f1;
         background: transparent;
     }
 
@@ -661,6 +668,52 @@
 
     .section-label i {
         color: #6366f1;
+    }
+
+    /* ─── Product Rows ─────────────────────────────────── */
+    .row-premium {
+        background-color: #fff9db !important;
+        /* Yellow-gold */
+        border-left: 5px solid #f59e0b !important;
+    }
+
+    .row-premium:hover {
+        background-color: #fff3c4 !important;
+    }
+
+    .row-standard {
+        background-color: #f0f7ff !important;
+        /* Light blue */
+        border-left: 5px solid #3b82f6 !important;
+    }
+
+    .row-standard:hover {
+        background-color: #e0efff !important;
+    }
+
+    /* Scoped overrides for shared components */
+    .advanced-table-container .text-primary {
+        color: #4f46e5 !important;
+    }
+
+    .advanced-table-container .form-control:focus,
+    .advanced-table-container .form-select:focus {
+        border-color: #6366f1 !important;
+        box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.1) !important;
+    }
+
+    .advanced-table-container .pagination .page-item.active .page-link {
+        background-color: #4f46e5 !important;
+        border-color: #4f46e5 !important;
+    }
+
+    /* Breadcrumb and Global action overrides */
+    .premium-breadcrumb-wrapper .breadcrumb-item a:hover {
+        color: #6366f1 !important;
+    }
+
+    .premium-breadcrumb-wrapper .btn-action.btn-primary-action {
+        background: linear-gradient(135deg, #4f46e5 0%, #3f37c9 100%) !important;
     }
 
     /* Manage groups button */
@@ -827,6 +880,7 @@ if (!empty($canAdd)) {
         'class' => 'btn-action',
         'dataset' => ['bs-toggle' => 'modal', 'bs-target' => '#bulkAddModal']
     ];
+
     $buttons[] = [
         'label' => 'Add Product',
         'icon' => 'bi bi-plus-lg',
@@ -837,239 +891,305 @@ if (!empty($canAdd)) {
 
 $breadcrumb = [
     'title' => 'Product Management',
-    'items' => [['label' => 'Product Catalog']],
+    'items' => [
+        ['label' => 'Product Catalog']
+    ],
     'buttons' => $buttons
 ];
 
 include __DIR__ . '/../../components/breadcrumb.php';
 ?>
 
-<!-- City Tabs -->
-<div class="section-label">
-    <i class="bi bi-geo-alt-fill"></i> Select City
-</div>
-<div class="city-tabs" id="cityTabs">
-    <?php foreach ($cities as $city): ?>
-        <?php
-        $cityCount = 0;
-        foreach ($cityStats as $cs) {
-            if ($cs['city_id'] == $city['id'])
-                $cityCount = $cs['product_count'];
-        }
-        ?>
-        <div class="city-tab <?= ($selectedCityId == $city['id']) ? 'active' : '' ?>" data-city-id="<?= $city['id'] ?>"
-            onclick="selectCity(<?= $city['id'] ?>)">
-            <i class="bi bi-building"></i>
-            <?= htmlspecialchars($city['name']) ?>
-            <span class="badge bg-light text-dark"><?= number_format($cityCount) ?></span>
-        </div>
-    <?php endforeach; ?>
+<!-- ═══════════════════════════════════════════════════════
+     DASHBOARD CONTROLS & SELECTION (Human Centric Workflow)
+════════════════════════════════════════════════════════ -->
+
+<!-- 1. Header & City Selection -->
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end mb-4 gap-3">
+    <div>
+        <h2 class="fw-bold mb-1" style="color: #1e293b; letter-spacing: -0.5px;">Product Catalog</h2>
+        <p class="text-muted mb-0" style="font-size: 0.95rem;">Manage products, pricing, and inventory groups.</p>
+    </div>
+
+    <div class="bg-white p-1 rounded-pill shadow-sm border align-self-md-end"
+        style="display: inline-flex; overflow-x: auto;">
+        <?php foreach ($cities as $city): ?>
+            <button
+                class="btn btn-sm rounded-pill px-4 fw-bold <?= ($selectedCityId == $city['id']) ? 'btn-primary shadow-sm' : 'btn-light text-muted border-0 bg-transparent' ?>"
+                onclick="selectCity(<?= $city['id'] ?>)" style="white-space: nowrap; transition: all 0.2s;">
+                <i class="bi bi-geo-alt me-1"></i> <?= htmlspecialchars($city['name']) ?>
+            </button>
+        <?php endforeach; ?>
+    </div>
 </div>
 
-<!-- Group Cards -->
-<div class="section-label">
-    <i class="bi bi-calendar3"></i> Pricing Groups
-    <span class="text-muted" style="font-weight:400; font-size:0.82rem"> — select a group to filter products</span>
-</div>
-<div class="group-cards-container" id="groupCardsContainer">
-    <?php if (empty($cityGroups)): ?>
-        <div class="text-muted p-4 text-center w-100" style="font-size:0.85rem">
-            <i class="bi bi-info-circle me-1"></i> No groups created for this city yet.
-        </div>
+<!-- 2. Group/Month Selection Tabs -->
+<div class="d-flex align-items-center mb-4 pb-2" style="border-bottom: 2px solid #e2e8f0; overflow-x: auto;">
+    <h6 class="text-muted fw-bold mb-0 me-4 text-uppercase flex-shrink-0"
+        style="letter-spacing: 0.5px; font-size: 0.75rem;"><i class="bi bi-calendar3 me-1"></i> Pricing Period</h6>
+    <div class="d-flex gap-2 flex-grow-1" id="groupTabs" style="scrollbar-width: none;">
+        <?php foreach ($cityGroups as $g): ?>
+            <button
+                class="btn btn-sm rounded-pill px-4 fw-semibold <?= ($selectedGroupNo == $g['group_no']) ? 'btn-dark shadow-sm' : 'btn-outline-secondary border-0 bg-white shadow-sm' ?>"
+                data-group="<?= $g['group_no'] ?>" onclick="selectGroup(<?= $g['group_no'] ?>)"
+                style="white-space: nowrap; transition: all 0.2s;">
+                <?= htmlspecialchars($g['group_name']) ?>
+            </button>
+        <?php endforeach; ?>
+    </div>
+    <?php if (!empty($canManageGroups)): ?>
+        <button
+            class="btn btn-sm btn-outline-primary rounded-pill px-3 ms-3 shadow-sm d-flex align-items-center flex-shrink-0"
+            data-bs-toggle="modal" data-bs-target="#manageGroupsModal" style="white-space: nowrap;">
+            <i class="bi bi-gear me-1"></i> Manage Groups
+        </button>
     <?php endif; ?>
-    <?php foreach ($cityGroups as $g): ?>
-        <div class="group-card <?= ($selectedGroupNo == $g['group_no']) ? 'active' : '' ?>"
-            data-group="<?= $g['group_no'] ?>" onclick="selectGroup(<?= $g['group_no'] ?>)">
-            <div class="group-name"><?= htmlspecialchars($g['group_name']) ?> (G<?= $g['group_no'] ?>)</div>
-            <div class="group-dates">
-                <?= $g['from_date'] ? date('d M Y', strtotime($g['from_date'])) : '—' ?>
-                →
-                <?= $g['to_date'] ? date('d M Y', strtotime($g['to_date'])) : 'Ongoing' ?>
+</div>
+
+<!-- 3. Stats Row -->
+<div class="row g-3 mb-4">
+    <div class="col-xl-3 col-sm-6">
+        <div class="stat-card p-3"
+            style="background: #fff; border-radius: 12px; border: 1px solid #e2e8f0; box-shadow: 0 2px 10px rgba(0,0,0,0.02);">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="stat-label text-muted fw-bold text-uppercase"
+                        style="font-size:0.75rem; letter-spacing:0.5px;">Total Products</div>
+                    <div class="stat-value fw-bold text-dark mt-1" style="font-size:1.4rem; line-height:1;">
+                        <?= number_format($stats['total'] ?? 0) ?>
+                    </div>
+                </div>
+                <div class="stat-icon blue shadow-sm d-flex align-items-center justify-content-center rounded-3"
+                    style="width:40px; height:40px; background:linear-gradient(135deg, #dbeafe, #bfdbfe); color:#2563eb; font-size:1.2rem;">
+                    <i class="bi bi-box-seam"></i>
+                </div>
             </div>
         </div>
-    <?php endforeach; ?>
-</div>
-
-<!-- Filter Bar -->
-<div class="filter-bar">
-    <div class="flex-grow-1">
-        <div class="input-group">
-            <span class="input-group-text bg-white border-end-0"
-                style="border-radius:10px 0 0 10px; border-width:1.5px">
-                <i class="bi bi-search text-muted"></i>
-            </span>
-            <input type="text" class="form-control border-start-0" id="searchInput" placeholder="Search products..."
-                value="<?= htmlspecialchars($filters['search'] ?? '') ?>"
-                style="border-radius:0 10px 10px 0; border-width:1.5px">
+    </div>
+    <div class="col-xl-3 col-sm-6">
+        <div class="stat-card p-3"
+            style="background: #fff; border-radius: 12px; border: 1px solid #e2e8f0; box-shadow: 0 2px 10px rgba(0,0,0,0.02);">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="stat-label text-muted fw-bold text-uppercase"
+                        style="font-size:0.75rem; letter-spacing:0.5px;">Active Items</div>
+                    <div class="stat-value fw-bold text-dark mt-1" style="font-size:1.4rem; line-height:1;">
+                        <?= number_format($stats['active'] ?? 0) ?>
+                    </div>
+                </div>
+                <div class="stat-icon green shadow-sm d-flex align-items-center justify-content-center rounded-3"
+                    style="width:40px; height:40px; background:linear-gradient(135deg, #dcfce7, #bbf7d0); color:#16a34a; font-size:1.2rem;">
+                    <i class="bi bi-check-circle"></i>
+                </div>
+            </div>
         </div>
     </div>
-    <select class="form-select" id="categoryFilter" style="max-width:160px">
-        <option value="">All Categories</option>
-        <option value="room" <?= ($filters['category'] ?? '') === 'room' ? 'selected' : '' ?>>Room</option>
-        <option value="service" <?= ($filters['category'] ?? '') === 'service' ? 'selected' : '' ?>>Service</option>
-        <option value="hardware" <?= ($filters['category'] ?? '') === 'hardware' ? 'selected' : '' ?>>Hardware</option>
-    </select>
-    <select class="form-select" id="statusFilter" style="max-width:160px">
-        <option value="">All Status</option>
-        <option value="active" <?= ($filters['status'] ?? '') === 'active' ? 'selected' : '' ?>>Active</option>
-        <option value="inactive" <?= ($filters['status'] ?? '') === 'inactive' ? 'selected' : '' ?>>Inactive</option>
-    </select>
-    <?php if (!empty($canApprove)): ?>
-        <div class="d-flex gap-2 ms-auto">
-            <button class="btn btn-sm btn-outline-success" id="bulkActivateBtn" style="display:none"
-                onclick="bulkAction('active')">
-                <i class="bi bi-check-circle"></i> Activate
-            </button>
-            <button class="btn btn-sm btn-outline-warning" id="bulkDeactivateBtn" style="display:none"
-                onclick="bulkAction('inactive')">
-                <i class="bi bi-pause-circle"></i> Deactivate
-            </button>
-        </div>
-    <?php endif; ?>
-</div>
-
-<!-- Product Table -->
-<div class="product-table-card">
-    <div class="card-header-custom">
-        <div class="d-flex align-items-center gap-3">
-            <span class="fw-bold" style="font-size: 0.95rem">Products</span>
-            <span class="badge bg-light text-dark border" id="productCountBadge"><?= number_format($totalCount) ?>
-                total</span>
-        </div>
-        <div class="d-flex gap-2">
-            <button class="btn btn-sm btn-outline-secondary" onclick="exportTable()" title="Export">
-                <i class="bi bi-download"></i>
-            </button>
+    <div class="col-xl-3 col-sm-6">
+        <div class="stat-card p-3"
+            style="background: #fff; border-radius: 12px; border: 1px solid #e2e8f0; box-shadow: 0 2px 10px rgba(0,0,0,0.02);">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="stat-label text-muted fw-bold text-uppercase"
+                        style="font-size:0.75rem; letter-spacing:0.5px;">Inactive Items</div>
+                    <div class="stat-value fw-bold text-dark mt-1" style="font-size:1.4rem; line-height:1;">
+                        <?= number_format($stats['inactive'] ?? 0) ?>
+                    </div>
+                </div>
+                <div class="stat-icon amber shadow-sm d-flex align-items-center justify-content-center rounded-3"
+                    style="width:40px; height:40px; background:linear-gradient(135deg, #fef3c7, #fde68a); color:#d97706; font-size:1.2rem;">
+                    <i class="bi bi-pause-circle"></i>
+                </div>
+            </div>
         </div>
     </div>
-    <div class="table-responsive">
-        <table class="product-table" id="productTable">
-            <thead>
-                <tr>
-                    <?php if (!empty($canApprove)): ?>
-                        <th style="width:40px">
-                            <input type="checkbox" class="form-check-input" id="selectAll" onchange="toggleSelectAll(this)">
-                        </th>
-                    <?php endif; ?>
-                    <th>Product Name</th>
-                    <th>Category</th>
-                    <th>Finish</th>
-                    <th>Rate (₹)</th>
-                    <th>Discount</th>
-                    <th>Net Rate (₹)</th>
-                    <th>Status</th>
-                    <th style="width:100px">Actions</th>
-                </tr>
-            </thead>
-            <tbody id="productTableBody">
-                <?php if (!empty($products)): ?>
-                    <?php foreach ($products as $p): ?>
-                        <tr data-id="<?= $p['id'] ?>">
-                            <?php if (!empty($canApprove)): ?>
-                                <td><input type="checkbox" class="form-check-input product-check" value="<?= $p['id'] ?>"
-                                        onchange="updateBulkButtons()"></td>
-                            <?php endif; ?>
-                            <td>
-                                <div class="fw-semibold"><?= htmlspecialchars($p['name'] ?? '') ?></div>
-                                <?php if (!empty($p['description'])): ?>
-                                    <div class="text-muted"
-                                        style="font-size:0.75rem; max-width:300px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
-                                        <?= htmlspecialchars($p['description']) ?>
-                                    </div>
-                                <?php endif; ?>
-                            </td>
-                            <td><span
-                                    class="category-badge <?= $p['category'] ?? '' ?>"><?= ucfirst($p['category'] ?? '') ?></span>
-                            </td>
-                            <td><?= htmlspecialchars($p['finish'] ?? '—') ?></td>
-                            <td class="fw-semibold"><?= number_format($p['rate'] ?? 0, 2) ?></td>
-                            <td><?= $p['discount'] ?? 0 ?>%</td>
-                            <td class="fw-bold" style="color:#4f46e5"><?= number_format($p['discounted_rate'] ?? 0, 2) ?></td>
-                            <td><span
-                                    class="status-badge <?= $p['status'] ?? 'inactive' ?>"><?= ucfirst($p['status'] ?? 'inactive') ?></span>
-                            </td>
-                            <td>
-                                <div class="d-flex gap-1">
-                                    <?php if (!empty($canEdit)): ?>
-                                        <a href="<?= BASE_PATH ?>/sales/products/edit?id=<?= $p['id'] ?>" class="btn-action edit"
-                                            title="Edit">
-                                            <i class="bi bi-pencil"></i>
-                                        </a>
-                                    <?php endif; ?>
-                                    <?php if (!empty($canDelete)): ?>
-                                        <button class="btn-action delete" title="Delete" onclick="deleteProduct(<?= $p['id'] ?>)">
-                                            <i class="bi bi-trash"></i>
-                                        </button>
-                                    <?php endif; ?>
-                                </div>
-                            </td>
-                        </tr>
-                    <?php endforeach; ?>
-                <?php else: ?>
-                    <tr>
-                        <td colspan="10">
-                            <div class="empty-state">
-                                <i class="bi bi-inbox"></i>
-                                <div class="fw-semibold">No products found</div>
-                                <div>Try adjusting your filters or add a new product</div>
-                            </div>
-                        </td>
-                    </tr>
+    <div class="col-xl-3 col-sm-6">
+        <div class="stat-card p-3"
+            style="background: #fff; border-radius: 12px; border: 1px solid #e2e8f0; box-shadow: 0 2px 10px rgba(0,0,0,0.02);">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="stat-label text-muted fw-bold text-uppercase"
+                        style="font-size:0.75rem; letter-spacing:0.5px;">Pending Approval</div>
+                    <div class="stat-value fw-bold text-dark mt-1" style="font-size:1.4rem; line-height:1;">
+                        <?= number_format($stats['pending_requests'] ?? 0) ?>
+                    </div>
+                </div>
+                <div class="stat-icon rose shadow-sm d-flex align-items-center justify-content-center rounded-3"
+                    style="width:40px; height:40px; background:linear-gradient(135deg, #fce7f3, #fbcfe8); color:#e11d48; font-size:1.2rem;">
+                    <i class="bi bi-shield-exclamation"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .hover-bg-light:hover {
+        background-color: #f8fafc !important;
+    }
+</style>
+
+<!-- 4. Main Catalog Work Area -->
+<div class="row g-4">
+    <!-- Categories Sidebar -->
+    <div class="col-xl-2 col-lg-3">
+        <div class="card border-0 shadow-sm" style="border-radius: 16px; position: sticky; top: 20px;">
+            <div class="card-body p-3">
+                <h6 class="text-muted text-uppercase fw-bold mb-3 ms-2"
+                    style="font-size: 0.75rem; letter-spacing: 0.5px;">Categories</h6>
+                <div class="d-flex flex-column gap-1">
+                    <button
+                        class="btn text-start rounded-3 px-3 py-2 fw-semibold category-btn <?= ($filters['category'] ?? '') == 'hardware' && ($filters['status'] ?? '') != 'inactive' ? 'btn-primary' : 'btn-light bg-transparent text-secondary hover-bg-light' ?>"
+                        onclick="filterCategory('hardware')" data-cat="hardware">
+                        <i
+                            class="bi bi-tools me-2 <?= ($filters['category'] ?? '') == 'hardware' && ($filters['status'] ?? '') != 'inactive' ? 'opacity-100' : 'opacity-50' ?>"></i>
+                        Hardware
+                    </button>
+                    <button
+                        class="btn text-start rounded-3 px-3 py-2 fw-semibold category-btn <?= ($filters['category'] ?? '') == 'room' && ($filters['status'] ?? '') != 'inactive' ? 'btn-primary' : 'btn-light bg-transparent text-secondary hover-bg-light' ?>"
+                        onclick="filterCategory('room')" data-cat="room">
+                        <i
+                            class="bi bi-door-open me-2 <?= ($filters['category'] ?? '') == 'room' && ($filters['status'] ?? '') != 'inactive' ? 'opacity-100' : 'opacity-50' ?>"></i>
+                        Room
+                    </button>
+                    <button
+                        class="btn text-start rounded-3 px-3 py-2 fw-semibold category-btn <?= ($filters['category'] ?? '') == 'service' && ($filters['status'] ?? '') != 'inactive' ? 'btn-primary' : 'btn-light bg-transparent text-secondary hover-bg-light' ?>"
+                        onclick="filterCategory('service')" data-cat="service">
+                        <i
+                            class="bi bi-person-check me-2 <?= ($filters['category'] ?? '') == 'service' && ($filters['status'] ?? '') != 'inactive' ? 'opacity-100' : 'opacity-50' ?>"></i>
+                        Service
+                    </button>
+                </div>
+
+                <hr class="my-3 border-light">
+
+                <h6 class="text-muted text-uppercase fw-bold mb-3 ms-2"
+                    style="font-size: 0.75rem; letter-spacing: 0.5px;">Status</h6>
+                <div class="d-flex flex-column gap-1">
+                    <button
+                        class="btn text-start rounded-3 px-3 py-2 fw-semibold status-btn <?= ($filters['status'] ?? '') == 'inactive' ? 'btn-warning text-dark' : 'btn-light bg-transparent text-secondary hover-bg-light' ?>"
+                        onclick="filterStatus('inactive')" data-status="inactive">
+                        <i
+                            class="bi bi-eye-slash-fill me-2 <?= ($filters['status'] ?? '') == 'inactive' ? 'text-dark' : 'opacity-50' ?>"></i>
+                        Inactive
+                    </button>
+                    <button
+                        class="btn text-start rounded-3 px-3 py-2 fw-semibold status-btn <?= (!isset($filters['status']) || $filters['status'] == 'active') ? 'btn-success text-white' : 'btn-light bg-transparent text-secondary hover-bg-light' ?>"
+                        onclick="filterStatus('active')" data-status="active">
+                        <i
+                            class="bi bi-check-circle-fill me-2 <?= (!isset($filters['status']) || $filters['status'] == 'active') ? 'text-white' : 'opacity-50' ?>"></i>
+                        Active Only
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Table Area -->
+    <div class="col-xl-10 col-lg-9">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <div class="bg-white p-1 rounded-pill shadow-sm border d-inline-flex">
+                <button
+                    class="type-toggle border-0 btn btn-sm rounded-pill px-4 fw-bold <?= ($selectedProductType == 'Standard') ? 'btn-primary shadow-sm' : 'btn-white text-muted bg-transparent' ?>"
+                    onclick="toggleProductType('Standard')" data-type="Standard">Standard</button>
+                <button
+                    class="type-toggle border-0 btn btn-sm rounded-pill px-4 fw-bold <?= ($selectedProductType == 'Premium') ? 'bg-warning text-dark shadow-sm' : 'btn-white text-muted bg-transparent' ?>"
+                    onclick="toggleProductType('Premium')" data-type="Premium">Premium</button>
+            </div>
+        </div>
+
+        <!-- Bulk Actions Bar -->
+        <div class="d-flex justify-content-between align-items-center mb-4" id="bulkActionsContainer"
+            style="background:#fff; border-radius:14px; padding:16px 20px; border:1px solid #e2e8f0; display:none !important;">
+            <div class="d-flex align-items-center gap-3">
+                <span class="fw-bold text-primary"><i class="bi bi-ui-checks-grid me-2"></i>Bulk Actions</span>
+                <span class="border-start ps-3" id="selectionCountText" style="font-size:0.85rem; color:#64748b;">0
+                    items
+                    selected</span>
+            </div>
+            <div class="d-flex gap-2">
+                <?php if (!empty($canEdit)): ?>
+                    <button class="btn btn-sm btn-outline-primary" id="btnBulkEdit" style="display:none"
+                        onclick="openBulkEditModal()">
+                        <i class="bi bi-pencil-square"></i> <span class="bulk-count">Edit Selected</span>
+                    </button>
                 <?php endif; ?>
-            </tbody>
-        </table>
-    </div>
-
-    <!-- Pagination -->
-    <div id="paginationContainer">
-        <?php if ($totalPages > 1): ?>
-            <div class="card-footer bg-white border-top-0 py-3">
-                <nav>
-                    <ul class="pagination pagination-sm justify-content-center mb-0 gap-1">
-                        <li class="page-item <?= ($currentPage <= 1) ? 'disabled' : '' ?>">
-                            <a class="page-link rounded-pill px-3" href="javascript:void(0)"
-                                onclick="goToPage(<?= $currentPage - 1 ?>)">
-                                <i class="bi bi-chevron-left"></i>
-                            </a>
-                        </li>
-
-                        <?php
-                        $startPage = max(1, $currentPage - 2);
-                        $endPage = min($totalPages, $currentPage + 2);
-
-                        if ($startPage > 1): ?>
-                            <li class="page-item"><a class="page-link rounded-pill" href="javascript:void(0)"
-                                    onclick="goToPage(1)">1</a></li>
-                            <?php if ($startPage > 2): ?>
-                                <li class="page-item disabled"><span class="page-link border-0">...</span></li><?php endif; ?>
-                        <?php endif;
-
-                        for ($i = $startPage; $i <= $endPage; $i++): ?>
-                            <li class="page-item <?= ($i == $currentPage) ? 'active' : '' ?>">
-                                <a class="page-link rounded-pill" href="javascript:void(0)"
-                                    onclick="goToPage(<?= $i ?>)"><?= $i ?></a>
-                            </li>
-                        <?php endfor;
-
-                        if ($endPage < $totalPages): ?>
-                            <?php if ($endPage < $totalPages - 1): ?>
-                                <li class="page-item disabled"><span class="page-link border-0">...</span></li><?php endif; ?>
-                            <li class="page-item"><a class="page-link rounded-pill" href="javascript:void(0)"
-                                    onclick="goToPage(<?= $totalPages ?>)"><?= $totalPages ?></a></li>
-                        <?php endif; ?>
-
-                        <li class="page-item <?= ($currentPage >= $totalPages) ? 'disabled' : '' ?>">
-                            <a class="page-link rounded-pill px-3" href="javascript:void(0)"
-                                onclick="goToPage(<?= $currentPage + 1 ?>)">
-                                <i class="bi bi-chevron-right"></i>
-                            </a>
-                        </li>
-                    </ul>
-                </nav>
+                <?php if (!empty($canApprove)): ?>
+                    <button class="btn btn-sm btn-outline-success" id="bulkActivateBtn" style="display:none"
+                        onclick="bulkAction('active')">
+                        <i class="bi bi-check-circle"></i> Activate
+                    </button>
+                    <button class="btn btn-sm btn-outline-warning" id="bulkDeactivateBtn" style="display:none"
+                        onclick="bulkAction('inactive')">
+                        <i class="bi bi-pause-circle"></i> Deactivate
+                    </button>
+                <?php endif; ?>
             </div>
-        <?php endif; ?>
-    </div>
-</div>
+        </div>
+
+
+        <?php
+        $tableConfig = [
+            'id' => 'productTable',
+            'title' => 'Products',
+
+            'columns' => [
+                'check' => ['label' => '<input type="checkbox" class="form-check-input" id="selectAll" onchange="toggleSelectAll(this)">', 'visible' => !empty($canApprove) || !empty($canEdit), 'locked' => true, 'sortable' => false],
+                'name' => ['label' => 'Product Name', 'visible' => true, 'locked' => true, 'sortable' => true],
+                'finish' => ['label' => 'Finish', 'visible' => true, 'sortable' => true],
+                'rate' => ['label' => 'Rate (₹)', 'visible' => true, 'sortable' => true],
+                'discount' => ['label' => 'Disc (%)', 'visible' => true, 'sortable' => true],
+                'discounted_rate' => ['label' => 'Final Price (₹)', 'visible' => true, 'sortable' => true],
+                'status' => ['label' => 'Status', 'visible' => true, 'sortable' => true]
+            ],
+
+            'search' => [
+                'placeholder' => 'Search products...',
+                'fields' => ['name', 'description', 'category', 'finish']
+            ],
+
+            'filters' => [
+                [
+                    'key' => 'category',
+                    'label' => 'Category',
+                    'options' => [
+                        ['value' => 'room', 'label' => 'Room'],
+                        ['value' => 'service', 'label' => 'Service'],
+                        ['value' => 'hardware', 'label' => 'Hardware']
+                    ]
+                ],
+                [
+                    'key' => 'product_type',
+                    'label' => 'Type',
+                    'options' => [
+                        ['value' => 'Standard', 'label' => 'Standard'],
+                        ['value' => 'Premium', 'label' => 'Premium']
+                    ]
+                ],
+                [
+                    'key' => 'status',
+                    'label' => 'Status',
+                    'options' => [
+                        ['value' => 'active', 'label' => 'Active'],
+                        ['value' => 'inactive', 'label' => 'Inactive']
+                    ]
+                ]
+            ],
+
+            'initialFilters' => [
+                'city_id' => $selectedCityId ?? '',
+                'group_no' => $selectedGroupNo ?? '',
+                'status' => $status ?? 'active',
+                'product_type' => $selectedProductType ?? 'Standard'
+            ],
+            'hideFilters' => true,
+            'excludedTags' => ['category', 'status', 'product_type', 'city_id', 'group_no'],
+            'endpoint' => BASE_PATH . '/api/products/list'
+        ];
+
+        include __DIR__ . '/../../components/advanced-table.php';
+        ?>
+    </div> <!-- end main-content-area -->
+</div> <!-- end catalog-container -->
 
 <!-- Manage Groups Modal -->
 <div class="modal fade" id="manageGroupsModal" tabindex="-1">
@@ -1090,7 +1210,7 @@ include __DIR__ . '/../../components/breadcrumb.php';
                         <label class="form-label fw-semibold" style="font-size:0.82rem">City</label>
                         <select class="form-select form-select-sm" id="newGroupCity" style="min-width:140px">
                             <?php foreach ($cities as $c): ?>
-                                <option value="<?= $c['id'] ?>"><?= htmlspecialchars($c['name']) ?></option>
+                                        <option value="<?= $c['id'] ?>"><?= htmlspecialchars($c['name']) ?></option>
                             <?php endforeach; ?>
                         </select>
                     </div>
@@ -1132,27 +1252,27 @@ include __DIR__ . '/../../components/breadcrumb.php';
                         </thead>
                         <tbody id="groupsTableBody">
                             <?php foreach ($groupTypes as $g): ?>
-                                <tr>
-                                    <td><span class="badge bg-light text-dark border">G<?= $g['group_no'] ?></span></td>
-                                    <td class="fw-semibold"><?= htmlspecialchars($g['group_name']) ?></td>
-                                    <td><?= htmlspecialchars($g['city_name'] ?? '') ?></td>
-                                    <td><?= $g['from_date'] ? date('d M Y', strtotime($g['from_date'])) : '—' ?></td>
-                                    <td><?= $g['to_date'] ? date('d M Y', strtotime($g['to_date'])) : '<span class="text-success fw-semibold">Ongoing</span>' ?>
-                                    </td>
-                                    <td>
-                                        <div class="d-flex gap-1">
-                                            <button class="btn-action" style="color:#6366f1"
-                                                title="Duplicate this group within <?= htmlspecialchars($g['city_name'] ?? '') ?>"
-                                                onclick="openDuplicateModal(<?= $g['group_no'] ?>, '<?= htmlspecialchars(addslashes($g['group_name'])) ?>', '<?= htmlspecialchars($g['city_name'] ?? '') ?>')">
-                                                <i class="bi bi-copy"></i>
-                                            </button>
-                                            <button class="btn-action delete" onclick="deleteGroup(<?= $g['group_no'] ?>)"
-                                                title="Delete">
-                                                <i class="bi bi-trash"></i>
-                                            </button>
-                                        </div>
-                                    </td>
-                                </tr>
+                                        <tr>
+                                            <td><span class="badge bg-light text-dark border">G<?= $g['group_no'] ?></span></td>
+                                            <td class="fw-semibold"><?= htmlspecialchars($g['group_name']) ?></td>
+                                            <td><?= htmlspecialchars($g['city_name'] ?? '') ?></td>
+                                            <td><?= $g['from_date'] ? date('d M Y', strtotime($g['from_date'])) : '—' ?></td>
+                                            <td><?= $g['to_date'] ? date('d M Y', strtotime($g['to_date'])) : '<span class="text-success fw-semibold">Ongoing</span>' ?>
+                                            </td>
+                                            <td>
+                                                <div class="d-flex gap-1">
+                                                    <button class="btn-action" style="color:#6366f1"
+                                                        title="Duplicate this group within <?= htmlspecialchars($g['city_name'] ?? '') ?>"
+                                                        onclick="openDuplicateModal(<?= $g['group_no'] ?>, '<?= htmlspecialchars(addslashes($g['group_name'])) ?>', '<?= htmlspecialchars($g['city_name'] ?? '') ?>')">
+                                                        <i class="bi bi-copy"></i>
+                                                    </button>
+                                                    <button class="btn-action delete" onclick="deleteGroup(<?= $g['group_no'] ?>)"
+                                                        title="Delete">
+                                                        <i class="bi bi-trash"></i>
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
                             <?php endforeach; ?>
                         </tbody>
                     </table>
@@ -1166,191 +1286,266 @@ include __DIR__ . '/../../components/breadcrumb.php';
      APPROVALS OFFCANVAS
 ════════════════════════════════════════════════════════ -->
 <?php if (!empty($canApprove)): ?>
-    <div class="offcanvas offcanvas-end approvals-offcanvas" tabindex="-1" id="approvalsOffcanvas" style="width:440px">
-        <div class="offcanvas-header">
-            <div>
-                <h5 class="offcanvas-title mb-0">
-                    <i class="bi bi-shield-check me-2"></i>Pending Approvals
-                </h5>
-                <div style="font-size:0.8rem; opacity:0.7; margin-top:3px">Review and approve product submissions</div>
-            </div>
-            <button type="button" class="btn-close" data-bs-dismiss="offcanvas"></button>
-        </div>
-        <div class="offcanvas-body p-0">
-            <ul class="nav nav-tabs nav-fill border-bottom" id="approvalTabs" role="tablist">
-                <li class="nav-item">
-                    <button class="nav-link active py-3 fw-bold" id="pending-tab" data-bs-toggle="tab"
-                        data-bs-target="#pendingArea" type="button" onclick="loadPendingRequests()">Pending</button>
-                </li>
-                <li class="nav-item">
-                    <button class="nav-link py-3 fw-bold" id="history-tab" data-bs-toggle="tab"
-                        data-bs-target="#historyArea" type="button" onclick="loadRequestHistory()">History</button>
-                </li>
-            </ul>
-            <div class="tab-content">
-                <div class="tab-pane fade show active p-3" id="pendingArea">
-                    <div id="pendingRequestsList">
-                        <div class="text-center p-5 text-muted">
-                            <div class="spinner-border spinner-border-sm me-2" role="status"></div>
-                            <span style="font-size:0.9rem">Loading requests...</span>
+            <div class="offcanvas offcanvas-end approvals-offcanvas" tabindex="-1" id="approvalsOffcanvas" style="width:440px">
+                <div class="offcanvas-header">
+                    <div>
+                        <h5 class="offcanvas-title mb-0">
+                            <i class="bi bi-shield-check me-2"></i>Pending Approvals
+                        </h5>
+                        <div style="font-size:0.8rem; opacity:0.7; margin-top:3px">Review and approve product submissions</div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="offcanvas"></button>
+                </div>
+                <div class="offcanvas-body p-0">
+                    <ul class="nav nav-tabs nav-fill border-bottom" id="approvalTabs" role="tablist">
+                        <li class="nav-item">
+                            <button class="nav-link active py-3 fw-bold" id="pending-tab" data-bs-toggle="tab"
+                                data-bs-target="#pendingArea" type="button" onclick="loadPendingRequests()">Pending</button>
+                        </li>
+                        <li class="nav-item">
+                            <button class="nav-link py-3 fw-bold" id="history-tab" data-bs-toggle="tab"
+                                data-bs-target="#historyArea" type="button" onclick="loadRequestHistory()">History</button>
+                        </li>
+                    </ul>
+                    <div class="tab-content">
+                        <div class="tab-pane fade show active p-3" id="pendingArea">
+                            <div id="pendingRequestsList">
+                                <div class="text-center p-5 text-muted">
+                                    <div class="spinner-border spinner-border-sm me-2" role="status"></div>
+                                    <span style="font-size:0.9rem">Loading requests...</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="tab-pane fade p-3" id="historyArea">
+                            <div id="historyList">
+                                <div class="text-center p-5 text-muted">
+                                    <div class="spinner-border spinner-border-sm me-2" role="status"></div>
+                                    <span style="font-size:0.9rem">Loading history...</span>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
-                <div class="tab-pane fade p-3" id="historyArea">
-                    <div id="historyList">
-                        <div class="text-center p-5 text-muted">
-                            <div class="spinner-border spinner-border-sm me-2" role="status"></div>
-                            <span style="font-size:0.9rem">Loading history...</span>
-                        </div>
-                    </div>
-                </div>
             </div>
-        </div>
-    </div>
 <?php endif; ?>
 
 <!-- ═══════════════════════════════════════════════════════
      DUPLICATE GROUP MODAL
 ════════════════════════════════════════════════════════ -->
 <?php if (!empty($canManageGroups)): ?>
-    <div class="modal fade dup-modal" id="duplicateGroupModal" tabindex="-1">
-        <div class="modal-dialog modal-dialog-centered" style="max-width:480px">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <div>
-                        <h5 class="modal-title fw-bold mb-0"><i class="bi bi-copy me-2 text-primary"></i>Duplicate Group
-                        </h5>
-                        <div class="text-muted" style="font-size:0.82rem; margin-top:2px">Copies <strong
-                                id="dupSourceLabel"></strong> in same city</div>
-                    </div>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body" style="padding:22px">
-                    <input type="hidden" id="dupSourceGroupNo">
-
-                    <div class="mb-3">
-                        <label class="form-label fw-semibold" style="font-size:0.85rem">New Group Name <span
-                                class="text-danger">*</span></label>
-                        <input type="text" class="form-control" id="dupGroupName" placeholder="e.g., March 2026">
-                    </div>
-
-                    <!-- Auto-date summary -->
-                    <div class="p-3 rounded" style="background:#fafafa; border:1px solid #e2e8f0;">
-                        <div class="fw-semibold" style="font-size:0.84rem; margin-bottom:8px; color:#374151">
-                            <i class="bi bi-calendar-event me-1 text-primary"></i> Date Changes (Automatic)
+            <div class="modal fade dup-modal" id="duplicateGroupModal" tabindex="-1">
+                <div class="modal-dialog modal-dialog-centered" style="max-width:480px">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <div>
+                                <h5 class="modal-title fw-bold mb-0"><i class="bi bi-copy me-2 text-primary"></i>Duplicate Group
+                                </h5>
+                                <div class="text-muted" style="font-size:0.82rem; margin-top:2px">Copies <strong
+                                        id="dupSourceLabel"></strong> in same city</div>
+                            </div>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                         </div>
-                        <div class="d-flex gap-3">
-                            <div class="flex-1"
-                                style="flex:1; background:#fff3cd; border-radius:8px; padding:10px 14px; border:1px solid #fde68a">
-                                <div
-                                    style="font-size:0.72rem; font-weight:700; color:#92400e; letter-spacing:0.4px; text-transform:uppercase">
-                                    Source Group Ends</div>
-                                <div style="font-size:0.95rem; font-weight:700; color:#1e293b; margin-top:2px">
-                                    <?= date('d M Y') ?>
-                                </div>
-                                <div style="font-size:0.72rem; color:#64748b">Today</div>
+                        <div class="modal-body" style="padding:22px">
+                            <input type="hidden" id="dupSourceGroupNo">
+
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold" style="font-size:0.85rem">New Group Name <span
+                                        class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="dupGroupName" placeholder="e.g., March 2026">
                             </div>
-                            <div style="display:flex;align-items:center;color:#94a3b8;font-size:1.1rem">
-                                <i class="bi bi-arrow-right"></i>
-                            </div>
-                            <div class="flex-1"
-                                style="flex:1; background:#dcfce7; border-radius:8px; padding:10px 14px; border:1px solid #86efac">
-                                <div
-                                    style="font-size:0.72rem; font-weight:700; color:#15803d; letter-spacing:0.4px; text-transform:uppercase">
-                                    New Group Starts</div>
-                                <div style="font-size:0.95rem; font-weight:700; color:#1e293b; margin-top:2px">
-                                    <?= date('d M Y', strtotime('+1 day')) ?>
+
+                            <!-- Auto-date summary -->
+                            <div class="p-3 rounded" style="background:#fafafa; border:1px solid #e2e8f0;">
+                                <div class="fw-semibold" style="font-size:0.84rem; margin-bottom:8px; color:#374151">
+                                    <i class="bi bi-calendar-event me-1 text-primary"></i> Date Changes (Automatic)
                                 </div>
-                                <div style="font-size:0.72rem; color:#64748b">Tomorrow &rarr; Ongoing</div>
+                                <div class="d-flex gap-3">
+                                    <div class="flex-1"
+                                        style="flex:1; background:#fff3cd; border-radius:8px; padding:10px 14px; border:1px solid #fde68a">
+                                        <div
+                                            style="font-size:0.72rem; font-weight:700; color:#92400e; letter-spacing:0.4px; text-transform:uppercase">
+                                            Source Group Ends</div>
+                                        <div style="font-size:0.95rem; font-weight:700; color:#1e293b; margin-top:2px">
+                                            <?= date('d M Y') ?>
+                                        </div>
+                                        <div style="font-size:0.72rem; color:#64748b">Today</div>
+                                    </div>
+                                    <div style="display:flex;align-items:center;color:#94a3b8;font-size:1.1rem">
+                                        <i class="bi bi-arrow-right"></i>
+                                    </div>
+                                    <div class="flex-1"
+                                        style="flex:1; background:#dcfce7; border-radius:8px; padding:10px 14px; border:1px solid #86efac">
+                                        <div
+                                            style="font-size:0.72rem; font-weight:700; color:#15803d; letter-spacing:0.4px; text-transform:uppercase">
+                                            New Group Starts</div>
+                                        <div style="font-size:0.95rem; font-weight:700; color:#1e293b; margin-top:2px">
+                                            <?= date('d M Y', strtotime('+1 day')) ?>
+                                        </div>
+                                        <div style="font-size:0.72rem; color:#64748b">Tomorrow &rarr; Ongoing</div>
+                                    </div>
+                                </div>
                             </div>
                         </div>
+                        <div class="modal-footer" style="border-top:1px solid #f1f5f9; padding:16px 22px">
+                            <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                            <button type="button" class="btn-premium" onclick="submitDuplicate()" id="dupSubmitBtn">
+                                <i class="bi bi-copy me-1"></i>Duplicate Group
+                            </button>
+                        </div>
                     </div>
-                </div>
-                <div class="modal-footer" style="border-top:1px solid #f1f5f9; padding:16px 22px">
-                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
-                    <button type="button" class="btn-premium" onclick="submitDuplicate()" id="dupSubmitBtn">
-                        <i class="bi bi-copy me-1"></i>Duplicate Group
-                    </button>
                 </div>
             </div>
-        </div>
-    </div>
 <?php endif; ?>
 
 <!-- Bulk Add Modal -->
 <?php if (!empty($canAdd)): ?>
-    <div class="modal fade" id="bulkAddModal" tabindex="-1">
-        <div class="modal-dialog modal-xl modal-dialog-scrollable">
-            <div class="modal-content" style="border-radius:16px;">
-                <div class="modal-header" style="background:#f8fafc; border-bottom:1px solid #e2e8f0; padding:20px 24px;">
-                    <div>
-                        <h5 class="modal-title fw-bold"><i class="bi bi-stack me-2 text-primary"></i>Bulk Add Products</h5>
-                        <div class="text-muted" style="font-size:0.8rem">Add multiple products to a single group at once
+            <div class="modal fade" id="bulkAddModal" tabindex="-1">
+                <div class="modal-dialog modal-xl modal-dialog-scrollable">
+                    <div class="modal-content" style="border-radius:16px;">
+                        <div class="modal-header" style="background:#f8fafc; border-bottom:1px solid #e2e8f0; padding:20px 24px;">
+                            <div>
+                                <h5 class="modal-title fw-bold"><i class="bi bi-stack me-2 text-primary"></i>Bulk Add Products</h5>
+                                <div class="text-muted" style="font-size:0.8rem">Add multiple products to a single group at once
+                                </div>
+                            </div>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                         </div>
-                    </div>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body p-4">
-                    <div class="row g-3 mb-4">
-                        <div class="col-md-4">
-                            <label class="form-label fw-bold small">City</label>
-                            <select class="form-select form-select-sm" id="bulkCityId">
-                                <?php foreach ($cities as $c): ?>
-                                    <option value="<?= $c['id'] ?>" <?= $c['id'] == $selectedCityId ? 'selected' : '' ?>>
-                                        <?= htmlspecialchars($c['name']) ?>
-                                    </option>
-                                <?php endforeach; ?>
-                            </select>
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label fw-bold small">Group</label>
-                            <select class="form-select form-select-sm" id="bulkGroupNo">
-                                <?php foreach ($groupTypes as $g): ?>
-                                    <option value="<?= $g['group_no'] ?>" data-city="<?= $g['city_id'] ?>"
-                                        <?= $g['group_no'] == $selectedGroupNo ? 'selected' : '' ?>>
-                                        <?= htmlspecialchars($g['group_name']) ?>
-                                        (<?= htmlspecialchars($g['city_name'] ?? '') ?>)
-                                    </option>
-                                <?php endforeach; ?>
-                            </select>
-                        </div>
-                    </div>
+                        <div class="modal-body p-4">
+                            <div class="row g-3 mb-4">
+                                <div class="col-md-4">
+                                    <label class="form-label fw-bold small">City</label>
+                                    <select class="form-select form-select-sm" id="bulkCityId">
+                                        <?php foreach ($cities as $c): ?>
+                                                    <option value="<?= $c['id'] ?>" <?= $c['id'] == $selectedCityId ? 'selected' : '' ?>>
+                                                        <?= htmlspecialchars($c['name']) ?>
+                                                    </option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label fw-bold small">Group</label>
+                                    <select class="form-select form-select-sm" id="bulkGroupNo">
+                                        <?php foreach ($groupTypes as $g): ?>
+                                                    <option value="<?= $g['group_no'] ?>" data-city="<?= $g['city_id'] ?>"
+                                                        <?= $g['group_no'] == $selectedGroupNo ? 'selected' : '' ?>>
+                                                        <?= htmlspecialchars($g['group_name']) ?>
+                                                        (<?= htmlspecialchars($g['city_name'] ?? '') ?>)
+                                                    </option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                            </div>
 
-                    <div class="table-responsive border rounded">
-                        <table class="table table-sm table-hover mb-0" id="bulkAddTable">
-                            <thead class="bg-light">
-                                <tr>
-                                    <th style="width:40px" class="text-center">#</th>
-                                    <th style="min-width:200px">Product Name <span class="text-danger">*</span></th>
-                                    <th style="width:150px">Category</th>
-                                    <th style="width:150px">Finish</th>
-                                    <th style="width:120px">Rate (₹) <span class="text-danger">*</span></th>
-                                    <th style="width:100px">Discount (%)</th>
-                                    <th style="width:50px"></th>
-                                </tr>
-                            </thead>
-                            <tbody id="bulkAddTbody">
-                                <!-- Rows will be added here -->
-                            </tbody>
-                        </table>
+                            <div class="table-responsive border rounded">
+                                <table class="table table-sm table-hover text-nowrap mb-0" id="bulkAddTable">
+                                    <thead class="bg-light">
+                                        <tr>
+                                            <th style="width:40px" class="text-center">#</th>
+                                            <th style="min-width:200px">Product Name <span class="text-danger">*</span></th>
+                                            <th style="width:150px">Category</th>
+                                            <th style="width:150px">Finish</th>
+                                            <th style="width:120px">Rate (₹) <span class="text-danger">*</span></th>
+                                            <th style="width:100px">Discount (%)</th>
+                                            <th style="width:50px"></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="bulkAddTbody">
+                                        <!-- Rows will be added here -->
+                                    </tbody>
+                                </table>
+                            </div>
+                            <button class="btn btn-outline-primary btn-sm mt-3" onclick="addBulkRow()">
+                                <i class="bi bi-plus-circle me-1"></i>Add Row
+                            </button>
+                        </div>
+                        <div class="modal-body bg-light py-2 px-4 border-top">
+                            <div class="text-muted small"><i class="bi bi-info-circle me-1"></i> Tip: You can copy-paste from an
+                                Excel sheet if needed (Future update). For now, use the Add Row button.</div>
+                        </div>
+                        <div class="modal-footer" style="padding:16px 24px;">
+                            <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                            <button type="button" class="btn-premium" onclick="submitBulkAdd()" id="bulkSubmitBtn">
+                                <i class="bi bi-cloud-arrow-up me-1"></i>Save All Products
+                            </button>
+                        </div>
                     </div>
-                    <button class="btn btn-outline-primary btn-sm mt-3" onclick="addBulkRow()">
-                        <i class="bi bi-plus-circle me-1"></i>Add Row
-                    </button>
-                </div>
-                <div class="modal-body bg-light py-2 px-4 border-top">
-                    <div class="text-muted small"><i class="bi bi-info-circle me-1"></i> Tip: You can copy-paste from an
-                        Excel sheet if needed (Future update). For now, use the Add Row button.</div>
-                </div>
-                <div class="modal-footer" style="padding:16px 24px;">
-                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
-                    <button type="button" class="btn-premium" onclick="submitBulkAdd()" id="bulkSubmitBtn">
-                        <i class="bi bi-cloud-arrow-up me-1"></i>Save All Products
-                    </button>
                 </div>
             </div>
-        </div>
-    </div>
+<?php endif; ?>
+
+<!-- Bulk Edit Modal -->
+<?php if (!empty($canEdit)): ?>
+            <div class="modal fade" id="bulkEditModal" tabindex="-1">
+                <div class="modal-dialog modal-xl modal-dialog-scrollable">
+                    <div class="modal-content" style="border-radius:16px;">
+                        <div class="modal-header" style="background:#f8fafc; border-bottom:1px solid #e2e8f0; padding:20px 24px;">
+                            <div>
+                                <h5 class="modal-title fw-bold"><i class="bi bi-pencil-square me-2 text-primary"></i>Bulk Edit
+                                    Products</h5>
+                                <div class="text-muted" style="font-size:0.8rem">Edit multiple selected products at once</div>
+                            </div>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body p-4">
+                            <div class="row g-3 mb-4" id="bulkEditGroupSelectors"
+                                style="display:none; background:#f8fafc; padding:16px; border-radius:12px; border:1px solid #e2e8f0;">
+                                <div class="col-md-5">
+                                    <label class="form-label fw-bold small">Select City</label>
+                                    <select class="form-select form-select-sm" id="bulkEditCityId"
+                                        onchange="updateBulkEditGroupOptions()">
+                                        <option value="">-- Choose City --</option>
+                                        <?php foreach ($cities as $c): ?>
+                                                    <option value="<?= $c['id'] ?>"><?= htmlspecialchars($c['name']) ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                                <div class="col-md-5">
+                                    <label class="form-label fw-bold small">Select Group</label>
+                                    <select class="form-select form-select-sm" id="bulkEditGroupNo"
+                                        onchange="fetchBulkEditGroupProducts()">
+                                        <option value="">-- Choose Group --</option>
+                                        <?php foreach ($groupTypes as $g): ?>
+                                                    <option value="<?= $g['group_no'] ?>" data-city="<?= $g['city_id'] ?>">
+                                                        <?= htmlspecialchars($g['group_name']) ?>
+                                                        (<?= htmlspecialchars($g['city_name'] ?? '') ?>)
+                                                    </option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                                <div class="col-md-2 d-flex align-items-end">
+                                    <button class="btn btn-sm btn-primary w-100" onclick="fetchBulkEditGroupProducts()">
+                                        <i class="bi bi-search me-1"></i>Load
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="table-responsive border rounded">
+                                <table class="table table-sm table-hover text-nowrap mb-0" id="bulkEditTable">
+                                    <thead class="bg-light">
+                                        <tr>
+                                            <th style="min-width:200px">Product Name <span class="text-danger">*</span></th>
+                                            <th style="width:150px">Category</th>
+                                            <th style="width:150px">Finish</th>
+                                            <th style="width:120px">Rate (₹) <span class="text-danger">*</span></th>
+                                            <th style="width:100px">Discount (%)</th>
+                                            <th style="width:120px">Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="bulkEditTbody">
+                                        <!-- Rows will be populated here via JS -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                        <div class="modal-footer" style="padding:16px 24px;">
+                            <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                            <button type="button" class="btn-premium" onclick="submitBulkEdit()" id="bulkEditSubmitBtn">
+                                <i class="bi bi-cloud-arrow-up me-1"></i>Save Changes
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
 <?php endif; ?>
 
 <!-- Activity Log Offcanvas -->
@@ -1380,162 +1575,128 @@ include __DIR__ . '/../../components/breadcrumb.php';
     let currentGroupNo = <?= $selectedGroupNo ?? 'null' ?>;
     let searchTimer = null;
 
+    function debounceSearch(query) {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => {
+            if (typeof erpTable !== 'undefined') {
+                erpTable.search('productTable', query);
+            }
+        }, 300);
+    }
+
+    function toggleProductType(type) {
+        document.querySelectorAll('.type-toggle').forEach(btn => {
+            if (btn.dataset.type === type) {
+                if (type === 'Standard') {
+                    btn.className = 'type-toggle border-0 btn btn-sm rounded-pill px-4 fw-bold btn-primary shadow-sm';
+                } else if (type === 'Premium') {
+                    btn.className = 'type-toggle border-0 btn btn-sm rounded-pill px-4 fw-bold bg-warning text-dark shadow-sm';
+                }
+            } else {
+                btn.className = 'type-toggle border-0 btn btn-sm rounded-pill px-4 fw-bold btn-white text-muted bg-transparent';
+            }
+        });
+
+        if (typeof erpTable !== 'undefined') {
+            erpTable.filter('productTable', 'product_type', type);
+        }
+    }
+
+    function filterCategory(cat) {
+        document.querySelectorAll('.category-btn').forEach(btn => {
+            if (btn.dataset.cat === cat) {
+                btn.className = 'btn text-start rounded-3 px-3 py-2 fw-semibold category-btn btn-primary';
+                btn.querySelector('i').classList.remove('opacity-50');
+                btn.querySelector('i').classList.add('opacity-100');
+            } else {
+                btn.className = 'btn text-start rounded-3 px-3 py-2 fw-semibold category-btn btn-light bg-transparent text-secondary hover-bg-light';
+                btn.querySelector('i').classList.remove('opacity-100');
+                btn.querySelector('i').classList.add('opacity-50');
+            }
+        });
+
+        // Reset status to active visual
+        document.querySelectorAll('.status-btn').forEach(btn => {
+            if (btn.dataset.status === 'active') {
+                btn.className = 'btn text-start rounded-3 px-3 py-2 fw-semibold status-btn btn-success text-white';
+                btn.querySelector('i').className = 'bi bi-check-circle-fill me-2 text-white';
+            } else {
+                btn.className = 'btn text-start rounded-3 px-3 py-2 fw-semibold status-btn btn-light bg-transparent text-secondary hover-bg-light';
+                btn.querySelector('i').className = 'bi bi-eye-slash-fill me-2 opacity-50';
+            }
+        });
+
+        if (typeof erpTable !== 'undefined') {
+            erpTable.filter('productTable', 'status', 'active');
+            erpTable.filter('productTable', 'category', cat);
+        }
+    }
+
+    function filterStatus(status) {
+        // Update status buttons
+        document.querySelectorAll('.status-btn').forEach(btn => {
+            if (btn.dataset.status === status) {
+                if (status === 'inactive') {
+                    btn.className = 'btn text-start rounded-3 px-3 py-2 fw-semibold status-btn btn-warning text-dark';
+                    btn.querySelector('i').className = 'bi bi-eye-slash-fill me-2 text-dark';
+                } else {
+                    btn.className = 'btn text-start rounded-3 px-3 py-2 fw-semibold status-btn btn-success text-white';
+                    btn.querySelector('i').className = 'bi bi-check-circle-fill me-2 text-white';
+                }
+            } else {
+                btn.className = 'btn text-start rounded-3 px-3 py-2 fw-semibold status-btn btn-light bg-transparent text-secondary hover-bg-light';
+                if (btn.dataset.status === 'inactive') {
+                    btn.querySelector('i').className = 'bi bi-eye-slash-fill me-2 opacity-50';
+                } else {
+                    btn.querySelector('i').className = 'bi bi-check-circle-fill me-2 opacity-50';
+                }
+            }
+        });
+
+        // Reset category buttons visual
+        if (status === 'inactive') {
+            document.querySelectorAll('.category-btn').forEach(btn => {
+                btn.className = 'btn text-start rounded-3 px-3 py-2 fw-semibold category-btn btn-light bg-transparent text-secondary hover-bg-light';
+                btn.querySelector('i').classList.remove('opacity-100');
+                btn.querySelector('i').classList.add('opacity-50');
+            });
+        }
+
+        if (typeof erpTable !== 'undefined') {
+            erpTable.filter('productTable', 'status', status);
+            if (status === 'inactive') {
+                erpTable.filter('productTable', 'category', '');
+            }
+        }
+    }
     // ─── City Selection ──────────────────────────────────────
     function selectCity(cityId) {
-        currentCityId = cityId;
-        currentGroupNo = null;
         const url = new URL(window.location);
         url.searchParams.set('city_id', cityId);
         url.searchParams.delete('group_no');
-        url.searchParams.delete('page');
-        window.location.href = url.toString();
+        window.location.href = url.href;
     }
+
 
     // ─── Group Selection ─────────────────────────────────────
     function selectGroup(groupNo) {
         currentGroupNo = groupNo;
+        const url = new URL(window.location);
+        if (groupNo) url.searchParams.set('group_no', groupNo);
+        else url.searchParams.delete('group_no');
+        window.history.replaceState({}, '', url);
 
-        // Update UI active state
-        document.querySelectorAll('.group-card').forEach(card => {
-            card.classList.toggle('active', card.dataset.group == (groupNo || 'all'));
+        document.querySelectorAll('#groupTabs .btn').forEach(tab => {
+            if (tab.dataset.group == groupNo) {
+                tab.className = 'btn btn-sm rounded-pill px-4 fw-semibold btn-dark shadow-sm';
+            } else {
+                tab.className = 'btn btn-sm rounded-pill px-4 fw-semibold btn-outline-secondary border-0 bg-white shadow-sm';
+            }
         });
 
-        // Trigger AJAX fetch
-        fetchProducts(1);
-    }
-
-    // ─── Search & Filters ────────────────────────────────────
-    document.getElementById('searchInput').addEventListener('input', function () {
-        clearTimeout(searchTimer);
-        searchTimer = setTimeout(() => {
-            fetchProducts(1);
-        }, 500);
-    });
-
-    document.getElementById('categoryFilter').addEventListener('change', () => fetchProducts(1));
-    document.getElementById('statusFilter').addEventListener('change', () => fetchProducts(1));
-
-    function applyFilters() {
-        fetchProducts(1);
-    }
-
-    function goToPage(page) {
-        fetchProducts(page);
-    }
-
-    function fetchProducts(page = 1) {
-        const search = document.getElementById('searchInput').value;
-        const category = document.getElementById('categoryFilter').value;
-        const status = document.getElementById('statusFilter').value;
-        const container = document.getElementById('productTableBody');
-        const pagination = document.getElementById('paginationContainer');
-        const badge = document.getElementById('productCountBadge');
-
-        // Show loading state
-        container.style.opacity = '0.5';
-
-        const params = new URLSearchParams({
-            city_id: currentCityId,
-            group_no: currentGroupNo || '',
-            search: search,
-            category: category,
-            status: status,
-            page: page
-        });
-
-        // Update URL silently without reload
-        const newUrl = new URL(window.location);
-        params.forEach((v, k) => {
-            if (v) newUrl.searchParams.set(k, v);
-            else newUrl.searchParams.delete(k);
-        });
-        window.history.replaceState({}, '', newUrl);
-
-        fetch(BASE + '/api/products/list?' + params.toString())
-            .then(res => res.json())
-            .then(data => {
-                container.style.opacity = '1';
-                badge.textContent = `${data.totalCount.toLocaleString()} total`;
-
-                if (data.products.length === 0) {
-                    container.innerHTML = `<tr><td colspan="10"><div class="empty-state"><i class="bi bi-inbox"></i><div class="fw-semibold">No products found</div><div>Try adjusting your filters</div></div></td></tr>`;
-                    pagination.innerHTML = '';
-                    return;
-                }
-
-                let html = '';
-                data.products.forEach(p => {
-                    const canEdit = <?= $canEdit ? 'true' : 'false' ?>;
-                    const canDelete = <?= $canDelete ? 'true' : 'false' ?>;
-                    const canApprove = <?= $canApprove ? 'true' : 'false' ?>;
-
-                    html += `<tr data-id="${p.id}">`;
-                    if (canApprove) {
-                        html += `<td><input type="checkbox" class="form-check-input product-check" value="${p.id}" onchange="updateBulkButtons()"></td>`;
-                    }
-                    html += `
-                        <td>
-                            <div class="fw-semibold">${p.name || ''}</div>
-                            ${p.description ? `<div class="text-muted" style="font-size:0.75rem; max-width:300px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${p.description}</div>` : ''}
-                        </td>
-                        <td><span class="category-badge ${p.category || ''}">${(p.category || '').charAt(0).toUpperCase() + (p.category || '').slice(1)}</span></td>
-                        <td>${p.finish || '—'}</td>
-                        <td class="fw-semibold">${parseFloat(p.rate || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-                        <td>${p.discount || 0}%</td>
-                        <td class="fw-bold" style="color:#4f46e5">${parseFloat(p.discounted_rate || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-                        <td><span class="status-badge ${p.status || 'inactive'}">${(p.status || 'inactive').charAt(0).toUpperCase() + (p.status || 'inactive').slice(1)}</span></td>
-                        <td>
-                            <div class="d-flex gap-1">
-                                ${canEdit ? `<a href="${BASE}/sales/products/edit?id=${p.id}" class="btn-action edit" title="Edit"><i class="bi bi-pencil"></i></a>` : ''}
-                                ${canDelete ? `<button class="btn-action delete" title="Delete" onclick="deleteProduct(${p.id})"><i class="bi bi-trash"></i></button>` : ''}
-                            </div>
-                        </td>
-                    </tr>`;
-                });
-                container.innerHTML = html;
-
-                // Render Pagination
-                if (data.totalPages > 1) {
-                    let pagHtml = `<div class="card-footer bg-white border-top-0 py-3"><nav><ul class="pagination pagination-sm justify-content-center mb-0 gap-1">`;
-
-                    pagHtml += `<li class="page-item ${data.currentPage <= 1 ? 'disabled' : ''}">
-                        <a class="page-link rounded-pill px-3" href="javascript:void(0)" onclick="goToPage(${data.currentPage - 1})"><i class="bi bi-chevron-left"></i></a>
-                    </li>`;
-
-                    const startPage = Math.max(1, data.currentPage - 2);
-                    const endPage = Math.min(data.totalPages, data.currentPage + 2);
-
-                    if (startPage > 1) {
-                        pagHtml += `<li class="page-item"><a class="page-link rounded-pill" href="javascript:void(0)" onclick="goToPage(1)">1</a></li>`;
-                        if (startPage > 2) pagHtml += `<li class="page-item disabled"><span class="page-link border-0">...</span></li>`;
-                    }
-
-                    for (let i = startPage; i <= endPage; i++) {
-                        pagHtml += `<li class="page-item ${i === data.currentPage ? 'active' : ''}">
-                            <a class="page-link rounded-pill" href="javascript:void(0)" onclick="goToPage(${i})">${i}</a>
-                        </li>`;
-                    }
-
-                    if (endPage < data.totalPages) {
-                        if (endPage < data.totalPages - 1) pagHtml += `<li class="page-item disabled"><span class="page-link border-0">...</span></li>`;
-                        pagHtml += `<li class="page-item"><a class="page-link rounded-pill" href="javascript:void(0)" onclick="goToPage(${data.totalPages})">${data.totalPages}</a></li>`;
-                    }
-
-                    pagHtml += `<li class="page-item ${data.currentPage >= data.totalPages ? 'disabled' : ''}">
-                        <a class="page-link rounded-pill px-3" href="javascript:void(0)" onclick="goToPage(${data.currentPage + 1})"><i class="bi bi-chevron-right"></i></a>
-                    </li>`;
-
-                    pagHtml += `</ul></nav></div>`;
-                    pagination.innerHTML = pagHtml;
-                } else {
-                    pagination.innerHTML = '';
-                }
-            })
-            .catch(err => {
-                console.error(err);
-                container.style.opacity = '1';
-                alert('Error loading products');
-            });
+        if (typeof erpTable !== 'undefined') {
+            erpTable.filter('productTable', 'group_no', groupNo || '');
+        }
     }
 
     // ─── Lazy Load Approvals ────────────────────────────────
@@ -1567,7 +1728,7 @@ include __DIR__ . '/../../components/breadcrumb.php';
                                 <span class="category-badge ${req.category || ''}">${(req.category || '').charAt(0).toUpperCase() + (req.category || '').slice(1)}</span>
                             </div>
                             <div class="request-meta">
-                                <i class="bi bi-tag text-primary"></i> Finish: <strong>${req.finish || 'Standard'}</strong><br>
+                                <i class="bi bi-tag text-primary"></i> Finish: <strong>${req.finish || 'Standard'}</strong> &bull; Type: <span class="badge ${req.product_type === 'Premium' ? 'bg-warning text-dark' : 'bg-light text-dark border'}">${req.product_type || 'Standard'}</span><br>
                                 <i class="bi bi-currency-rupee text-success"></i> Rate: <strong>₹${parseFloat(req.rate).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</strong><br>
                                 <i class="bi bi-geo-alt text-danger"></i> ${req.city_name || 'N/A'} &bull; Group ${req.group_no || 'N/A'} ${req.group_name ? '(' + req.group_name + ')' : ''}<br>
                                 <i class="bi bi-person text-secondary"></i> Requested by: <strong>${req.requested_by_name || req.requested_by || ''}</strong><br>
@@ -1630,7 +1791,7 @@ include __DIR__ . '/../../components/breadcrumb.php';
                             </div>
                             <div class="fw-bold text-dark" style="font-size:0.9rem">${req.product_name}</div>
                             <div style="font-size:0.75rem; color:#64748b">
-                                ${req.city_name} &bull; ₹${parseFloat(req.rate).toLocaleString('en-IN')}
+                                ${req.city_name} &bull; ₹${parseFloat(req.rate).toLocaleString('en-IN')} &bull; <span class="badge ${req.product_type === 'Premium' ? 'bg-warning text-dark' : 'bg-light text-dark border'}" style="font-size: 0.65rem">${req.product_type || 'Standard'}</span>
                             </div>
                             <div style="font-size:0.75rem; color:#64748b" class="mt-1">
                                 <i class="bi bi-person"></i> ${req.requested_by_name} &rarr; <i class="bi bi-shield-check"></i> ${req.approved_by_name || 'Admin'}
@@ -1688,25 +1849,350 @@ include __DIR__ . '/../../components/breadcrumb.php';
     }
 
     // ─── Bulk Operations ─────────────────────────────────────
+    const selectedProductsMap = new Map();
+
+    function handleProductSelection(cb) {
+        const id = cb.value;
+        if (cb.checked) {
+            const tr = cb.closest('tr');
+            if (tr) {
+                const nameEl = tr.querySelector('.edit-name-val');
+                const categoryEl = tr.querySelector('.edit-cat-val');
+                const finishEl = tr.querySelector('.edit-finish-val');
+                const rateStr = tr.querySelector('.raw-rate')?.textContent || '0';
+                const discountEl = tr.querySelector('.edit-disc-val');
+                const statusEl = tr.querySelector('.edit-status-val');
+
+                selectedProductsMap.set(id, {
+                    id: id,
+                    name: nameEl ? nameEl.textContent.trim() : '',
+                    category: categoryEl ? categoryEl.textContent.trim().toLowerCase() : 'room',
+                    finish: finishEl ? finishEl.textContent.trim() : '',
+                    rate: parseFloat(rateStr.replace(/,/g, '')) || 0,
+                    discount: discountEl ? parseFloat(discountEl.textContent.trim().replace('%', '')) || 0 : 0,
+                    status: statusEl ? statusEl.textContent.trim().toLowerCase() : 'inactive'
+                });
+            }
+        } else {
+            selectedProductsMap.delete(id);
+        }
+        updateBulkButtons();
+    }
+
     function toggleSelectAll(checkbox) {
-        document.querySelectorAll('.product-check').forEach(cb => {
-            cb.checked = checkbox.checked;
-        });
+        if (!checkbox.checked) {
+            // If user unchecks the global header checkbox, clear ALL selections including off-page items
+            selectedProductsMap.clear();
+            document.querySelectorAll('.product-check').forEach(cb => {
+                cb.checked = false;
+            });
+        } else {
+            // Select only current page items
+            document.querySelectorAll('.product-check').forEach(cb => {
+                if (!cb.checked) {
+                    cb.checked = true;
+                    handleProductSelection(cb);
+                }
+            });
+        }
         updateBulkButtons();
     }
 
     function updateBulkButtons() {
-        const checked = document.querySelectorAll('.product-check:checked');
+        const container = document.getElementById('bulkActionsContainer');
+        const countText = document.getElementById('selectionCountText');
         const activateBtn = document.getElementById('bulkActivateBtn');
         const deactivateBtn = document.getElementById('bulkDeactivateBtn');
-        if (activateBtn) activateBtn.style.display = checked.length > 0 ? 'inline-flex' : 'none';
-        if (deactivateBtn) deactivateBtn.style.display = checked.length > 0 ? 'inline-flex' : 'none';
+        const editBtn = document.getElementById('btnBulkEdit');
+
+        const count = selectedProductsMap.size;
+        const hasChecked = count > 0;
+
+        if (hasChecked) {
+            container.style.setProperty('display', 'flex', 'important');
+            countText.textContent = `${count} item${count > 1 ? 's' : ''} selected`;
+        } else {
+            container.style.setProperty('display', 'none', 'important');
+        }
+
+        if (activateBtn) activateBtn.style.display = hasChecked ? 'inline-flex' : 'none';
+        if (deactivateBtn) deactivateBtn.style.display = hasChecked ? 'inline-flex' : 'none';
+        if (editBtn) editBtn.style.display = hasChecked ? 'inline-flex' : 'none';
+    }
+
+    // Restore selections when table is reloaded via AJAX
+    document.addEventListener('erpTableLoaded', function (e) {
+        if (e.detail.id === 'productTable') {
+            document.querySelectorAll('.product-check').forEach(cb => {
+                if (selectedProductsMap.has(cb.value)) {
+                    cb.checked = true;
+                }
+            });
+        }
+    });
+
+    function openBulkEditModal() {
+        const selDiv = document.getElementById('bulkEditGroupSelectors');
+        if (selDiv) selDiv.style.display = 'none';
+
+        if (selectedProductsMap.size === 0) return;
+
+        const tbody = document.getElementById('bulkEditTbody');
+        tbody.innerHTML = '';
+
+        selectedProductsMap.forEach(p => {
+            appendBulkEditRow(tbody, p.id, p.name, p.category, p.finish, p.rate, p.discount, p.status);
+        });
+
+        const modal = new bootstrap.Modal(document.getElementById('bulkEditModal'));
+        modal.show();
+    }
+
+    function openBulkEditGroupModal() {
+        if (!currentGroupNo) return;
+        const selDiv = document.getElementById('bulkEditGroupSelectors');
+        if (selDiv) selDiv.style.display = 'none';
+
+        // Fetch ALL products for this group
+        const btn = document.querySelector('#priceListActions button');
+        const origText = btn.innerHTML;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status"></span> Loading...';
+        btn.disabled = true;
+
+        fetch(BASE + `/api/products/list?group_no=${currentGroupNo}&limit=1000`)
+            .then(res => res.json())
+            .then(data => {
+                btn.innerHTML = origText;
+                btn.disabled = false;
+
+                const tbody = document.getElementById('bulkEditTbody');
+                tbody.innerHTML = '';
+
+                // data.rows contains rendered HTML because we changed the API!
+                // Wait, if it contains rendered HTML, we don't have the structured JSON.
+                // But we CAN extract the data from the rendered HTML using a temporary div.
+                const tempDiv = document.createElement('tbody');
+                tempDiv.innerHTML = data.rows || '';
+
+                const rows = tempDiv.querySelectorAll('tr');
+                if (rows.length === 0) {
+                    alert('No products found in this group.');
+                    return;
+                }
+
+                rows.forEach(tr => {
+                    const id = tr.getAttribute('data-id');
+                    if (!id) return;
+
+                    const nameEl = tr.querySelector('.edit-name-val');
+                    const categoryEl = tr.querySelector('.edit-cat-val');
+                    const finishEl = tr.querySelector('.edit-finish-val');
+                    const rateStr = tr.querySelector('.raw-rate')?.textContent || '0';
+                    const discountEl = tr.querySelector('.edit-disc-val');
+                    const statusEl = tr.querySelector('.edit-status-val');
+
+                    const name = nameEl ? nameEl.textContent.trim() : '';
+                    const category = categoryEl ? categoryEl.textContent.trim().toLowerCase() : 'room';
+                    const finish = finishEl ? finishEl.textContent.trim() : '';
+                    const rate = parseFloat(rateStr.replace(/,/g, '')) || 0;
+                    const discountStr = discountEl ? discountEl.textContent.trim().replace('%', '') : '0';
+                    const discount = parseFloat(discountStr) || 0;
+                    const status = statusEl ? statusEl.textContent.trim().toLowerCase() : 'inactive';
+
+                    appendBulkEditRow(tbody, id, name, category, finish, rate, discount, status);
+                });
+
+                const modal = new bootstrap.Modal(document.getElementById('bulkEditModal'));
+                modal.show();
+            })
+            .catch(err => {
+                btn.innerHTML = origText;
+                btn.disabled = false;
+                alert('Failed to load products for editing.');
+            });
+    }
+
+    function appendBulkEditRow(tbody, id, name, category, finish, rate, discount, status) {
+        const rowStr = `
+            <tr data-edit-id="${id}">
+                <td>
+                    <input type="text" class="form-control form-control-sm edit-name" value="${name}" required>
+                </td>
+                <td>
+                    <select class="form-select form-select-sm edit-category" required>
+                        <option value="room" ${category === 'room' ? 'selected' : ''}>Room</option>
+                        <option value="service" ${category === 'service' ? 'selected' : ''}>Service</option>
+                        <option value="hardware" ${category === 'hardware' ? 'selected' : ''}>Hardware</option>
+                    </select>
+                </td>
+                <td><input type="text" class="form-control form-control-sm edit-finish" value="${finish === '—' ? '' : finish}"></td>
+                <td><input type="number" class="form-control form-control-sm edit-rate" step="0.01" value="${rate}" required></td>
+                <td><input type="number" class="form-control form-control-sm edit-discount" step="1" value="${discount}"></td>
+                <td>
+                    <select class="form-select form-select-sm edit-status" required>
+                        <option value="active" ${status === 'active' ? 'selected' : ''}>Active</option>
+                        <option value="inactive" ${status === 'inactive' ? 'selected' : ''}>Inactive</option>
+                    </select>
+                </td>
+            </tr>
+        `;
+        tbody.insertAdjacentHTML('beforeend', rowStr);
+    }
+
+    function updateBulkEditGroupOptions() {
+        const cityId = document.getElementById('bulkEditCityId').value;
+        const groupSelect = document.getElementById('bulkEditGroupNo');
+
+        Array.from(groupSelect.options).forEach(opt => {
+            if (!opt.value) return;
+            if (opt.dataset.city == cityId) {
+                opt.style.display = '';
+            } else {
+                opt.style.display = 'none';
+            }
+        });
+        groupSelect.value = '';
+    }
+
+    function openBulkEditGroupSelectionModal() {
+        const selDiv = document.getElementById('bulkEditGroupSelectors');
+        if (selDiv) selDiv.style.display = 'flex';
+
+        const cityDropdown = document.getElementById('bulkEditCityId');
+        if (currentCityId) cityDropdown.value = currentCityId;
+
+        updateBulkEditGroupOptions();
+
+        const groupDropdown = document.getElementById('bulkEditGroupNo');
+        if (currentGroupNo) {
+            groupDropdown.value = currentGroupNo;
+        } else {
+            groupDropdown.value = '';
+        }
+
+        const tbody = document.getElementById('bulkEditTbody');
+        if (currentGroupNo) {
+            fetchBulkEditGroupProducts();
+        } else {
+            tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted py-4">Select a city and group to load products</td></tr>`;
+        }
+
+        const modal = new bootstrap.Modal(document.getElementById('bulkEditModal'));
+        modal.show();
+    }
+
+    function fetchBulkEditGroupProducts() {
+        const groupNo = document.getElementById('bulkEditGroupNo').value;
+        if (!groupNo) {
+            alert('Please select a group.');
+            return;
+        }
+
+        const tbody = document.getElementById('bulkEditTbody');
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center text-primary py-4"><span class="spinner-border spinner-border-sm me-2"></span>Loading...</td></tr>`;
+
+        fetch(BASE + '/api/products/list?group_no=' + groupNo + '&limit=1000')
+            .then(res => res.json())
+            .then(data => {
+                tbody.innerHTML = '';
+
+                const tempDiv = document.createElement('tbody');
+                tempDiv.innerHTML = data.rows || '';
+
+                const rows = tempDiv.querySelectorAll('tr');
+                if (rows.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="6" class="text-center text-danger py-4">No products found in this group.</td></tr>`;
+                    return;
+                }
+
+                rows.forEach(tr => {
+                    const id = tr.getAttribute('data-id');
+                    if (!id) return;
+
+                    const nameEl = tr.querySelector('.edit-name-val');
+                    const categoryEl = tr.querySelector('.edit-cat-val');
+                    const finishEl = tr.querySelector('.edit-finish-val');
+                    const rateStr = tr.querySelector('.raw-rate')?.textContent || '0';
+                    const discountEl = tr.querySelector('.edit-disc-val');
+                    const statusEl = tr.querySelector('.edit-status-val');
+
+                    const name = nameEl ? nameEl.textContent.trim() : '';
+                    const category = categoryEl ? categoryEl.textContent.trim().toLowerCase() : 'room';
+                    const finish = finishEl ? finishEl.textContent.trim() : '';
+                    const rate = parseFloat(rateStr.replace(/,/g, '')) || 0;
+                    const discountStr = discountEl ? discountEl.textContent.trim().replace('%', '') : '0';
+                    const discount = parseFloat(discountStr) || 0;
+                    const status = statusEl ? statusEl.textContent.trim().toLowerCase() : 'inactive';
+
+                    appendBulkEditRow(tbody, id, name, category, finish, rate, discount, status);
+                });
+            })
+            .catch(err => {
+                tbody.innerHTML = `<tr><td colspan="6" class="text-center text-danger py-4">Failed to load products.</td></tr>`;
+            });
+    }
+
+    function submitBulkEdit() {
+        const rows = document.querySelectorAll('#bulkEditTbody tr');
+        if (rows.length === 0) return;
+
+        const products = [];
+        let isValid = true;
+
+        rows.forEach(tr => {
+            const id = tr.getAttribute('data-edit-id');
+            const name = tr.querySelector('.edit-name').value.trim();
+            const category = tr.querySelector('.edit-category').value;
+            const finish = tr.querySelector('.edit-finish').value.trim();
+            const rate = parseFloat(tr.querySelector('.edit-rate').value);
+            const discount = parseFloat(tr.querySelector('.edit-discount').value) || 0;
+            const status = tr.querySelector('.edit-status').value;
+
+            if (!name || isNaN(rate)) {
+                isValid = false;
+                tr.classList.add('table-danger');
+            } else {
+                tr.classList.remove('table-danger');
+                products.push({ id, name, category, finish, rate, discount, status });
+            }
+        });
+
+        if (!isValid) {
+            alert('Please fill out all required fields (Name and Rate) correctly.');
+            return;
+        }
+
+        const btn = document.getElementById('bulkEditSubmitBtn');
+        const originalText = btn.innerHTML;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Saving...';
+        btn.disabled = true;
+
+        fetch(BASE + '/api/products/bulk-edit', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: `products=${encodeURIComponent(JSON.stringify(products))}`
+        })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    alert(`Successfully updated ${data.count} products!`);
+                    window.location.reload();
+                } else {
+                    alert('Error: ' + (data.message || 'Operation failed'));
+                    btn.innerHTML = originalText;
+                    btn.disabled = false;
+                }
+            })
+            .catch(err => {
+                alert('An error occurred while saving.');
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+            });
     }
 
     function bulkAction(status) {
-        const checked = document.querySelectorAll('.product-check:checked');
-        const ids = Array.from(checked).map(cb => cb.value);
-        if (ids.length === 0) return;
+        if (selectedProductsMap.size === 0) return;
+        const ids = Array.from(selectedProductsMap.keys());
 
         const label = status === 'active' ? 'activate' : 'deactivate';
         if (!confirm(`Are you sure you want to ${label} ${ids.length} product(s)?`)) return;
@@ -1869,15 +2355,22 @@ include __DIR__ . '/../../components/breadcrumb.php';
                                     </div>
                                     <div class="log-desc">${log.action_description}</div>
                                     ${log.diff && log.diff.length > 0 ? `
-                                        <div class="log-diff">
-                                            ${log.diff.map(d => `
-                                                <div class="log-diff-item">
-                                                    <span class="log-diff-label">${d.field}:</span>
-                                                    <span class="log-diff-old">${d.old || 'none'}</span>
-                                                    <i class="bi bi-arrow-right text-muted mx-1"></i>
-                                                    <span class="log-diff-new">${d.new || 'none'}</span>
-                                                </div>
-                                            `).join('')}
+                                        <div class="mt-2 text-start">
+                                            <button class="btn btn-link p-0 text-decoration-none" style="font-size: 0.8rem; font-weight: 500;" data-bs-toggle="collapse" data-bs-target="#diff-${log.id}" aria-expanded="false">
+                                                <i class="bi bi-chevron-down me-1"></i>View Changes
+                                            </button>
+                                        </div>
+                                        <div class="collapse" id="diff-${log.id}">
+                                            <div class="log-diff mt-2 p-2 rounded" style="background: rgba(0,0,0,0.02); border: 1px solid #e2e8f0; font-size: 0.8rem;">
+                                                ${log.diff.map(d => `
+                                                    <div class="log-diff-item d-flex align-items-center mb-1">
+                                                        <span class="log-diff-label fw-semibold" style="width: 80px;">${d.field}:</span>
+                                                        <span class="log-diff-old text-decoration-line-through text-muted ms-2">${d.old || 'none'}</span>
+                                                        <i class="bi bi-arrow-right text-muted mx-2"></i>
+                                                        <span class="log-diff-new text-success fw-medium">${d.new || 'none'}</span>
+                                                    </div>
+                                                `).join('')}
+                                            </div>
                                         </div>
                                     ` : ''}
                                 </div>

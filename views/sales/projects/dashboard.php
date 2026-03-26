@@ -16,39 +16,62 @@ $filters = $filters ?? [];
 ?>
 
 <div class="analytics-dashboard">
-    <!-- Enhanced Header with Gradient -->
-    <div class="dashboard-header">
-        <div class="container-fluid">
-            <div class="row align-items-center py-4">
-                <div class="col-md-6">
-                    <a href="<?= BASE_PATH ?>/dashboard" class="text-white text-decoration-none d-inline-flex align-items-center mb-2">
-                        <i class="bi bi-arrow-left me-2"></i> Back to Dashboard
+    <!-- Enhanced Header with Modern Gradient -->
+    <div class="dashboard-header position-relative overflow-hidden">
+        <!-- Background Decorations -->
+        <div class="bg-decoration-1"></div>
+        <div class="bg-decoration-2"></div>
+
+        <div class="container-fluid position-relative z-1">
+            <div class="row align-items-center py-5">
+                <div class="col-md-7">
+                    <a href="<?= BASE_PATH ?>/dashboard"
+                        class="text-white-50 text-decoration-none d-inline-flex align-items-center mb-3 hover-opacity">
+                        <i class="bi bi-arrow-left-circle me-2 fs-5"></i> Back to Dashboard
                     </a>
-                    <h2 class="fw-bold text-white mb-1">Project Analytics</h2>
-                    <p class="text-white-50 mb-0">Comprehensive insights and performance metrics</p>
-                    <a href="<?= BASE_PATH ?>/dashboard/designer-analytics" class="btn btn-sm btn-outline-light mt-3 rounded-pill px-3">
-                        <i class="bi bi-person-badge me-2"></i> View Designer Analytics
-                    </a>
-                </div> 
-                <div class="col-md-6">
-                    <form action="" method="GET" class="d-flex justify-content-end gap-2 flex-wrap">
-                        <select name="city" class="form-select form-select-sm filter-select" onchange="this.form.submit()">
-                            <option value="">All Cities</option>
-                            <?php foreach ($cities as $city): ?>
-                                <option value="<?= $city['id'] ?>" <?= ($filters['city'] ?? '') == $city['id'] ? 'selected' : '' ?>>
-                                    <?= htmlspecialchars($city['name']) ?>
-                                </option>
-                            <?php endforeach; ?>
-                        </select>
-                        <select name="branch" class="form-select form-select-sm filter-select" onchange="this.form.submit()">
-                            <option value="">All Branches</option>
-                            <?php foreach ($branches as $branch): ?>
-                                <option value="<?= $branch['id'] ?>" <?= ($filters['branch'] ?? '') == $branch['id'] ? 'selected' : '' ?>>
-                                    <?= htmlspecialchars($branch['branch_name']) ?>
-                                </option>
-                            <?php endforeach; ?>
-                        </select>
-                    </form>
+                    <h1 class="fw-bold text-white mb-2 display-6" style="letter-spacing: -1.5px;">Project Analytics</h1>
+                    <p class="text-white-50 mb-0 fs-5 opacity-75">Visualizing performance, trends, and growth metrics
+                    </p>
+                    <div class="d-flex gap-3 mt-4">
+                        <a href="<?= BASE_PATH ?>/dashboard/designer-analytics"
+                            class="btn btn-glass rounded-pill px-4 py-2">
+                            <i class="bi bi-person-badge me-2"></i> Designer Performance
+                        </a>
+                        <button class="btn btn-glass rounded-pill px-4 py-2" onclick="window.print()">
+                            <i class="bi bi-printer me-2"></i> Export Report
+                        </button>
+                    </div>
+                </div>
+                <div class="col-md-5 mt-4 mt-md-0">
+                    <div class="glass-panel p-4 float-md-end" style="min-width: 320px;">
+                        <h6 class="text-white-50 fw-bold mb-3 text-uppercase small tracking-widest">Global Filters</h6>
+                        <form action="" method="GET" class="d-flex flex-column gap-3">
+                            <div class="filter-group">
+                                <label class="text-white-50 small mb-1 ms-2">Select City</label>
+                                <select name="city" class="form-select filter-select-modern"
+                                    onchange="this.form.submit()">
+                                    <option value="">All Cities</option>
+                                    <?php foreach ($cities as $city): ?>
+                                        <option value="<?= $city['id'] ?>" <?= ($filters['city'] ?? '') == $city['id'] ? 'selected' : '' ?>>
+                                            <?= htmlspecialchars($city['name']) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="filter-group">
+                                <label class="text-white-50 small mb-1 ms-2">Select Branch</label>
+                                <select name="branch" class="form-select filter-select-modern"
+                                    onchange="this.form.submit()">
+                                    <option value="">All Branches</option>
+                                    <?php foreach ($branches as $branch): ?>
+                                        <option value="<?= $branch['id'] ?>" <?= ($filters['branch'] ?? '') == $branch['id'] ? 'selected' : '' ?>>
+                                            <?= htmlspecialchars($branch['branch_name']) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                        </form>
+                    </div>
                 </div>
             </div>
         </div>
@@ -86,7 +109,8 @@ $filters = $filters ?? [];
                             <h6 class="kpi-label">Pipeline Value</h6>
                             <h2 class="kpi-value">₹<?= number_format(($kpi['total_value'] ?? 0) / 100000, 1) ?>L</h2>
                             <div class="kpi-meta">
-                                <span class="text-muted small">Avg: ₹<?= number_format($avgProjectValue / 100000, 1) ?>L</span>
+                                <span class="text-muted small">Avg:
+                                    ₹<?= number_format($avgProjectValue / 100000, 1) ?>L</span>
                             </div>
                         </div>
                     </div>
@@ -212,10 +236,12 @@ $filters = $filters ?? [];
                                                 </td>
                                                 <td class="fw-medium"><?= htmlspecialchars($designer['designer_name']) ?></td>
                                                 <td class="text-center">
-                                                    <span class="badge bg-primary-subtle text-primary"><?= $designer['project_count'] ?></span>
+                                                    <span
+                                                        class="badge bg-primary-subtle text-primary"><?= $designer['project_count'] ?></span>
                                                 </td>
                                                 <td class="text-end pe-3">
-                                                    <span class="fw-bold text-success">₹<?= number_format($designer['total_revenue'] / 100000, 2) ?>L</span>
+                                                    <span
+                                                        class="fw-bold text-success">₹<?= number_format($designer['total_revenue'] / 100000, 2) ?>L</span>
                                                 </td>
                                             </tr>
                                         <?php endforeach; ?>
@@ -275,7 +301,8 @@ $filters = $filters ?? [];
                                                 </td>
                                                 <td class="fw-medium"><?= htmlspecialchars($branch['name']) ?></td>
                                                 <td class="text-end pe-3">
-                                                    <span class="fw-bold text-success">₹<?= number_format($branch['revenue'] / 100000, 2) ?>L</span>
+                                                    <span
+                                                        class="fw-bold text-success">₹<?= number_format($branch['revenue'] / 100000, 2) ?>L</span>
                                                 </td>
                                             </tr>
                                         <?php endforeach; ?>
@@ -546,202 +573,214 @@ $filters = $filters ?? [];
 <style>
     /* Dashboard Header */
     .dashboard-header {
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
         margin: -24px -24px 24px -24px;
+        padding-bottom: 40px;
     }
 
-    /* Filter Selects */
-    .filter-select {
-        background: rgba(255, 255, 255, 0.2);
-        border: 1px solid rgba(255, 255, 255, 0.3);
-        color: white;
+    .bg-decoration-1 {
+        position: absolute;
+        top: -100px;
+        right: -100px;
+        width: 400px;
+        height: 400px;
+        background: radial-gradient(circle, rgba(99, 102, 241, 0.15) 0%, transparent 70%);
+        border-radius: 50%;
+    }
+
+    .bg-decoration-2 {
+        position: absolute;
+        bottom: -50px;
+        left: -50px;
+        width: 300px;
+        height: 300px;
+        background: radial-gradient(circle, rgba(139, 92, 246, 0.1) 0%, transparent 70%);
+        border-radius: 50%;
+    }
+
+    /* Modern Glass UI Components */
+    .glass-panel {
+        background: rgba(255, 255, 255, 0.05);
+        backdrop-filter: blur(12px);
+        border: 1px solid rgba(255, 255, 255, 0.1);
         border-radius: 20px;
-        padding: 6px 16px;
-        min-width: 150px;
     }
 
-    .filter-select option {
-        color: #333;
+    .btn-glass {
+        background: rgba(255, 255, 255, 0.1);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        color: white !important;
+        transition: all 0.3s ease;
     }
 
-    .filter-select:focus {
-        background: rgba(255, 255, 255, 0.3);
-        border-color: rgba(255, 255, 255, 0.5);
+    .btn-glass:hover {
+        background: rgba(255, 255, 255, 0.2);
+        border-color: rgba(255, 255, 255, 0.4);
+        transform: translateY(-2px);
+    }
+
+    .filter-select-modern {
+        background: rgba(255, 255, 255, 0.1);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        color: white !important;
+        border-radius: 12px;
+        padding: 10px 15px;
+    }
+
+    .filter-select-modern option {
+        background: #1e293b;
         color: white;
-        box-shadow: 0 0 0 0.2rem rgba(255, 255, 255, 0.25);
     }
 
     /* Enhanced KPI Cards */
     .kpi-card {
         background: white;
-        border-radius: 16px;
-        padding: 24px;
+        border-radius: 24px;
+        padding: 28px;
         position: relative;
         overflow: hidden;
-        transition: all 0.3s ease;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+        transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.05);
         display: flex;
         align-items: center;
-        gap: 20px;
+        gap: 25px;
         height: 100%;
+        border: 1px solid #f1f5f9;
     }
 
     .kpi-card:hover {
-        transform: translateY(-4px);
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
-    }
-
-    .kpi-card::before {
-        content: '';
-        position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        height: 4px;
-    }
-
-    .kpi-primary::before {
-        background: linear-gradient(90deg, #3B82F6, #60A5FA);
-    }
-
-    .kpi-success::before {
-        background: linear-gradient(90deg, #10B981, #34D399);
-    }
-
-    .kpi-info::before {
-        background: linear-gradient(90deg, #06B6D4, #22D3EE);
-    }
-
-    .kpi-warning::before {
-        background: linear-gradient(90deg, #F59E0B, #FBBF24);
+        transform: translateY(-8px);
+        box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.1);
+        border-color: #e2e8f0;
     }
 
     .kpi-icon {
-        width: 64px;
-        height: 64px;
-        border-radius: 12px;
+        width: 72px;
+        height: 72px;
+        border-radius: 20px;
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 28px;
+        font-size: 32px;
         flex-shrink: 0;
+        box-shadow: 0 10px 20px -5px rgba(0, 0, 0, 0.1);
     }
 
     .kpi-primary .kpi-icon {
-        background: linear-gradient(135deg, #3B82F6, #60A5FA);
+        background: linear-gradient(135deg, #4f46e5, #7c3aed);
         color: white;
     }
 
     .kpi-success .kpi-icon {
-        background: linear-gradient(135deg, #10B981, #34D399);
+        background: linear-gradient(135deg, #059669, #10b981);
         color: white;
     }
 
     .kpi-info .kpi-icon {
-        background: linear-gradient(135deg, #06B6D4, #22D3EE);
+        background: linear-gradient(135deg, #0284c7, #3b82f6);
         color: white;
     }
 
     .kpi-warning .kpi-icon {
-        background: linear-gradient(135deg, #F59E0B, #FBBF24);
+        background: linear-gradient(135deg, #d97706, #f59e0b);
         color: white;
     }
 
-    .kpi-content {
-        flex: 1;
-    }
-
     .kpi-label {
-        font-size: 13px;
-        font-weight: 600;
-        color: #6B7280;
+        font-size: 14px;
+        font-weight: 700;
+        color: #64748b;
         text-transform: uppercase;
-        letter-spacing: 0.5px;
-        margin-bottom: 8px;
+        letter-spacing: 1px;
+        margin-bottom: 6px;
     }
 
     .kpi-value {
-        font-size: 32px;
-        font-weight: 700;
-        color: #111827;
-        margin-bottom: 8px;
+        font-size: 36px;
+        font-weight: 800;
+        color: #0f172a;
+        margin-bottom: 6px;
         line-height: 1;
-    }
-
-    .kpi-meta {
-        font-size: 13px;
+        letter-spacing: -1px;
     }
 
     /* Chart Cards */
     .chart-card {
         background: white;
-        border-radius: 16px;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+        border-radius: 24px;
+        box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.05);
         overflow: hidden;
         height: 100%;
+        border: 1px solid #f1f5f9;
     }
 
     .chart-header {
-        padding: 20px 24px;
-        border-bottom: 1px solid #F3F4F6;
+        padding: 24px 28px;
+        border-bottom: 1px solid #f1f5f9;
         display: flex;
         justify-content: space-between;
         align-items: center;
     }
 
     .chart-title {
-        font-size: 18px;
+        font-size: 20px;
         font-weight: 700;
-        color: #111827;
+        color: #0f172a;
         margin: 0;
-    }
-
-    .chart-body {
-        padding: 24px;
+        letter-spacing: -0.5px;
     }
 
     /* Rank Badges */
     .rank-badge {
-        width: 28px;
-        height: 28px;
-        border-radius: 50%;
+        width: 32px;
+        height: 32px;
+        border-radius: 10px;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        font-weight: 700;
-        font-size: 12px;
+        font-weight: 800;
+        font-size: 14px;
     }
 
     .rank-1 {
-        background: linear-gradient(135deg, #FBBF24, #F59E0B);
-        color: white;
+        background: #fef3c7;
+        color: #d97706;
     }
 
     .rank-2 {
-        background: linear-gradient(135deg, #D1D5DB, #9CA3AF);
-        color: white;
+        background: #f1f5f9;
+        color: #475569;
     }
 
     .rank-3 {
-        background: linear-gradient(135deg, #F97316, #EA580C);
-        color: white;
+        background: #fff7ed;
+        color: #ea580c;
     }
 
-    .rank-4,
-    .rank-5 {
-        background: #F3F4F6;
-        color: #6B7280;
+    .hover-opacity {
+        transition: opacity 0.2s;
     }
 
-    /* Responsive */
+    .hover-opacity:hover {
+        opacity: 0.8;
+    }
+
+    .tracking-widest {
+        letter-spacing: 2px;
+    }
+
+    .tracking-wider {
+        letter-spacing: 1px;
+    }
+
     @media (max-width: 768px) {
-        .kpi-card {
-            flex-direction: column;
+        .dashboard-header {
             text-align: center;
         }
 
-        .kpi-value {
-            font-size: 28px;
+        .glass-panel {
+            float: none !important;
+            margin-top: 20px;
         }
     }
 </style>

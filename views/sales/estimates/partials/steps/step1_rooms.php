@@ -1,15 +1,9 @@
 <!-- Step 1: Rooms -->
 <div class="form-step" id="step1">
     <div class="row mb-4">
-        <div class="col-md-4">
+        <div class="col-md-4 d-none">
             <label class="form-label fw-bold">Number of Floors</label>
-            <select class="form-select border-dark" id="no_of_floors" name="no_of_floors">
-                <?php for ($i = 1; $i <= 10; $i++): ?>
-                    <option value="<?= $i ?>" <?= (isset($estimate['no_of_floors']) && $estimate['no_of_floors'] == $i) ? 'selected' : '' ?>>
-                        <?= $i ?>
-                    </option>
-                <?php endfor; ?>
-            </select>
+            <input type="hidden" id="no_of_floors" name="no_of_floors" value="<?= $project['floors'] ?? 1 ?>">
         </div>
     </div>
 

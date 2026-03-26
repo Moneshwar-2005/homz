@@ -25,4 +25,11 @@ class NotificationController extends BaseController
         // Redirect to actual page
         $this->redirect($go);
     }
+
+    public function markAllRead()
+    {
+        AuthMiddleware::check();
+        $this->service->markAllRead($this->userId());
+        $this->redirect($_SERVER['HTTP_REFERER'] ?? '/dashboard');
+    }
 }

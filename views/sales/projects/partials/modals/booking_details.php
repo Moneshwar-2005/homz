@@ -17,8 +17,7 @@ ob_start(); ?>
         <select name="designer_id" id="book_designer" class="form-select" required>
             <option value="">Select Designer</option>
             <?php foreach ($designers as $emp):
-                $w = $emp['workload'];
-                $label = "{$emp['full_name']} ({$w['active']}A, {$w['hold']}H, {$w['booked']}B)";
+                $label = htmlspecialchars($emp['full_name']);
             ?>
                 <option value="<?= $emp['employee_id'] ?>" data-city-id="<?= $emp['city_id'] ?>" data-branch-id="<?= $emp['branch_id'] ?>"><?= $label ?></option>
             <?php endforeach; ?>
@@ -41,6 +40,28 @@ ob_start(); ?>
         <label class="form-label small fw-bold">Upload Payment Proof <span class="text-danger">*</span></label>
         <input type="file" name="payment_proof" id="book_payment_proof" class="form-control" accept="image/*,.pdf" required>
     </div>
+    
+    <div id="lead_details_section" class="col-md-12 border-top mt-3 pt-3" style="display: none;">
+        <h6 class="fs-6 fw-bold mb-3"><i class="bi bi-person-badge me-2 text-primary"></i>Lead Information</h6>
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label class="form-label small fw-bold">Lead ID <span class="text-danger">*</span></label>
+                <input type="text" name="lead_id" id="book_lead_id" class="form-control form-control-sm">
+            </div>
+            <div class="col-md-6">
+                <label class="form-label small fw-bold">Lead Source <span class="text-danger">*</span></label>
+                <select name="lead_source" id="book_lead_source" class="form-select form-select-sm">
+                    <option value="">Select Source</option>
+                    <option value="Ads">Ads</option>
+                    <option value="Reference">Reference</option>
+                    <option value="Walk-in">Walk-in</option>
+                    <option value="Social Media">Social Media</option>
+                    <option value="Website">Website</option>
+                    <option value="Other">Other</option>
+                </select>
+            </div>
+        </div>
+    </div>
 </div>
 <?php $modalBody = ob_get_clean(); ?>
 
@@ -57,6 +78,7 @@ ob_start(); ?>
 
         function bookProject(token) {
             const modalEl = document.getElementById('bookingDetailsModal');
+            document.body.appendChild(modalEl); // Fix for overlay issue
             const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
             document.getElementById('booking_project_token').value = token;
 
@@ -98,6 +120,8 @@ ob_start(); ?>
                     const eSelect = document.getElementById('book_estimate_id');
                     eSelect.innerHTML = '<option value="">Select Estimate</option>';
                     data.estimates.forEach(est => {
+                        if (['booked', 'hold'].includes(est.status.toLowerCase())) return;
+
                         const opt = document.createElement('option');
                         opt.value = est.id;
                         opt.textContent = `${est.quote_reference} - ${est.status.toUpperCase()} (${indianNumberFormat(est.total_amount || 0)})`;
@@ -107,6 +131,30 @@ ob_start(); ?>
                     // Set today as default booking date if empty
                     const today = new Date().toISOString().split('T')[0];
                     document.getElementById('book_date').value = data.project.booking_date || today;
+
+                    // 3. Lead Details logic
+                    const leadSection = document.getElementById('lead_details_section');
+                    const leadIdInput = document.getElementById('book_lead_id');
+                    const leadSourceSelect = document.getElementById('book_lead_source');
+
+                    let showLeadSection = false;
+                    if (!data.project.lead_id || data.project.lead_id.trim() === '') {
+                        leadIdInput.required = true;
+                        showLeadSection = true;
+                    } else {
+                        leadIdInput.value = data.project.lead_id;
+                        leadIdInput.required = false;
+                    }
+
+                    if (!data.project.lead_source || data.project.lead_source.trim() === '') {
+                        leadSourceSelect.required = true;
+                        showLeadSection = true;
+                    } else {
+                        leadSourceSelect.value = data.project.lead_source;
+                        leadSourceSelect.required = false;
+                    }
+
+                    leadSection.style.display = showLeadSection ? 'block' : 'none';
 
                     modal.show();
                 });

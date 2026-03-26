@@ -145,24 +145,40 @@
                                 <div class="d-flex flex-column gap-3">
                                     <div id="status_card" class="d-none"></div> <!-- Keep ID for JS compatibility -->
 
-                                    <?php if ($isContract): ?>
-                                        <div class="bg-warning-subtle p-3 rounded border border-warning">
+                                    <?php
+                                    $matchedLockType = null;
+                                    $stepNameFilter = $nextPendingStep['step_name'] ?? '';
+                                    if (stripos($stepNameFilter, 'Final Presentation 1 with Interim') !== false) {
+                                        $matchedLockType = 'Interim';
+                                    } elseif (stripos($stepNameFilter, 'Contract Draft') !== false) {
+                                        $matchedLockType = 'Contract Draft';
+                                    } elseif (stripos($stepNameFilter, 'Project Sign-off by Client') !== false) {
+                                        $matchedLockType = 'Contract';
+                                    }
+                                    
+                                    if ($matchedLockType): ?>
+                                        <div class="bg-primary bg-opacity-10 p-3 rounded border border-primary">
                                             <label class="small fw-bold text-dark mb-1"><i
-                                                    class="bi bi-file-earmark-lock-fill me-1"></i> Contract Finalization</label>
-                                            <p class="x-small text-muted mb-2">Select the final estimate to lock. This will become
-                                                the master contract.</p>
-                                            <select class="form-select form-select-sm border-warning" name="estimate_id" required>
-                                                <option value="">Select Final Estimate to Signoff</option>
+                                                    class="bi bi-file-earmark-lock-fill me-1 text-primary"></i> Lock <?= htmlspecialchars($matchedLockType) ?> Estimate Milestone <span class="text-danger">*</span></label>
+                                            <p class="x-small text-muted mb-2">Select the working estimate to lock securely as the <b><?= htmlspecialchars($matchedLockType) ?></b> milestone. This snapshot will be permanently preserved and a new draft created automatically.</p>
+                                            <input type="hidden" name="lock_estimate_type" id="lock_estimate_type" value="<?= htmlspecialchars($matchedLockType) ?>">
+                                            <select class="form-select form-select-sm border-primary" name="lock_estimate_id" id="lock_estimate_id" required onchange="document.getElementById('hidden_estimate_id').value = this.value;">
+                                                <option value="">Select Estimate to Lock</option>
                                                 <?php if (!empty($estimates)):
-                                                    foreach ($estimates as $est): ?>
-                                                        <option value="<?= $est['id'] ?>" <?= (!empty($est['is_current']) && empty($nextPendingStep['estimate_id'])) || ($nextPendingStep['estimate_id'] ?? '') == $est['id'] ? 'selected' : '' ?>>
-                                                            <?= $est['quote_reference'] ?> -
-                                                            ₹<?= number_format((float) $est['project_cost'], 0) ?>
-                                                            <?= !empty($est['is_current']) ? '(Current)' : '' ?>
-                                                        </option>
-                                                    <?php endforeach; endif; ?>
+                                                    foreach ($estimates as $est): 
+                                                        if (empty($est['is_locked']) && !in_array($est['status'], ['inactive', 'lost', 'snapshot'])): ?>
+                                                            <option value="<?= $est['id'] ?>" <?= (($nextPendingStep['estimate_id'] ?? '') == $est['id']) ? 'selected' : '' ?>>
+                                                                <?= htmlspecialchars($est['quote_reference']) ?> -
+                                                                ₹<?= number_format((float) $est['project_cost'], 0) ?>
+                                                            </option>
+                                                        <?php endif;
+                                                    endforeach; 
+                                                endif; ?>
                                             </select>
+                                            <input type="hidden" name="estimate_id" id="hidden_estimate_id" value="<?= htmlspecialchars($nextPendingStep['estimate_id'] ?? '') ?>">
                                         </div>
+                                    <?php else: ?>
+                                        <input type="hidden" name="estimate_id" id="hidden_estimate_id" value="<?= htmlspecialchars($nextPendingStep['estimate_id'] ?? '') ?>">
                                     <?php endif; ?>
 
                                     <?php if (!$hasPayment): ?>
@@ -426,6 +442,8 @@
                                             </div>
                                         </div>
                                     </div>
+
+
 
                                     <!-- Actions (Moved to Bottom) -->
                                     <div class="d-grid gap-2 mt-2">

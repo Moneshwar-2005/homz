@@ -97,7 +97,7 @@
 }
 
 .chat-bubble-right {
-    background: #007bff;
+    background: var(--brand-gradient, linear-gradient(135deg, #0ea5e9 0%, #4f46e5 100%));
     color: #fff;
     border-radius: 1rem;
     padding: 0.5rem 1rem;

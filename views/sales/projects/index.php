@@ -1,22 +1,36 @@
 <?php
 $breadcrumb = [
     'title' => 'Projects',
-    'items' => [['label' => 'Projects']],
-    'buttons' => [
-        [
-            'label' => 'View Requests',
-            'icon' => 'bi bi-bell-fill',
-            'link' => BASE_PATH . '/projects/requests',
-            'class' => 'btn-action'
-        ],
-        [
-            'label' => 'Add Project',
-            'icon' => 'bi bi-plus-lg',
-            'onclick' => 'addProject()',
-            'class' => 'btn-action btn-primary-action'
-        ]
-    ]
+    'items' => [
+        ['label' => 'Projects']
+    ],
+    'buttons' => []
 ];
+
+if (PermissionMiddleware::hasPage('special_requests')) {
+    $breadcrumb['buttons'][] = [
+        'label' => 'View Requests',
+        'icon' => 'bi bi-bell-fill',
+        'link' => BASE_PATH . '/projects/requests',
+        'class' => 'btn-action'
+    ];
+}
+
+$breadcrumb['buttons'][] = [
+    'label' => 'Export to Excel',
+    'icon' => 'bi bi-file-earmark-excel',
+    'onclick' => 'exportToExcel()',
+    'class' => 'btn-action btn-outline-success ms-2'
+];
+
+if (PermissionMiddleware::hasAction('create_project')) {
+    $breadcrumb['buttons'][] = [
+        'label' => 'Add Project',
+        'icon' => 'bi bi-plus-lg',
+        'onclick' => 'addProject()',
+        'class' => 'btn-action btn-primary-action'
+    ];
+}
 include __DIR__ . '/../../components/breadcrumb.php';
 ?>
 
@@ -49,6 +63,7 @@ $tableConfig = [
         'contact_no' => ['label' => 'Contact', 'visible' => true, 'sortable' => false],
         'branch_name' => ['label' => 'Branch', 'visible' => true, 'sortable' => true],
         'city_name' => ['label' => 'City', 'visible' => true, 'sortable' => true],
+        'team_summary' => ['label' => 'Team', 'visible' => true, 'sortable' => false],
         'status' => ['label' => 'Status', 'visible' => true, 'sortable' => true]
     ],
 
@@ -103,23 +118,41 @@ $tableConfig = [
         ],
         [
             'key' => 'qc_team_member_id',
-            'label' => 'QC Lead',
+            'label' => 'QC Team',
             'options' => array_map(fn($e) => [
                 'value' => $e['employee_id'],
-                'label' => $e['full_name']
-            ], $data['qc_leads'])
+                'label' => $e['full_name'],
+                'dataset' => ['city-id' => $e['city_id'], 'branch-id' => $e['branch_id']]
+            ], $data['qc_team'])
+        ],
+        [
+            'key' => 'created_month',
+            'label' => 'Created Month',
+            'options' => array_map(fn($i) => [
+                'value' => date('Y-m', strtotime("-$i months")),
+                'label' => date('M Y', strtotime("-$i months"))
+            ], range(0, 12))
+        ],
+        [
+            'key' => 'booking_month',
+            'label' => 'Booking Month',
+            'options' => array_map(fn($i) => [
+                'value' => date('Y-m', strtotime("-$i months")),
+                'label' => date('M Y', strtotime("-$i months"))
+            ], range(0, 12))
         ]
     ],
 
     'initialFilters' => [
         'tab' => 'registered'
     ],
-
+    'hideFilters' => !in_array($_SESSION['user_role'] ?? '', ['admin', 'superadmin']),
+    'excludedTags' => ['tab'],
     'endpoint' => BASE_PATH . '/api/estimates'
 ];
 
 include __DIR__ . '/../../components/advanced-table.php';
-include __DIR__ . '/partials/modals/assign_team.php';
+include_once __DIR__ . '/partials/modals/assign_team.php';
 include __DIR__ . '/partials/modals/change_status.php';
 include __DIR__ . '/partials/modals/booking_details.php';
 
@@ -144,7 +177,7 @@ include __DIR__ . '/partials/modals/booking_details.php';
             const allBranches = Array.from(branchFilter.options);
             const allRMs = rmFilter ? Array.from(rmFilter.options) : [];
             const allDesigners = designerFilter ? Array.from(designerFilter.options) : [];
-            const allQCs = qcFilter ? Array.from(qcFilter.options) : [];
+            const allQC = qcFilter ? Array.from(qcFilter.options) : [];
 
             function filterStaff() {
                 const cityId = cityFilter.value;
@@ -162,7 +195,7 @@ include __DIR__ . '/partials/modals/booking_details.php';
                 },
                 {
                     el: qcFilter,
-                    all: allQCs,
+                    all: allQC,
                     key: 'qc_team_member_id'
                 }
                 ];
@@ -206,224 +239,226 @@ include __DIR__ . '/partials/modals/booking_details.php';
 
             branchFilter.addEventListener('change', filterStaff);
         }
+
+        window.clearFilters = function() {
+            erpTable.clearFilters('salesTable');
+            if (cityFilter) cityFilter.value = '';
+            if (branchFilter) branchFilter.value = '';
+            if (typeof filterStaff === 'function') filterStaff();
+        };
+
+        // Handle direct action from dashboard (Auto-open Create Project)
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.get('action') === 'create') {
+            if (typeof addProject === 'function') {
+                setTimeout(() => {
+                    addProject();
+                    // Clean up URL without refreshing
+                    const newUrl = window.location.pathname;
+                    window.history.replaceState({}, document.title, newUrl);
+                }, 500); // Slight delay to ensure DOM is ready
+            }
+        }
     });
 </script>
 
 <style>
-    /* Premium Nav Pills Style to match dashboard */
+    /* Premium Nav Pills Style */
     .nav-pills .nav-link {
         color: #6c757d;
+        font-size: 0.9rem;
         font-weight: 500;
-        border-radius: 8px;
-        transition: all 0.2s ease;
+        border-radius: 12px;
+        padding: 10px 24px;
+        transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        border: 1px solid transparent;
     }
 
     .nav-pills .nav-link:hover {
-        background-color: #f8f9fa;
-        color: #212529;
+        background-color: #f1f5f9;
+        color: #1e293b;
     }
 
     .nav-pills .nav-link.active {
-        background-color: #eef2ff;
-        color: #4154f1;
-        font-weight: 600;
+        background-color: #fff;
+        color: #4361ee;
+        font-weight: 700;
+        border-color: #e2e8f0;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
     }
 
-    /* Project Reference Pill */
+    /* Table Redesign Styles */
+    #salesTable tbody tr {
+        transition: background-color 0.2s ease, box-shadow 0.2s ease;
+        border-bottom: 1px solid #f1f5f9;
+        /* Force position relative to allow z-index layering */
+        position: relative;
+    }
+
+    #salesTable tbody tr:hover {
+        background-color: #f8fafc !important;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.02);
+        z-index: 10;
+        /* slight bump on hover */
+    }
+
+    /* Magic CSS: If any dropdown inside this row is open, send this entire row to the absolute top of the screen stacking context so NO row underneath can intercept the hover! */
+    #salesTable tbody tr:has(.dropdown-menu.show) {
+        z-index: 1050 !important;
+    }
+
     .project-ref-pill {
-        background-color: #f3f6f9;
-        color: #495057;
+        background-color: #f1f5f9;
+        color: #475569;
         font-weight: 600;
-        font-size: 0.75rem;
+        font-size: 0.7rem;
         padding: 4px 10px;
-        border-radius: 6px;
-        display: inline-block;
-        border: 1px solid #e9ecef;
+        border-radius: 8px;
+        letter-spacing: 0.025em;
+        border: 1px solid #e2e8f0;
+    }
+
+    .customer-avatar {
+        width: 40px;
+        height: 40px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+        font-size: 0.85rem;
+        letter-spacing: -0.02em;
+    }
+
+    .x-small {
+        font-size: 0.75rem;
+    }
+
+    /* Team Summary Styles */
+    .team-badges-container {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+        max-width: 250px;
+    }
+
+    .role-badge {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        color: #475569;
+        padding: 2px 10px;
+        border-radius: 20px;
+        font-size: 0.7rem;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    .role-badge small {
+        color: #94a3b8;
+        font-size: 0.65rem;
+        margin-left: 4px;
+        font-weight: 400;
+    }
+
+    /* Status Pill Styles */
+    .status-pill {
+        display: inline-flex;
+        align-items: center;
+        padding: 5px 12px;
+        border-radius: 20px;
+        font-size: 0.75rem;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+    }
+
+    .status-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        margin-right: 8px;
+    }
+
+    .status-active {
+        background: #dcfce7;
+        color: #166534;
+    }
+
+    .status-active .status-dot {
+        background: #22c55e;
+        box-shadow: 0 0 8px #22c55e;
+    }
+
+    .status-booked {
+        background: #dbeafe;
+        color: #1e40af;
+    }
+
+    .status-booked .status-dot {
+        background: #3b82f6;
+        box-shadow: 0 0 8px #3b82f6;
+    }
+
+    .status-hold {
+        background: #fef3c7;
+        color: #92400e;
+    }
+
+    .status-hold .status-dot {
+        background: #f59e0b;
+        box-shadow: 0 0 8px #f59e0b;
+    }
+
+    .status-inactive {
+        background: #f1f5f9;
+        color: #475569;
+    }
+
+    .status-inactive .status-dot {
+        background: #94a3b8;
+    }
+
+    /* Action Buttons */
+    .btn-icon-light {
+        width: 34px;
+        height: 34px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 10px;
+        border: none;
+        background: transparent;
+        color: #94a3b8;
+        transition: all 0.2s ease;
+    }
+
+    .btn-icon-light:hover {
+        background: #f1f5f9;
+        color: #1e293b;
+    }
+
+    /* Custom Dropdown for Actions */
+    .dropdown-item {
+        font-size: 0.85rem;
+        font-weight: 500;
+        color: #475569;
+        transition: all 0.2s ease;
+    }
+
+    .dropdown-item:hover {
+        background-color: #f8fafc;
+        color: #1e293b;
+        transform: translateX(4px);
     }
 </style>
 
-<!-- Project Offcanvas -->
-<div class="offcanvas offcanvas-end" tabindex="-1" id="projectOffcanvas" aria-labelledby="projectOffcanvasLabel"
-    style="width: 500px;">
-    <div class="offcanvas-header border-bottom">
-        <h5 id="projectOffcanvasLabel">Project Details</h5>
-        <button type="button" class="btn-close text-reset" data-bs-dismiss="offcanvas" aria-label="Close"></button>
-    </div>
-    <div class="offcanvas-body">
-        <form id="projectForm">
-            <input type="hidden" name="id" id="proj_id">
-            <div class="row g-3">
-                <div class="col-md-12">
-                    <label class="form-label">Client Name <span class="text-danger">*</span></label>
-                    <input type="text" name="name" id="proj_name" class="form-control" required>
-                </div>
-                <div class="col-md-12">
-                    <label class="form-label">Email</label>
-                    <input type="email" name="email" id="proj_email" class="form-control">
-                </div>
-                <div class="col-md-6">
-                    <label class="form-label">Contact No <span class="text-danger">*</span></label>
-                    <input type="text" name="contact_no" id="proj_contact" class="form-control" required maxlength="10"
-                        minlength="10" pattern="[0-9]{10}" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
-                </div>
-                <div class="col-md-6">
-                    <label class="form-label">Alternate No</label>
-                    <input type="text" name="alternate_no" id="proj_alternate" class="form-control" maxlength="10"
-                        minlength="10" pattern="[0-9]{10}" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
-                </div>
-                <div class="col-md-12">
-                    <label class="form-label">Present Address</label>
-                    <textarea name="present_address" id="proj_present_address" class="form-control" rows="2"></textarea>
-                </div>
-                <div class="col-md-12">
-                    <label class="form-label">Project Name</label>
-                    <input type="text" name="project_name" id="proj_project_name" class="form-control">
-                </div>
-                <div class="col-md-12">
-                    <label class="form-label">Project Address</label>
-                    <textarea name="project_address" id="proj_address" class="form-control" rows="2"></textarea>
-                </div>
-                <div class="col-md-6">
-                    <label class="form-label">City</label>
-                    <select name="city" id="proj_city" class="form-select">
-                        <option value="">Select City</option>
-                        <?php foreach ($data['cities'] as $c): ?>
-                            <option value="<?= $c['id'] ?>"><?= $c['name'] ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-                <div class="col-md-6">
-                    <label class="form-label">Branch</label>
-                    <select name="branch_id" id="proj_branch" class="form-select">
-                        <option value="">Select Branch</option>
-                        <?php foreach ($data['branches'] as $b): ?>
-                            <option value="<?= $b['id'] ?>"><?= $b['branch_name'] ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-                <div class="col-md-6">
-                    <label class="form-label">PAN Number</label>
-                    <input type="text" name="pan_number" id="proj_pan" class="form-control">
-                </div>
-                <div class="col-md-6">
-                    <label class="form-label">GST Percentage</label>
-                    <input type="number" step="0.01" name="gst_percentage" id="proj_gst" class="form-control">
-                </div>
-
-                <div class="col-md-6">
-                    <label class="form-label">House Type</label>
-                    <select name="house_type" id="proj_house_type" class="form-select">
-                        <option value="flat">Flat</option>
-                        <option value="villa">Villa</option>
-                        <option value="independent house">Independent House</option>
-                    </select>
-                </div>
-                <div class="col-md-6">
-                    <label class="form-label">Flat No</label>
-                    <input type="text" name="flat_no" id="proj_flat_no" class="form-control">
-                </div>
-                <div class="col-md-6">
-                    <label class="form-label">BHK Type</label>
-                    <input type="text" name="bhk_type" id="proj_bhk" class="form-control">
-                </div>
-                <div class="col-md-6">
-                    <label class="form-label">Floors</label>
-                    <input type="number" name="floors" id="proj_floors" class="form-control">
-                </div>
-                <div class="col-md-6">
-                    <label class="form-label">Lead ID</label>
-                    <input type="text" name="lead_id" id="proj_lead_id" class="form-control">
-                </div>
-                <div class="col-md-6">
-                    <label class="form-label">Lead Source</label>
-                    <input type="text" name="lead_source" id="proj_lead_source" class="form-control"
-                        list="sourceOptions">
-                    <datalist id="sourceOptions">
-                        <option value="Ads">
-                        <option value="Reference">
-                        <option value="Walk-in">
-                        <option value="Social Media">
-                        <option value="Website">
-                    </datalist>
-                </div>
-
-
-                <div class="mt-4 border-top pt-3 d-grid">
-                    <button type="submit" class="btn btn-dark">Save Project</button>
-                </div>
-        </form>
-    </div>
-</div>
+<?php include __DIR__ . '/partials/modals/edit_project.php'; ?>
 
 <script>
-    const projectForm = document.getElementById('projectForm');
-
-    function addProject() {
-        projectForm.reset();
-        document.getElementById('proj_id').value = '';
-        document.getElementById('projectOffcanvasLabel').innerText = 'Add New Project';
-
-        const offcanvasElement = document.getElementById('projectOffcanvas');
-        const bsOffcanvas = bootstrap.Offcanvas.getOrCreateInstance(offcanvasElement);
-        bsOffcanvas.show();
+    function exportToExcel() {
+        const filters = erpTable.getFilters('salesTable');
+        const search = erpTable.getSearch('salesTable');
+        const queryParams = new URLSearchParams({ ...filters, search }).toString();
+        window.location.href = window.BASE_PATH + '/api/project/export?' + queryParams;
     }
-
-    function editProject(token) {
-        fetch('<?= BASE_PATH ?>/api/project/get?token=' + token)
-            .then(r => r.json())
-            .then(data => {
-                document.getElementById('proj_id').value = data.id;
-                document.getElementById('proj_name').value = data.name;
-                document.getElementById('proj_email').value = data.email;
-                document.getElementById('proj_contact').value = data.contact_no;
-                document.getElementById('proj_alternate').value = data.alternate_no;
-                document.getElementById('proj_project_name').value = data.project_name;
-                document.getElementById('proj_address').value = data.project_address;
-                document.getElementById('proj_city').value = data.city;
-                document.getElementById('proj_branch').value = data.branch_id;
-                document.getElementById('proj_house_type').value = data.house_type;
-                document.getElementById('proj_bhk').value = data.bhk_type;
-
-                // New fields
-                document.getElementById('proj_pan').value = data.pan_number || '';
-                document.getElementById('proj_flat_no').value = data.flat_no || '';
-                document.getElementById('proj_floors').value = data.floors || '';
-                document.getElementById('proj_gst').value = data.gst_percentage || '';
-                document.getElementById('proj_present_address').value = data.present_address || '';
-                document.getElementById('proj_lead_id').value = data.lead_id || '';
-                document.getElementById('proj_lead_source').value = data.lead_source || '';
-
-                document.getElementById('projectOffcanvasLabel').innerText = 'Edit Project';
-
-                const offcanvasElement = document.getElementById('projectOffcanvas');
-                const bsOffcanvas = bootstrap.Offcanvas.getOrCreateInstance(offcanvasElement);
-                bsOffcanvas.show();
-            });
-    }
-
-    projectForm.onsubmit = function (e) {
-        e.preventDefault();
-        const formData = new FormData(this);
-        fetch('<?= BASE_PATH ?>/api/project/save', {
-            method: 'POST',
-            body: formData
-        })
-            .then(r => r.json())
-            .then(res => {
-                if (res.success) {
-                    const offcanvasElement = document.getElementById('projectOffcanvas');
-                    const bsOffcanvas = bootstrap.Offcanvas.getInstance(offcanvasElement);
-                    if (bsOffcanvas) bsOffcanvas.hide();
-
-                    // Redirect to view page
-                    if (res.token) {
-                        window.location.href = '<?= BASE_PATH ?>/projects/view/' + res.token;
-                    } else {
-                        erpTable.load('salesTable');
-                    }
-                } else {
-                    alert('Error saving project');
-                }
-            });
-    }
+</script>
 </script>

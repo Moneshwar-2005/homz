@@ -12,6 +12,7 @@ class SuperAdminPermissionController extends BaseController
     public function index()
     {
         AuthMiddleware::check();
+        PermissionMiddleware::page('assign_permissions');
         $_SESSION['active_module'] = 'superadmin';
 
         $this->render('superadmin/assign_permissions', [
@@ -30,6 +31,7 @@ class SuperAdminPermissionController extends BaseController
     public function store()
     {
         AuthMiddleware::check();
+        PermissionMiddleware::page('assign_permissions');
         $this->service->update($this->request());
         $this->redirect('/superadmin/assign-permissions');
     }

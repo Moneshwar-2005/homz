@@ -1,0 +1,57 @@
+{
+    "name": "Homzinterio ERP",
+    "short_name": "HZ ERP",
+    "description": "Premium Interior Design Management System by Homzinterio",
+    "start_url": "/ERP_V2/",
+    "scope": "/ERP_V2/",
+    "display": "standalone",
+    "orientation": "any",
+    "background_color": "#f1f5f9",
+    "theme_color": "#0f172a",
+    "lang": "en",
+    "icons": [
+        {
+            "src": "/ERP_V2/public/assets/icons/hzi.png",
+            "sizes": "100x100",
+            "type": "image/png"
+        },
+        {
+            "src": "/ERP_V2/public/assets/icons/icon-192x192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "/ERP_V2/public/assets/icons/icon-512x512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "any maskable"
+        }
+    ],
+    "shortcuts": [
+        {
+            "name": "Dashboard",
+            "short_name": "Home",
+            "description": "Go to the main dashboard",
+            "url": "/ERP_V2/dashboard",
+            "icons": [
+                {
+                    "src": "/ERP_V2/public/assets/icons/icon-192x192.png",
+                    "sizes": "192x192"
+                }
+            ]
+        },
+        {
+            "name": "Client Portal",
+            "short_name": "Client",
+            "description": "Go to the client portal",
+            "url": "/ERP_V2/client/dashboard",
+            "icons": [
+                {
+                    "src": "/ERP_V2/public/assets/icons/icon-192x192.png",
+                    "sizes": "192x192"
+                }
+            ]
+        }
+    ]
+}

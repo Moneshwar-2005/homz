@@ -12,9 +12,20 @@ class AuthController extends BaseController
     public function loginForm()
     {
         if (isset($_SESSION['user_id'])) {
+            if (($_SESSION['user_role'] ?? '') === 'client') {
+                $this->redirect('/client/dashboard');
+            }
             $this->redirect('/dashboard');
         }
-        $this->render('auth.login', [], null); // No layout for login page
+        $this->render('auth.login', [], null);
+    }
+
+    public function clientLoginForm()
+    {
+        if (isset($_SESSION['user_id']) && ($_SESSION['user_role'] ?? '') === 'client') {
+            $this->redirect('/client/dashboard');
+        }
+        $this->render('auth.client_login', [], null);
     }
 
     public function login()
@@ -23,17 +34,40 @@ class AuthController extends BaseController
         $pass = $this->request('password', '');
 
         if ($this->service->login($email, $pass)) {
+            if ($_SESSION['user_role'] === 'client') {
+                $this->redirect('/client/dashboard');
+            }
             $this->redirect('/dashboard');
         }
 
         setFlash('error', 'Invalid email or password. Please try again.');
-        $this->redirect('/');
+        $this->redirect('/login');
+    }
+
+    public function clientLogin()
+    {
+        $email = $this->request('email', '');
+        $pass = $this->request('password', '');
+
+        if ($this->service->login($email, $pass)) {
+            if ($_SESSION['user_role'] === 'client') {
+                $this->redirect('/client/dashboard');
+            }
+            $this->redirect('/dashboard');
+        }
+
+        $_SESSION['error'] = 'Invalid email or password. Please try again.';
+        $this->redirect('/client/login');
     }
 
     public function logout()
     {
+        $role = $_SESSION['user_role'] ?? 'user';
         $this->service->logout();
-        $this->redirect('/');
+        if ($role === 'client') {
+            $this->redirect('/client/login');
+        }
+        $this->redirect('/login');
     }
 
     public function forgotForm()

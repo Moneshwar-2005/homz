@@ -1,81 +1,147 @@
 <?php
+$currentUser = $_SESSION['user_employee_id'] ?? '';
+$hasEditLevel = PermissionMiddleware::hasAction('admin') || PermissionMiddleware::hasAction('edit_project') || ($_SESSION['user_role'] ?? '') === 'superadmin';
+
+$userProjectIds = [];
+if (!$hasEditLevel && $currentUser) {
+    $dbConn = Database::getConnection();
+    $stmt = $dbConn->prepare("SELECT project_id FROM project_team WHERE employee_id = ? AND status='active'");
+    $stmt->execute([$currentUser]);
+    $userProjectIds = array_column($stmt->fetchAll(PDO::FETCH_ASSOC), 'project_id');
+}
+
 $sno = $offset + 1;
-foreach ($rows as $pc): ?>
-    <tr onclick="window.location.href='<?= BASE_PATH ?>/projects/view/<?= $pc['token'] ?>'" style="cursor: pointer;">
-        <td class='col-sno'><?= $sno++ ?></td>
-        <td class='col-id'><span class="project-ref-pill"><?= $pc['project_reference'] ?></span></td>
-        <td class='col-name'>
-            <a class='btn btn-link text-black p-0 fw-bold text-decoration-none'
-                href="<?= BASE_PATH ?>/projects/view/<?= $pc['token'] ?>">
-                <?= $pc['name'] ?>
-            </a>
+foreach ($rows as $pc):
+    $canEditListProject = $hasEditLevel || in_array($pc['id'], $userProjectIds);
+    $initials = '';
+    if (!empty($pc['name'])) {
+        $words = explode(' ', $pc['name']);
+        $initials = strtoupper(substr($words[0], 0, 1) . (isset($words[1]) ? substr($words[1], 0, 1) : ''));
+    }
+
+    $statusColor = match ($pc['status']) {
+        'active' => 'success',
+        'booked' => 'primary',
+        'hold' => 'warning',
+        default => 'secondary'
+    };
+    ?>
+    <tr class="align-middle"
+        onclick="if(!event.target.closest('.dropdown, a, button')) window.location.href='<?= BASE_PATH ?>/projects/view/<?= $pc['token'] ?>'"
+        style="cursor: pointer; user-select: none;">
+        <td class='col-sno text-muted small fw-medium'><?= $sno++ ?></td>
+
+        <td class='col-project_reference'>
+            <span class="project-ref-pill"><?= $pc['project_reference'] ?></span>
         </td>
-        <td class='col-email'><?= $pc['email'] ?></td>
-        <td class='col-project_name'><?= $pc['project_name'] ?></td>
-        <td class='col-contact_no small'><?= $pc['contact_no'] ?></td>
-        <td class='col-branch_name small'><?= $pc['branch_name'] ?></td>
-        <td class='col-city_name small'><?= $pc['city_name'] ?></td>
+
+        <td class='col-name'>
+            <div class="d-flex align-items-center">
+                <div class="customer-avatar me-3 bg-<?= $statusColor ?> bg-opacity-10 text-<?= $statusColor ?>">
+                    <?= $initials ?>
+                </div>
+                <div class="fw-bold text-dark mb-0 fs-6"><?= htmlspecialchars($pc['name']) ?></div>
+            </div>
+        </td>
+
+        <td class='col-email'>
+            <div class="text-muted small"><i class="bi bi-envelope me-1"></i><?= htmlspecialchars($pc['email']) ?></div>
+        </td>
+
+        <td class='col-project_name'>
+            <div class="fw-medium text-dark"><?= htmlspecialchars($pc['project_name']) ?></div>
+        </td>
+
+        <td class='col-contact_no'>
+            <div class="text-dark"><i class="bi bi-telephone me-2 text-muted"></i><?= htmlspecialchars($pc['contact_no']) ?>
+            </div>
+        </td>
+
+        <td class='col-branch_name'>
+            <div class="text-muted small"><?= htmlspecialchars($pc['branch_name']) ?></div>
+        </td>
+
+        <td class='col-city_name'>
+            <div class="text-muted small"><?= htmlspecialchars($pc['city_name']) ?></div>
+        </td>
+
+        <td class='col-team_summary'>
+            <div class="team-badges-container" title='<?= htmlspecialchars($pc['team_summary'] ?? '') ?>'>
+                <?php if ($pc['team_summary']):
+                    $members = explode(', ', $pc['team_summary']);
+                    foreach (array_slice($members, 0, 2) as $m):
+                        $parts = explode(' (', $m);
+                        $name = $parts[0];
+                        $role = str_replace(')', '', $parts[1] ?? 'Member');
+                        ?>
+                        <span class="role-badge" title="<?= $m ?>">
+                            <?= htmlspecialchars($name) ?> <small><?= htmlspecialchars($role) ?></small>
+                        </span>
+                    <?php endforeach;
+                    if (count($members) > 2): ?>
+                        <span class="role-badge bg-light text-muted">+<?= count($members) - 2 ?> more</span>
+                    <?php endif; ?>
+                <?php else: ?>
+                    <span class="text-muted italic small">No team assigned</span>
+                <?php endif; ?>
+            </div>
+        </td>
+
         <td class='col-status'>
-            <span
-                class="badge rounded-pill bg-<?= $pc['status'] === 'active' ? 'success' : ($pc['status'] === 'booked' ? 'primary' : 'secondary') ?> bg-opacity-10 text-<?= $pc['status'] === 'active' ? 'success' : ($pc['status'] === 'booked' ? 'primary' : 'secondary') ?> border border-<?= $pc['status'] === 'active' ? 'success' : ($pc['status'] === 'booked' ? 'primary' : 'secondary') ?>-subtle px-3">
+            <span class="status-pill status-<?= $pc['status'] ?>">
+                <span class="status-dot"></span>
                 <?= ucfirst($pc['status']) ?>
             </span>
         </td>
-        <td onclick="event.stopPropagation();">
+
+        <td class="text-end pe-3">
             <div class="dropdown">
-                <button class="btn btn-sm btn-outline-secondary dropdown-toggle p-1" type="button" data-bs-toggle="dropdown"
-                    aria-expanded="false">
-                    <i class="bi bi-gear"></i> Actions
+                <button class="btn btn-icon-light" type="button" data-bs-toggle="dropdown" aria-expanded="false" data-bs-boundary="viewport">
+                    <i class="bi bi-three-dots-vertical"></i>
                 </button>
-                <ul class="dropdown-menu shadow-sm border-0">
+                <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0 rounded-4 p-2">
                     <li>
-                        <a class="dropdown-item py-2" href="<?= BASE_PATH ?>/projects/view/<?= $pc['token'] ?>">
-                            <i class="bi bi-speedometer2 me-2 text-primary"></i> View Dashboard
+                        <a class="dropdown-item rounded-3 py-2" href="<?= BASE_PATH ?>/projects/view/<?= $pc['token'] ?>">
+                            <i class="bi bi-speedometer2 me-2 text-primary"></i> Dashboard
                         </a>
                     </li>
                     <?php if ($pc['status'] === 'active'): ?>
                         <li>
-                            <a class="dropdown-item py-2" href="javascript:void(0)"
+                            <a class="dropdown-item rounded-3 py-2" href="javascript:void(0)"
                                 onclick="bookProject('<?= $pc['token'] ?>')">
                                 <i class="bi bi-check-circle me-2 text-success"></i> Book Project
                             </a>
                         </li>
                     <?php endif; ?>
 
-                    <?php if ($pc['status'] === 'active' || $pc['status'] === 'booked'): ?>
-                        <li>
-                            <a class="dropdown-item py-2" href="javascript:void(0)"
-                                onclick="holdProject('<?= $pc['token'] ?>')">
-                                <i class="bi bi-pause-circle me-2 text-warning"></i> Hold Project
-                            </a>
-                        </li>
-                    <?php endif; ?>
-
-                    <?php if ($pc['status'] === 'hold'): ?>
-                        <li>
-                            <a class="dropdown-item py-2" href="javascript:void(0)"
-                                onclick="reactivateProject('<?= $pc['token'] ?>')">
-                                <i class="bi bi-play-circle me-2 text-info"></i> Reactivate Project
-                            </a>
-                        </li>
-                    <?php endif; ?>
-
-                    <?php if ($pc['status'] === 'booked'): ?>
-                        <li>
-                            <a class="dropdown-item py-2" href="javascript:void(0)" onclick="assignTeam('<?= $pc['token'] ?>')">
-                                <i class="bi bi-people me-2 text-secondary"></i> Assign Team
-                            </a>
-                        </li>
-                    <?php endif; ?>
+                    <?php if ($canEditListProject && $pc['status'] !== 'hold'): ?>
                     <li>
-                        <hr class="dropdown-divider">
+                        <hr class="dropdown-divider opacity-50">
                     </li>
+
                     <li>
-                        <a class="dropdown-item py-2" href="javascript:void(0)"
+                        <a class="dropdown-item rounded-3 py-2" href="javascript:void(0)"
                             onclick="editProject('<?= $pc['token'] ?>')">
-                            <i class="bi bi-pencil me-2"></i> Edit Project
+                            <i class="bi bi-pencil me-2"></i> Edit Details
                         </a>
                     </li>
+                    <?php endif; ?>
+
+                    <?php if ($pc['status'] !== 'hold'): ?>
+                        <li>
+                            <a class="dropdown-item rounded-3 py-2 text-warning" href="javascript:void(0)"
+                                onclick="holdProject('<?= $pc['token'] ?>')">
+                                <i class="bi bi-pause-circle me-2"></i> Move to Hold
+                            </a>
+                        </li>
+                    <?php else: ?>
+                        <li>
+                            <a class="dropdown-item rounded-3 py-2 text-info" href="javascript:void(0)"
+                                onclick="reactivateProject('<?= $pc['token'] ?>')">
+                                <i class="bi bi-play-circle me-2"></i> Reactivate
+                            </a>
+                        </li>
+                    <?php endif; ?>
                 </ul>
             </div>
         </td>

@@ -56,7 +56,8 @@
                 </div>
                 <div class="col-md-6">
                     <label class="small text-muted d-block">Type</label>
-                    <span class="fw-semibold"><?= htmlspecialchars($project['project_type']) ?> (<?= htmlspecialchars($project['bhk_type']) ?>)</span>
+                    <span class="fw-semibold"><?= htmlspecialchars($project['project_type']) ?>
+                        (<?= htmlspecialchars($project['bhk_type']) ?>)</span>
                 </div>
             </div>
         </div>
@@ -79,19 +80,21 @@
                         $rooms = [];
                         foreach ($items as $item) {
                             $rn = $item['room_name'] ?: 'General';
-                            if (!isset($rooms[$rn])) $rooms[$rn] = ['actual' => 0, 'offer' => 0];
-                            $rooms[$rn]['actual'] += (float)$item['actual_price'];
-                            $rooms[$rn]['offer'] += (float)$item['offer_price'];
+                            if (!isset($rooms[$rn]))
+                                $rooms[$rn] = ['actual' => 0, 'offer' => 0];
+                            $rooms[$rn]['actual'] += (float) $item['actual_price'];
+                            $rooms[$rn]['offer'] += (float) $item['offer_price'];
                         }
                         $totalActual = 0;
                         $totalOffer = 0;
                         foreach ($rooms as $name => $vals):
                             $totalActual += $vals['actual'];
                             $totalOffer += $vals['offer'];
-                        ?>
+                            ?>
                             <tr>
                                 <td><?= htmlspecialchars($name) ?></td>
-                                <td class="text-end text-muted small"><s>₹<?= indian_number_format($vals['actual']) ?></s></td>
+                                <td class="text-end text-muted small"><s>₹<?= indian_number_format($vals['actual']) ?></s>
+                                </td>
                                 <td class="text-end fw-semibold">₹<?= indian_number_format($vals['offer']) ?></td>
                             </tr>
                         <?php endforeach; ?>
@@ -129,7 +132,8 @@
     <?php if (!empty($complimentaries)): ?>
         <div class="card mb-4 border-0" style="background: #fff9f0;">
             <div class="card-body p-4">
-                <h5 class="fw-bold mb-3 d-flex align-items-center"><i class="bi bi-gift me-2 text-warning"></i> Included Benefits</h5>
+                <h5 class="fw-bold mb-3 d-flex align-items-center"><i class="bi bi-gift me-2 text-warning"></i> Included
+                    Benefits</h5>
                 <div class="row">
                     <?php foreach ($complimentaries as $comp): ?>
                         <div class="col-md-6 mb-2">
@@ -149,18 +153,21 @@
             <div class="alert alert-info py-4 rounded-4 shadow-sm border-0">
                 <i class="bi bi-check-circle-fill h1 d-block text-success mb-3" style="font-size: 3rem;"></i>
                 <h3 class="fw-bold mt-3">Booking Confirmed!</h3>
-                <p class="mb-4">Thank you! Your project has been confirmed and moved to the design phase. <br>Our team will contact you shortly for the next steps.</p>
+                <p class="mb-4">Thank you! Your project has been confirmed and moved to the design phase. <br>Our team will
+                    contact you shortly for the next steps.</p>
 
                 <?php if (!empty($project['client_signature_path'])): ?>
                     <div class="mb-4">
                         <label class="small text-muted d-block mb-2">Your Digital Signature</label>
-                        <img src="<?= BASE_PATH ?>/<?= htmlspecialchars($project['client_signature_path']) ?>" alt="Signature" class="border rounded bg-white p-2" style="max-height: 100px;">
+                        <img src="<?= BASE_PATH ?>/<?= htmlspecialchars($project['client_signature_path']) ?>" alt="Signature"
+                            class="border rounded bg-white p-2" style="max-height: 100px;">
                     </div>
                 <?php endif; ?>
 
                 <div class="d-flex justify-content-center gap-3">
-                    <a href="<?= BASE_PATH ?>/client/proposal/<?= $project['booking_token'] ?>" target="_blank" class="btn btn-dark px-4 rounded-pill">
-                        <i class="bi bi-file-earmark-pdf me-1"></i> View Signed Proposal
+                    <a href="<?= BASE_PATH ?>/client/proposal/<?= $project['booking_token'] ?>" target="_blank"
+                        class="btn btn-dark px-4 rounded-pill">
+                        <i class="bi bi-file-earmark-pdf me-1"></i> View Signed Booking Estimate
                     </a>
                 </div>
             </div>
@@ -175,61 +182,82 @@
                         <div class="row g-3">
                             <div class="col-md-12">
                                 <label class="form-label small fw-bold">Full Name <span class="text-danger">*</span></label>
-                                <input type="text" name="name" class="form-control" value="<?= htmlspecialchars($project['name'] ?? '') ?>" required>
+                                <input type="text" name="name" class="form-control"
+                                    value="<?= htmlspecialchars($project['name'] ?? '') ?>" required>
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label small fw-bold">Contact Number <span class="text-danger">*</span></label>
-                                <input type="text" name="contact_no" class="form-control" value="<?= htmlspecialchars($project['contact_no'] ?? '') ?>" required maxlength="10" pattern="[0-9]{10}">
+                                <label class="form-label small fw-bold">Contact Number <span
+                                        class="text-danger">*</span></label>
+                                <input type="text" name="contact_no" class="form-control"
+                                    value="<?= htmlspecialchars($project['contact_no'] ?? '') ?>" required maxlength="10"
+                                    pattern="[0-9]{10}">
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label small fw-bold">Alternate Number</label>
-                                <input type="text" name="alternate_no" class="form-control" value="<?= htmlspecialchars($project['alternate_no'] ?? '') ?>" maxlength="10" pattern="[0-9]{10}">
+                                <input type="text" name="alternate_no" class="form-control"
+                                    value="<?= htmlspecialchars($project['alternate_no'] ?? '') ?>" maxlength="10"
+                                    pattern="[0-9]{10}">
                             </div>
                             <div class="col-md-12">
-                                <label class="form-label small fw-bold">Present Address <span class="text-danger">*</span></label>
-                                <textarea name="present_address" class="form-control" rows="2" required><?= htmlspecialchars($project['present_address'] ?? '') ?></textarea>
+                                <label class="form-label small fw-bold">Present Address <span
+                                        class="text-danger">*</span></label>
+                                <textarea name="present_address" class="form-control" rows="2"
+                                    required><?= htmlspecialchars($project['present_address'] ?? '') ?></textarea>
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label small fw-bold">PAN Card Number <span class="text-danger">*</span></label>
-                                <input type="text" name="pan_number" class="form-control text-uppercase" placeholder="ABCDE1234F" value="<?= htmlspecialchars($project['pan_number'] ?? '') ?>" required maxlength="10">
+                                <label class="form-label small fw-bold">PAN Card Number <span
+                                        class="text-danger">*</span></label>
+                                <input type="text" name="pan_number" class="form-control text-uppercase"
+                                    placeholder="ABCDE1234F" value="<?= htmlspecialchars($project['pan_number'] ?? '') ?>"
+                                    required maxlength="10">
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label small fw-bold">GST Number (Optional)</label>
-                                <input type="text" name="gst_number" class="form-control text-uppercase" placeholder="29XXXXX..." maxlength="15">
+                                <input type="text" name="gst_number" class="form-control text-uppercase"
+                                    placeholder="29XXXXX..." maxlength="15">
                             </div>
 
                             <h6 class="fw-bold mt-4 mb-2 border-bottom pb-2">Property & Project Details</h6>
                             <div class="col-md-12">
                                 <label class="form-label small fw-bold">Project Name</label>
-                                <input type="text" name="project_name" class="form-control" value="<?= htmlspecialchars($project['project_name'] ?? '') ?>">
+                                <input type="text" name="project_name" class="form-control"
+                                    value="<?= htmlspecialchars($project['project_name'] ?? '') ?>">
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label small fw-bold">Project Type <span class="text-danger">*</span></label>
+                                <label class="form-label small fw-bold">Project Type <span
+                                        class="text-danger">*</span></label>
                                 <select name="house_type" class="form-select" required>
-                                    <option value="flat" <?= ($project['house_type'] ?? '') == 'flat' ? 'selected' : '' ?>>Flat</option>
-                                    <option value="villa" <?= ($project['house_type'] ?? '') == 'villa' ? 'selected' : '' ?>>Villa</option>
+                                    <option value="flat" <?= ($project['house_type'] ?? '') == 'flat' ? 'selected' : '' ?>>Flat
+                                    </option>
+                                    <option value="villa" <?= ($project['house_type'] ?? '') == 'villa' ? 'selected' : '' ?>>
+                                        Villa</option>
                                     <option value="independent house" <?= ($project['house_type'] ?? '') == 'independent house' ? 'selected' : '' ?>>Independent House</option>
                                 </select>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label small fw-bold">BHK Type</label>
-                                <input type="text" name="bhk_type" class="form-control" value="<?= htmlspecialchars($project['bhk_type'] ?? '') ?>" placeholder="e.g. 3BHK">
+                                <input type="text" name="bhk_type" class="form-control"
+                                    value="<?= htmlspecialchars($project['bhk_type'] ?? '') ?>" placeholder="e.g. 3BHK">
                             </div>
                             <div class="col-md-12">
                                 <label class="form-label small fw-bold">Flat No / House No</label>
-                                <input type="text" name="flat_no" class="form-control" value="<?= htmlspecialchars($project['flat_no'] ?? '') ?>">
+                                <input type="text" name="flat_no" class="form-control"
+                                    value="<?= htmlspecialchars($project['flat_no'] ?? '') ?>">
                             </div>
                             <div class="col-md-12">
-                                <label class="form-label small fw-bold">Project Address <span class="text-danger">*</span></label>
-                                <textarea name="project_address" class="form-control" rows="2" required><?= htmlspecialchars($project['project_address'] ?? '') ?></textarea>
+                                <label class="form-label small fw-bold">Project Address <span
+                                        class="text-danger">*</span></label>
+                                <textarea name="project_address" class="form-control" rows="2"
+                                    required><?= htmlspecialchars($project['project_address'] ?? '') ?></textarea>
                             </div>
                         </div>
-                    </div> 
+                    </div>
                 </div>
 
                 <div class="card shadow-sm border-0 mb-4 text-start">
                     <div class="card-body p-4">
-                        <h5 class="fw-bold mb-3 border-bottom pb-2">Digital Signature <span class="text-danger">*</span></h5>
+                        <h5 class="fw-bold mb-3 border-bottom pb-2">Digital Signature <span class="text-danger">*</span>
+                        </h5>
 
                         <!-- Signature Mode Tabs -->
                         <div class="d-flex gap-2 mb-3 border-bottom">
@@ -244,11 +272,13 @@
                         <!-- Draw Mode -->
                         <div id="draw-mode">
                             <p class="text-muted small mb-3">Please sign inside the box below.</p>
-                            <div class="signature-wrapper border rounded bg-light" style="width: 100%; max-width: 500px; height: 200px; position: relative; margin: 0 auto;">
+                            <div class="signature-wrapper border rounded bg-light"
+                                style="width: 100%; max-width: 500px; height: 200px; position: relative; margin: 0 auto;">
                                 <canvas id="signature-pad" style="width: 100%; height: 100%; cursor: crosshair;"></canvas>
                             </div>
                             <div class="text-center mt-2">
-                                <button type="button" class="btn btn-link btn-sm text-danger" id="clear_signature">Clear Signature</button>
+                                <button type="button" class="btn btn-link btn-sm text-danger" id="clear_signature">Clear
+                                    Signature</button>
                             </div>
                         </div>
 
@@ -265,7 +295,8 @@
                                 <button type="button" class="btn btn-sm btn-dark rounded-pill px-3" id="btn-crop">
                                     <i class="bi bi-crop me-1"></i> Confirm Crop
                                 </button>
-                                <button type="button" class="btn btn-sm btn-link text-muted" id="btn-reset-crop">Reset</button>
+                                <button type="button" class="btn btn-sm btn-link text-muted"
+                                    id="btn-reset-crop">Reset</button>
                             </div>
 
                             <div id="cropped-preview" class="text-center mt-3" style="display: none;">
@@ -282,7 +313,9 @@
                     <div class="form-check text-start" style="max-width: 450px;">
                         <input class="form-check-input" type="checkbox" required id="termsCheck">
                         <label class="form-check-label small" for="termsCheck">
-                            I hereby confirm the details provided and agree to the terms and conditions mentioned in the <a href="<?= BASE_PATH ?>/client/proposal/<?= $project['booking_token'] ?>" target="_blank" class="fw-bold text-decoration-none">PDF proposal</a>.
+                            I hereby confirm the details provided and agree to the terms and conditions mentioned in the <a
+                                href="<?= BASE_PATH ?>/client/proposal/<?= $project['booking_token'] ?>" target="_blank"
+                                class="fw-bold text-decoration-none">Booking Estimate</a>.
                         </label>
                     </div>
                 </div>

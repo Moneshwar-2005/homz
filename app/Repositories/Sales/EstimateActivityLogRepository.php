@@ -50,4 +50,19 @@ class EstimateActivityLogRepository extends BaseRepository
         $stmt->execute([$estimateId]);
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
+
+    /**
+     * Check if a specific action has already been logged for an estimate
+     */
+    public function hasAction(int $estimateId, string $actionType): bool
+    {
+        $sql = "SELECT COUNT(*) FROM estimate_activity_log WHERE estimate_id = ? AND action_type = ?";
+        try {
+            $stmt = $this->db->prepare($sql);
+            $stmt->execute([$estimateId, $actionType]);
+            return (int) $stmt->fetchColumn() > 0;
+        } catch (PDOException $e) {
+            return false;
+        }
+    }
 }

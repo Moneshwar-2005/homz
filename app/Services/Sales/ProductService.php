@@ -131,8 +131,8 @@ class ProductService
             if ($wasOngoing) {
                 $groups = $this->repository->getGroupTypesByCity($cityId);
                 if (!empty($groups)) {
-                    // Sorting is already by from_date in getGroupTypesByCity. The last one is the latest.
-                    $latestRemaining = end($groups);
+                    // Sorting is DESC by from_date in getGroupTypesByCity. The first one is the latest.
+                    $latestRemaining = reset($groups);
                     $this->repository->saveGroupType([
                         'group_no' => $latestRemaining['group_no'],
                         'to_date' => null

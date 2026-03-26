@@ -9,6 +9,8 @@ class ProjectService
     private PdfService $pdfService;
     private EstimateService $estService;
     private NotificationService $notifService;
+    private ClientUserRepository $clientUserRepo;
+    private PermissionRepository $permRepo;
 
     public function __construct(
         ProjectRepository $repo,
@@ -18,7 +20,9 @@ class ProjectService
         MailService $mailService,
         PdfService $pdfService,
         EstimateService $estService,
-        NotificationService $notifService
+        NotificationService $notifService,
+        ClientUserRepository $clientUserRepo,
+        PermissionRepository $permRepo
     ) {
         $this->repo = $repo;
         $this->masterRepo = $masterRepo;
@@ -28,6 +32,8 @@ class ProjectService
         $this->pdfService = $pdfService;
         $this->estService = $estService;
         $this->notifService = $notifService;
+        $this->clientUserRepo = $clientUserRepo;
+        $this->permRepo = $permRepo;
     }
 
     public function getProjectByBookingToken($token)
@@ -78,8 +84,34 @@ class ProjectService
                     break;
                 }
             }
+
             if ($bookedEstimate) {
-                $this->mailService->sendBookingConfirmationEmail($project['email'], $data['name'] ?? $project['name'], $data['project_name'] ?? $project['project_name'], $project['booking_token'], $bookedEstimate['id'], $project['plan_pdf_path']);
+                // ALWAYS GENERATE FRESH CREDENTIALS FOR SECURITY & EASE OF USE
+                $tempPassword = bin2hex(random_bytes(4)); // 8 chars
+                $passwordHash = password_hash($tempPassword, PASSWORD_DEFAULT);
+
+                // Save to dedicated client_users table
+                $clientId = $this->clientUserRepo->createOrUpdateClient($project['email'], $passwordHash);
+
+                // Formally link project to client
+                $this->repo->update('projects', [
+                    'client_user_id' => $clientId
+                ], $project['id']);
+
+                $protocol = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on') ? 'https' : 'http';
+                $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
+                $fullBaseUrl = $protocol . "://" . $host . BASE_PATH;
+
+                $this->mailService->sendBookingConfirmationEmail(
+                    $project['email'],
+                    $data['name'] ?? $project['name'],
+                    $data['project_name'] ?? $project['project_name'],
+                    $project['booking_token'],
+                    $bookedEstimate['id'],
+                    $fullBaseUrl,
+                    $project['plan_pdf_path'],
+                    $tempPassword
+                );
             }
         }
         return ['success' => (bool) $res];
@@ -87,28 +119,117 @@ class ProjectService
 
     public function getProjectByToken($token)
     {
-        return $this->repo->getProjectByToken($token);
+        $project = $this->repo->getProjectByToken($token);
+        if ($project) {
+            $group = null;
+            // 1. Try by stored price_group_id first
+            if (!empty($project['price_group_id']) && !empty($project['city'])) {
+                $group = $this->repo->getGroupDetailsByNo($project['price_group_id'], $project['city']);
+            }
+            // 2. Fallback to date-based if not found
+            if (!$group && !empty($project['city']) && !empty($project['created_at'])) {
+                $group = $this->repo->getGroupDetails($project['city'], date('Y-m-d', strtotime($project['created_at'])));
+            }
+
+            if ($group) {
+                $project['group_no'] = $group['group_no'];
+                $project['group_name'] = $group['group_name'];
+            } else {
+                $project['group_no'] = $project['price_group_id'] ?? null;
+            }
+            $project['team'] = $this->repo->getProjectTeam($project['id']);
+        }
+        return $project;
     }
     public function getProjectById($id)
     {
-        return $this->repo->getProjectById($id);
+        $project = $this->repo->getProjectById($id);
+        if ($project) {
+            $group = null;
+            // 1. Try by stored price_group_id first
+            if (!empty($project['price_group_id']) && !empty($project['city'])) {
+                $group = $this->repo->getGroupDetailsByNo($project['price_group_id'], $project['city']);
+            }
+            // 2. Fallback to date-based if not found
+            if (!$group && !empty($project['city']) && !empty($project['created_at'])) {
+                $group = $this->repo->getGroupDetails($project['city'], date('Y-m-d', strtotime($project['created_at'])));
+            }
+
+            if ($group) {
+                $project['group_no'] = $group['group_no'];
+                $project['group_name'] = $group['group_name'];
+            } else {
+                $project['group_no'] = $project['price_group_id'] ?? null;
+            }
+            $project['team'] = $this->repo->getProjectTeam($project['id']);
+        }
+        return $project;
     }
     public function saveProject(array $data)
     {
         $isNew = empty($data['id']);
-        $projectId = $this->repo->saveProject($data);
 
-        if ($projectId && $isNew && !empty($data['designer_id'])) {
-            $project = $this->repo->getProjectById($projectId);
-            $this->notifService->notify(
-                $data['designer_id'],
-                'New Project Assigned',
-                'You have been assigned to new project: ' . ($data['project_name'] ?? 'Unknown'),
-                '/projects/view/' . ($project['token'] ?? '')
-            );
+        $projectData = $data;
+        
+        if (empty($projectData['gst_percentage'])) {
+            $projectData['gst_percentage'] = 18;
         }
 
-        return $projectId;
+        // Fields related to team members that are handled via the project_team table
+        // and may not exist as columns in the primary 'projects' table.
+        unset(
+            $projectData['designer'],
+            $projectData['other_members'],
+            $projectData['relationship_manager'],
+            $projectData['qc_team_member_id'],
+            $projectData['project_manager'],
+            $projectData['zonal_manager'],
+            $projectData['crm']
+        );
+        
+        // Handle floor_names array if sent
+        if (!empty($projectData['floor_names']) && is_array($projectData['floor_names'])) {
+            $projectData['floor_names'] = implode(', ', array_filter($projectData['floor_names']));
+        }
+
+        $saveResult = $this->repo->saveProject($projectData);
+
+        // $saveResult is an array if new (['id' => ..., 'token' => ...]), or true if update
+        $projectId = $isNew ? ($saveResult['id'] ?? null) : $data['id'];
+
+        if ($projectId) {
+            // Team Assignment
+            $currentUser = $_SESSION['user_employee_id'] ?? 0;
+            $teamUpdated = $this->assignTeamMembers($projectId, $data, $currentUser);
+
+            // If team update failed but project saved, we might want to know, 
+            // but for now we follow the project save result.
+            if ($isNew) {
+                // Auto-assign the creator of the project to the team section
+                if ($currentUser) {
+                    $this->repo->assignTeamMember($projectId, $currentUser, 'Other', $currentUser);
+                }
+
+                $projectName = $data['project_name'] ?? 'Unknown';
+
+                if (!empty($data['designer'])) {
+                    $project = $this->repo->getProjectById($projectId);
+                    $designers = is_array($data['designer']) ? $data['designer'] : [$data['designer']];
+                    foreach ($designers as $did) {
+                        if (!empty($did)) {
+                            $this->notifService->notify(
+                                $did,
+                                'New Project Assigned',
+                                'You have been assigned to new project: ' . $projectName,
+                                '/projects/view/' . ($project['token'] ?? '')
+                            );
+                        }
+                    }
+                }
+            }
+        }
+
+        return $saveResult;
     }
     public function getProjectEstimates($customerId)
     {
@@ -121,22 +242,21 @@ class ProjectService
 
     public function getEmployees(): array
     {
-        $rms = $this->empRepo->getEmployeesByPositions(['Relationship Manager']);
-        $designers = $this->empRepo->getEmployeesByPositions(['Interior Designer']);
-        $qcLeads = $this->empRepo->getEmployeesByPositions(['QC', '2D Designer']);
-        $allEmployees = array_merge($rms, $designers, $qcLeads);
-        $empIds = array_unique(array_column($allEmployees, 'employee_id'));
-        $workloads = $this->repo->getEmployeeWorkload($empIds);
+        $allEmployees = $this->empRepo->fetchEmployees([
+            'status' => 'Active',
+            'fields' => ['e.employee_id', 'e.full_name', 'e.job_position', 'e.branch_id', 'b.city_id']
+        ]);
 
-        $attachWorkload = function (&$emp) use ($workloads) {
+        $empIds = array_unique(array_column($allEmployees, 'employee_id'));
+        $workloads = !empty($empIds) ? $this->repo->getEmployeeWorkload($empIds) : [];
+
+        foreach ($allEmployees as &$emp) {
             $id = $emp['employee_id'];
             $emp['workload'] = $workloads[$id] ?? ['active' => 0, 'hold' => 0, 'booked' => 0, 'total' => 0];
-        };
-        array_walk($rms, $attachWorkload);
-        array_walk($designers, $attachWorkload);
-        array_walk($qcLeads, $attachWorkload);
-        usort($designers, fn($a, $b) => $a['workload']['total'] <=> $b['workload']['total']);
-        return ['rms' => $rms, 'designers' => $designers, 'qc_leads' => $qcLeads];
+        }
+
+        $designers = array_filter($allEmployees, fn($e) => stripos($e['job_position'] ?? '', 'designer') !== false);
+        return ['employees' => $allEmployees, 'designers' => array_values($designers)];
     }
 
     public function getProjectDashboardData($customerId)
@@ -249,7 +369,7 @@ class ProjectService
         return true;
     }
 
-    public function rescheduleTimelineStep($trackingId, $newDate, $moms = null, $comments = null, $cascade = false, $status = 'pending', $paidAmount = null, $isPaid = 0, $paymentDate = null, $files = [], $newMOMText = null, $newMOMDate = null, $estimateId = null)
+    public function rescheduleTimelineStep($trackingId, $newDate, $moms = null, $comments = null, $cascade = false, $status = 'pending', $paidAmount = null, $isPaid = 0, $paymentDate = null, $files = [], $newMOMText = null, $newMOMDate = null, $estimateId = null, $lockEstimateId = null, $lockEstimateType = null)
     {
         $entry = $this->repo->getTrackingEntry($trackingId);
         if (!$entry)
@@ -274,6 +394,11 @@ class ProjectService
                     $missing[] = "Material List";
                 if (!empty($missing))
                     return ['error' => 'Missing mandatory uploads: ' . implode(', ', $missing)];
+
+                /* Contract Verification Hook Removed */
+                if (stripos($currentStep['step_name'] ?? '', 'Contract') !== false) {
+                     // No longer redirecting to QC headspace
+                }
             }
         }
 
@@ -341,27 +466,26 @@ class ProjectService
             }
         }
 
-        // Estimate Locking & Duplication (If estimate is linked)
-        if ($res && $estimateId) {
-            $est = $this->estRepo->getEstimateById($estimateId);
+        // Estimate Locking & Duplication (If explicitly requested)
+        if ($res && $lockEstimateId) {
+            $estToLock = $this->estRepo->getEstimateById($lockEstimateId);
 
-            // Only Lock & Duplicate if it is a DRAFT (not yet locked)
-            // If it's already locked (e.g. paying against the main Contract), we just link it (done above) and skip duplication.
-            if ($est && empty($est['is_locked'])) {
-                // 1. Lock the original estimate
-                if (stripos($entry['step_name'], 'Contract') !== false) {
-                    // For Contract Signoff: Lock ALL estimates, but keep the selected one as Current
-                    $this->estRepo->lockAllProjectEstimates($customerId, $trackingId, $entry['stage_number'] ?? null);
-                    $this->estRepo->markAsCurrent($estimateId, $customerId);
-                } else {
-                    $this->estRepo->lockEstimate($estimateId, $trackingId, $entry['stage_number'] ?? null);
-                }
-
-                // 2. Create a duplicate for future edits
-                $this->estRepo->duplicateEstimate($estimateId);
+            // Only act if the estimate is NOT yet locked
+            if ($estToLock && empty($estToLock['is_locked'])) {
+                // Manual Override Lock via Dropdown
+                $this->estRepo->lockEstimate($lockEstimateId, $trackingId, $entry['stage_number'] ?? null, $lockEstimateType);
+                // Duplicate for continued work
+                $this->estService->duplicateEstimate($lockEstimateId, 'Working Draft');
+                $this->estService->recalculateEstimateTotal($lockEstimateId);
             }
-
-            $this->estService->recalculateEstimateTotal($estimateId);
+        } else if ($res && $estimateId && stripos($entry['step_name'], 'Contract') !== false) {
+            // Legacy automatic auto-lock for Contract Steps
+            $est = $this->estRepo->getEstimateById($estimateId);
+            if ($est && empty($est['is_locked'])) {
+                $this->estRepo->lockAllProjectEstimates($customerId, $trackingId, $entry['stage_number'] ?? null);
+                $this->estService->duplicateEstimate($estimateId, 'Post-Contract Draft');
+                $this->estService->recalculateEstimateTotal($estimateId);
+            }
         }
 
         if ($res && $isPaid && $paidAmount > 0) {
@@ -391,18 +515,56 @@ class ProjectService
             }
             if ($isComplete) {
                 // Check if this was indeed the last step or a critical handover
-                $this->repo->updateStatusByToken($this->repo->getProjectById($customerId)['token'], 'completed');
+                $project = $this->repo->getProjectById($customerId);
+                $newStatus = ($project['is_handover'] == 1) ? 'handed over' : 'completed';
+                $this->repo->updateStatusByToken($project['token'], $newStatus);
             }
         }
 
-        return true;
+        if ($res && $status === 'completed') {
+            $this->handleStepPostCompletion($entry, $customerId);
+        }
+
+        return $res;
+    }
+
+    private function handleStepPostCompletion($entry, $customerId)
+    {
+        $stepName = $entry['step_name'] ?? '';
+        $project = $this->repo->getProjectById($customerId);
+        $projectName = $project['name'] ?? 'Unknown Project';
+        $token = $project['token'] ?? '';
+        
+        $permissionRepo = new PermissionRepository();
+        $notifService = new NotificationService(new NotificationRepository());
+
+        // 2. Handover & Warranty
+        if (stripos($stepName, 'Handover') !== false) {
+            $this->repo->update('projects', [
+                'is_handover' => 1,
+                'handover_date' => date('Y-m-d'),
+                'status' => 'handed over'
+            ], $customerId, 'id');
+            
+            // Generate Warranty
+            $warrantyRepo = new WarrantyRepository();
+            $warrantyService = new WarrantyService($warrantyRepo);
+            $warrantyService->generateWarranty($customerId);
+
+            // Notify CRM/Support for after-sales
+            $userIds = $permissionRepo->getUsersBySubPermission('view'); 
+            $notifService->notifyMultiple($userIds, "Project Handed Over", "Project '$projectName' has been handed over. Post-sale support activated.", "/projects/view/$token");
+        }
     }
 
     public function getAdvancedTimeline($customerId)
     {
         $timeline = $this->repo->getTrackingTimeline($customerId);
         $estimates = $this->estRepo->getProjectEstimates($customerId);
-        $currentEstimate = current(array_filter($estimates, fn($e) => !empty($e['is_current']))) ?: current(array_filter($estimates, fn($e) => in_array($e['status'], ['active', 'booked', 'registered']))) ?: ($estimates[0] ?? null);
+        $currentEstimate = current(array_filter($estimates, fn($e) => empty($e['is_locked']) && !in_array($e['status'], ['inactive', 'lost', 'snapshot'])))
+            ?: current(array_filter($estimates, fn($e) => !empty($e['estimate_type'])))
+            ?: current(array_filter($estimates, fn($e) => in_array($e['status'], ['active', 'booked', 'registered'])))
+            ?: ($estimates[0] ?? null);
         $baseBudget = $currentEstimate ? (float) $currentEstimate['project_cost'] : 0;
         $gstPercent = $currentEstimate ? (float) ($currentEstimate['gst_percentage'] ?? 18) : 18;
         $totalBudget = $baseBudget * (1 + $gstPercent / 100);
@@ -544,6 +706,14 @@ class ProjectService
         return $timeline;
     }
 
+    public function getProjectByTrackingId($trackingId)
+    {
+        $entry = $this->repo->getTrackingEntry($trackingId);
+        if (!$entry)
+            return null;
+        return $this->repo->getProjectById($entry['customer_id']);
+    }
+
     public function getEstimateItems($estimateId)
     {
         return $this->estService->getEstimateItems($estimateId);
@@ -565,17 +735,27 @@ class ProjectService
         return $this->repo->saveProjectComplimentaries($customerId, $complimentaryIds, $estimateId);
     }
 
+    public function getStatusHistory($projectId)
+    {
+        return $this->repo->getStatusHistory($projectId);
+    }
+
     public function getBookingInfo($token)
     {
-        $project = $this->repo->getProjectByToken($token);
+        $project = $this->repo->getProjectByBookingToken($token);
         if (!$project)
-            return ['error' => 'Project not found'];
-        return ['project' => $project, 'estimates' => $this->estRepo->getProjectEstimates($project['id'])];
+            return ['success' => false, 'error' => 'Project not found'];
+            
+        return [
+            'success' => true,
+            'project' => $project, 
+            'estimates' => $this->estRepo->getProjectEstimates($project['id'])
+        ];
     }
 
     public function confirmBooking(array $data, array $files)
     {
-        $project = $this->repo->getProjectByToken($data['token'] ?? '');
+        $project = $this->repo->getProjectByBookingToken($data['token'] ?? '');
         if (!$project)
             return ['success' => false, 'error' => 'Project not found'];
 
@@ -589,14 +769,27 @@ class ProjectService
             'plan_pdf_path' => $this->handleFileUpload($files['plan_pdf'], 'public/uploads/plans/'),
             'booking_token' => bin2hex(random_bytes(16)),
         ];
+
+        if (!empty($data['lead_id'])) {
+            $saveData['lead_id'] = $data['lead_id'];
+        }
+        if (!empty($data['lead_source'])) {
+            $saveData['lead_source'] = $data['lead_source'];
+        }
         $this->repo->saveBookingData($project['id'], $saveData);
+        
+        // Formally generate the baseline timeline upon BH booking
+        $this->generateProjectTimeline($project['id']);
+
+        // Sync to project_team
+        $currentUser = $_SESSION['user_employee_id'] ?? null;
+        if (!empty($data['designer_id'])) {
+            $this->assignTeamMembers($project['id'], ['designer' => $data['designer_id']], $currentUser);
+        }
 
         $estimate = $this->estRepo->getEstimateById($data['booking_estimate_id']);
         if ($estimate) {
             $this->repo->saveReceipt(['customer_id' => $project['id'], 'amount' => $estimate['booking_amount'], 'payment_date' => $data['booking_date'], 'payment_mode' => 'System (Booking)', 'transaction_ref' => 'Initial Booking', 'remarks' => 'Auto-generated during project booking', 'payment_stage' => 1]);
-
-            // Sync Logic removed - Timeline generation must be manual via Dashboard
-            // Mark as current handled by saveProjectTimeline manually later
 
             $this->estService->recalculateEstimateTotal($data['booking_estimate_id']);
         }
@@ -707,5 +900,149 @@ class ProjectService
     public function renameEstimate($estimateId, $label)
     {
         return $this->estRepo->update('estimates', ['estimate_label' => $label], $estimateId);
+    }
+    public function getProjectTeam($projectId)
+    {
+        return $this->repo->getProjectTeam($projectId);
+    }
+
+    public function getProjectTeamHistory($projectId)
+    {
+        return $this->repo->getProjectTeamHistory($projectId);
+    }
+
+    public function assignTeamMembers($projectId, $data, $assignedBy)
+    {
+        // If this payload doesn't contain any team assignment fields, it's a regular project edit/auto-save.
+        // Skip team assignment entirely instead of wiping out existing members.
+        if (
+            !array_key_exists('relationship_manager', $data) &&
+            !array_key_exists('project_manager', $data) &&
+            !array_key_exists('zonal_manager', $data) &&
+            !array_key_exists('crm', $data) &&
+            !array_key_exists('qc_team_member_id', $data) &&
+            !array_key_exists('designer', $data) &&
+            !array_key_exists('other_members', $data)
+        ) {
+            return true;
+        }
+
+        $db = Database::connect();
+        $db->beginTransaction();
+        try {
+            // Ensure $assignedBy is not null if your schema requires it
+            $assignedBy = $assignedBy ?: 0;
+
+            $singleRoles = [
+                'Relationship Manager' => 'relationship_manager',
+                'Project Manager' => 'project_manager',
+                'Zonal Manager' => 'zonal_manager',
+                'CRM' => 'crm',
+                'QC Team Member' => 'qc_team_member_id'
+            ];
+
+            foreach ($singleRoles as $roleName => $inputName) {
+                // We clear even if empty to allow removing members
+                $this->repo->clearRoleMembers($projectId, $roleName, $assignedBy);
+                if (!empty($data[$inputName])) {
+                    $this->repo->assignTeamMember($projectId, $data[$inputName], $roleName, $assignedBy);
+                }
+            }
+
+            // Handle Designer (Array)
+            $this->repo->clearRoleMembers($projectId, 'Designer', $assignedBy);
+            if (!empty($data['designer'])) {
+                $designers = is_array($data['designer']) ? $data['designer'] : [$data['designer']];
+                foreach ($designers as $did) {
+                    if (!empty($did)) {
+                        $this->repo->assignTeamMember($projectId, $did, 'Designer', $assignedBy);
+                    }
+                }
+            }
+
+            // Handle Other Members (Array)
+            $this->repo->clearRoleMembers($projectId, 'Other', $assignedBy);
+            if (!empty($data['other_members'])) {
+                $others = is_array($data['other_members']) ? $data['other_members'] : [$data['other_members']];
+                foreach ($others as $oid) {
+                    if (!empty($oid)) {
+                        $this->repo->assignTeamMember($projectId, $oid, 'Other', $assignedBy);
+                    }
+                }
+            }
+
+            $db->commit();
+            return true;
+        } catch (Throwable $t) {
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+            error_log("Error in assignTeamMembers: " . $t->getMessage());
+            return false;
+        }
+    }
+
+    public function exportToExcel(array $params)
+    {
+        // Increase limits for export
+        $params['limit'] = 10000;
+        $params['page'] = 1;
+        
+        $params['user_branches'] = $this->permRepo->getUserBranches('load');
+        $params['user_cities'] = $this->permRepo->getUserCities('load');
+        $params['user_employee_id'] = $_SESSION['user_employee_id'] ?? 0;
+
+        $result = $this->estRepo->datatable($params);
+        $projects = $result['rows'] ?? [];
+
+        $filename = "projects_export_" . date('Y-m-d_His') . ".csv";
+        header('Content-Type: text/csv; charset=utf-8');
+        header('Content-Disposition: attachment; filename=' . $filename);
+
+        $output = fopen('php://output', 'w');
+        
+        // CSV Header
+        fputcsv($output, [
+            'ID', 'Project Reference', 'Client Name', 'Email', 'Contact', 'Project Name', 
+            'City', 'Branch', 'Status', 'BHK', 'Type', 'Floors', 'Lead ID', 
+            'Lead Source', 'Created At'
+        ]);
+
+        foreach ($projects as $p) {
+            fputcsv($output, [
+                $p['id'],
+                $p['project_reference'],
+                $p['name'],
+                $p['email'],
+                $p['contact_no'],
+                $p['project_name'],
+                $p['city_name'],
+                $p['branch_name'],
+                ucfirst($p['status']),
+                $p['bhk_type'],
+                ucfirst($p['project_type']),
+                $p['floors'],
+                $p['lead_id'],
+                $p['lead_source'],
+                $p['created_at']
+            ]);
+        }
+        fclose($output);
+        exit;
+    }
+
+    public function getTimelineLogs($trackingId)
+    {
+        return $this->repo->getTimelineLogs($trackingId);
+    }
+
+    public function getEstimateDetails($estimateId)
+    {
+        return $this->estRepo->getEstimateItems($estimateId);
+    }
+
+    public function getCities()
+    {
+        return $this->masterRepo->getCities();
     }
 }

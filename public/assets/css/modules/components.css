@@ -152,8 +152,8 @@
 .page-link.active {
     z-index: 3;
     color: #fff !important;
-    background-color: #000000;
-    border-color: #000000;
+    background: var(--brand-gradient, linear-gradient(135deg, #0ea5e9 0%, #4f46e5 100%)) !important;
+    border-color: transparent !important;
 }
 
 .page-link {
@@ -232,5 +232,8 @@
 .nav-tabs-bordered .nav-link.active {
     background-color: #fff;
     color: #000000;
-    border-bottom: 2px solid #000000;
+    font-weight: 700;
+    border-bottom: 3px solid transparent;
+    border-image: var(--brand-gradient, linear-gradient(135deg, #0ea5e9 0%, #4f46e5 100%));
+    border-image-slice: 1;
 }

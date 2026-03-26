@@ -14,6 +14,10 @@ class EstimateActivityLogService
      */
     public function logEstimateCreated(int $estimateId, int $userId, array $estimateData): bool
     {
+        if ($this->logRepository->hasAction($estimateId, 'created')) {
+            return true;
+        }
+
         return $this->logRepository->logActivity(
             $estimateId,
             $userId,

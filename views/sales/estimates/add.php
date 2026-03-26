@@ -5,8 +5,8 @@ $breadcrumb = [
     'title' => 'Create New Estimate',
     'items' => [
         ['label' => 'Projects', 'link' => BASE_PATH . '/projects'],
-        ['label' => $project['name'], 'link' => BASE_PATH . '/projects/view/' . $project['token']],
-        ['label' => 'New Estimate']
+        ['label' => 'Project View', 'link' => BASE_PATH . '/projects/view/' . $project['token']],
+        ['label' => 'Estimate']
     ]
 ];
 include __DIR__ . '/../../components/breadcrumb.php';

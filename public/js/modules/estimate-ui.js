@@ -220,19 +220,29 @@ function generateRoomSummary() {
 
   // 2. Get Hardware
   document.querySelectorAll('#floorsContainerHardware .card-body tbody.products tr').forEach(row => {
-    if (row.dataset.productData) {
-      const data = JSON.parse(row.dataset.productData);
-      summaryData.hardware.push(data);
-      grandTotal += parseFloat(data.offer_price || 0);
+    const dStr = row.getAttribute('data-product-data') || row.dataset.productData;
+    if (dStr) {
+      try {
+        const data = JSON.parse(dStr);
+        if (data.scope !== 'removed' && data.scope !== 'client' && data.category !== 'complimentary') {
+            summaryData.hardware.push(data);
+            grandTotal += parseFloat(data.offer_price || 0);
+        }
+      } catch(e){}
     }
   });
 
   // 3. Get Services
   document.querySelectorAll('#floorsContainerServices .card-body tbody.products tr').forEach(row => {
-    if (row.dataset.productData) {
-      const data = JSON.parse(row.dataset.productData);
-      summaryData.services.push(data);
-      grandTotal += parseFloat(data.offer_price || 0);
+    const dStr = row.getAttribute('data-product-data') || row.dataset.productData;
+    if (dStr) {
+      try {
+        const data = JSON.parse(dStr);
+        if (data.scope !== 'removed' && data.scope !== 'client' && data.category !== 'complimentary') {
+            summaryData.services.push(data);
+            grandTotal += parseFloat(data.offer_price || 0);
+        }
+      } catch(e){}
     }
   });
 
@@ -416,9 +426,8 @@ function generateEstimateSummary() {
     services_actual: 0,
     services_offer: 0,
   };
-  let floorData = {}; // { floorId: { floorName, rooms: [], hardware: 0, services: 0 } }
+  let floorData = {};
 
-  // Calculate Rooms Breakdown & Totals
   document.querySelectorAll('.room-card').forEach(room => {
     const floorContainer = room.closest('.floor-container');
     const floorId = floorContainer?.getAttribute('data-floor-id') || '1';
@@ -433,598 +442,528 @@ function generateEstimateSummary() {
       if (productDataStr) {
         try {
           const data = JSON.parse(productDataStr);
-          const isRemoved = (data.scope === 'removed');
-          const isClientScope = (data.scope === 'client');
-          const isComp = (data.category === 'complimentary');
-
-          if (!isRemoved) {
+          if (data.scope !== 'removed') {
             itemCount++;
-            if (!isClientScope && !isComp) {
+            if (data.scope !== 'client' && data.category !== 'complimentary') {
               roomActual += parseFloat(data.actual_price || data.rate * data.area || 0);
               roomOffer += parseFloat(data.offer_price || data.discounted_rate * data.area || 0);
             }
           }
-        } catch (e) {
-          console.error("Error parsing product data in summary:", e);
-        }
+        } catch (e) { }
       }
     });
 
-    // Initialize floor if not exists
     if (!floorData[floorId]) {
       floorData[floorId] = { floorName, rooms: [], hardwareActual: 0, hardwareOffer: 0, servicesActual: 0, servicesOffer: 0 };
     }
-
     floorData[floorId].rooms.push({ name: roomName, actual: roomActual, offer: roomOffer, count: itemCount });
     totals.actual += roomActual;
     totals.offer += roomOffer;
   });
 
-  // Hardware - group by floor
-  document.querySelectorAll('#floorsContainerHardware .floor-container').forEach(floorContainer => {
-    const floorId = floorContainer.getAttribute('data-floor-id') || '1';
-    const floorName = floorContainer.querySelector('.floor-title')?.textContent.trim() || 'Floor 1';
-    let hardwareActual = 0;
-    let hardwareOffer = 0;
-
-    floorContainer.querySelectorAll('tbody.products tr').forEach(row => {
-      const productDataStr = row.getAttribute('data-product-data') || row.dataset.productData;
-      if (productDataStr) {
-        try {
-          const data = JSON.parse(productDataStr);
-          if (data.scope !== 'removed' && data.scope !== 'client' && data.category !== 'complimentary') {
-            hardwareActual += parseFloat(data.actual_price || data.rate * data.area || 0);
-            hardwareOffer += parseFloat(data.offer_price || data.discounted_rate * data.area || 0);
+  // Hardware & Services
+  ['Hardware', 'Services'].forEach(type => {
+      const containerId = '#floorsContainer' + type;
+      document.querySelectorAll(containerId + ' .floor-container').forEach(floorContainer => {
+          const floorId = floorContainer.getAttribute('data-floor-id') || '1';
+          let actual = 0, offer = 0;
+          floorContainer.querySelectorAll('tbody.products tr').forEach(row => {
+              const dStr = row.getAttribute('data-product-data') || row.dataset.productData;
+              if (dStr) {
+                  try {
+                      const data = JSON.parse(dStr);
+                      if (data.scope !== 'removed' && data.scope !== 'client' && data.category !== 'complimentary') {
+                          actual += parseFloat(data.actual_price || 0);
+                          offer += parseFloat(data.offer_price || 0);
+                      }
+                  } catch(e){}
+              }
+          });
+          if (!floorData[floorId]) {
+             const floorName = floorContainer.querySelector('.floor-title')?.textContent.trim() || 'Floor 1';
+             floorData[floorId] = { floorName, rooms: [], hardwareActual: 0, hardwareOffer: 0, servicesActual: 0, servicesOffer: 0 };
           }
-        } catch (e) { }
-      }
-    });
-
-    if (!floorData[floorId]) {
-      floorData[floorId] = { floorName, rooms: [], hardwareActual: 0, hardwareOffer: 0, servicesActual: 0, servicesOffer: 0 };
-    }
-    floorData[floorId].hardwareActual = hardwareActual;
-    floorData[floorId].hardwareOffer = hardwareOffer;
-    totals.hardware_actual += hardwareActual;
-    totals.hardware_offer += hardwareOffer;
-  });
-
-  // Services - group by floor
-  document.querySelectorAll('#floorsContainerServices .floor-container').forEach(floorContainer => {
-    const floorId = floorContainer.getAttribute('data-floor-id') || '1';
-    const floorName = floorContainer.querySelector('.floor-title')?.textContent.trim() || 'Floor 1';
-    let servicesActual = 0;
-    let servicesOffer = 0;
-
-    floorContainer.querySelectorAll('tbody.products tr').forEach(row => {
-      const productDataStr = row.getAttribute('data-product-data') || row.dataset.productData;
-      if (productDataStr) {
-        try {
-          const data = JSON.parse(productDataStr);
-          if (data.scope !== 'removed' && data.scope !== 'client' && data.category !== 'complimentary') {
-            servicesActual += parseFloat(data.actual_price || data.rate * data.area || 0);
-            servicesOffer += parseFloat(data.offer_price || data.discounted_rate * data.area || 0);
-          }
-        } catch (e) { }
-      }
-    });
-
-    if (!floorData[floorId]) {
-      floorData[floorId] = { floorName, rooms: [], hardwareActual: 0, hardwareOffer: 0, servicesActual: 0, servicesOffer: 0 };
-    }
-    floorData[floorId].servicesActual = servicesActual;
-    floorData[floorId].servicesOffer = servicesOffer;
-    totals.services_actual += servicesActual;
-    totals.services_offer += servicesOffer;
+          if (type === 'Hardware') { floorData[floorId].hardwareActual = actual; floorData[floorId].hardwareOffer = offer; totals.hardware_actual += actual; totals.hardware_offer += offer; }
+          else { floorData[floorId].servicesActual = actual; floorData[floorId].servicesOffer = offer; totals.services_actual += actual; totals.services_offer += offer; }
+      });
   });
 
   const totalActual = totals.actual + totals.hardware_actual + totals.services_actual;
   const totalOffer = totals.offer + totals.hardware_offer + totals.services_offer;
 
   if (totalActual === 0 && Object.keys(floorData).length === 0) {
-    if (summaryContainer) summaryContainer.innerHTML = `<div class="text-center py-5 text-muted">Add some products to see the financial summary.</div>`;
-    if (costContainer) costContainer.innerHTML = `<div class="text-center py-5 text-muted">Add some products to see the financial summary.</div>`;
+    if (summaryContainer) summaryContainer.innerHTML = `<div class="text-center py-5 text-muted">No products added.</div>`;
     return;
   }
 
-  // Get current values for settings
   const est = window.ESTIMATE_DATA || {};
   const formatDateForInput = (dateTime) => dateTime ? dateTime.split(' ')[0] : '';
-  const curProposalDate = formatDateForInput(est.created_at || document.getElementById('created_at')?.value);
-  const curNoOfFloors = parseInt(est.no_of_floors || document.getElementById('no_of_floors')?.value) || 1;
-  const curExpiryDate = formatDateForInput(est.expiry_date || document.getElementById('expiry_date')?.value);
+  const todayStr = new Date().toISOString().split('T')[0];
+  const sixDaysLaterStr = new Date(Date.now() + 6 * 86400000).toISOString().split('T')[0];
+  const curProposalDate = formatDateForInput(est.created_at || document.getElementById('created_at')?.value) || todayStr;
+  const curExpiryDate = formatDateForInput(est.expiry_date || document.getElementById('expiry_date')?.value) || sixDaysLaterStr;
 
-  // Configuration from DOM (Prefer current UI state over initial data)
   let addDiscPct = parseFloat(document.getElementById('additional_discount')?.value || est.additional_discount || 0);
   let specDiscPct = parseFloat(document.getElementById('special_discount')?.value || est.special_discount || 0);
   let branchDiscPct = parseFloat(document.getElementById('branch_additional_discount')?.value || est.branch_additional_discount || 0);
   let rmDiscPct = parseFloat(document.getElementById('rm_additional_discount')?.value || est.rm_additional_discount || 0);
   let festiveDiscPct = parseFloat(document.getElementById('festive_discount')?.value || est.festive_discount || 0);
   const gstPct = parseFloat(document.getElementById('gst_percentage')?.value || est.gst_percentage || 18);
+  const isAdmin = window.HAS_ADMIN_ACCESS;
 
-  // Business Rule Compliance (Frontend Sync with Backend)
-  const markValue = 600000;
-  if (totalOffer < markValue) {
-    addDiscPct = 0; specDiscPct = 0; branchDiscPct = 0; rmDiscPct = 0; festiveDiscPct = 0;
-  } else {
-    // Default min 5% if above mark
-    if (addDiscPct < 5) addDiscPct = 5;
-
-    // Secondary Check: Do these combined discounts push us below the mark?
-    const p1_temp = addDiscPct + branchDiscPct + rmDiscPct;
-    const afterP1_temp = totalOffer - (totalOffer * (p1_temp / 100));
-    const afterSpec_temp = afterP1_temp - (afterP1_temp * (specDiscPct / 100));
-    const preGst_temp = afterSpec_temp - (afterSpec_temp * (festiveDiscPct / 100));
-
-    if (preGst_temp < markValue) {
-      addDiscPct = 0; specDiscPct = 0; branchDiscPct = 0; rmDiscPct = 0; festiveDiscPct = 0;
-    }
-  }
-
-  // Calculation Logic (Simplified version for preview)
   const combinedDiscPct = addDiscPct + branchDiscPct + rmDiscPct;
   const mainDiscVal = totalOffer * (combinedDiscPct / 100);
   const afterMainDisc = totalOffer - mainDiscVal;
-
   const specDiscVal = afterMainDisc * (specDiscPct / 100);
   const afterSpecDisc = afterMainDisc - specDiscVal;
-
   const festiveDiscVal = afterSpecDisc * (festiveDiscPct / 100);
-  // Cashback Deduction (from window.PROJECT_COMPLIMENTARIES_DETAILS)
+  
   let totalCashback = 0;
-  if (window.PROJECT_COMPLIMENTARIES_DETAILS) {
-    window.PROJECT_COMPLIMENTARIES_DETAILS.forEach(comp => {
-      if (comp.apply_cash_discount && comp.cash_discount) {
-        totalCashback += parseFloat(comp.cash_discount);
-      }
-    });
-  }
+  (window.PROJECT_COMPLIMENTARIES_DETAILS || []).forEach(c => { if (c.apply_cash_discount && c.cash_discount) totalCashback += parseFloat(c.cash_discount); });
 
   const finalBeforeGst = Math.max(0, afterSpecDisc - festiveDiscVal - totalCashback);
-
   const gstVal = (finalBeforeGst * gstPct) / 100;
   const totalProjectCost = finalBeforeGst + gstVal;
 
   const format = (num) => num.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
 
-  // RENDER 1: GENERAL SUMMARY (Itemized + Totals)
+  let complimentaryContent = (window.PROJECT_COMPLIMENTARIES_DETAILS || []).map(c => {
+      const name = c.name || c.complimentary_name || 'Item';
+      const isCash = c.apply_cash_discount == 1;
+      return `
+        <div class="d-flex align-items-center justify-content-between p-3 rounded-4 bg-white border mb-2 hover-lift-sm">
+            <div class="d-flex align-items-center gap-3">
+                <div class="rounded-circle bg-primary bg-opacity-10 p-2 text-primary"><i class="bi ${isCash ? 'bi-cash-coin' : 'bi-gift'}"></i></div>
+                <div><div class="fw-bold text-dark small">${name}</div><div class="x-small text-muted">${isCash ? 'Cashback' : 'Complimentary'}</div></div>
+            </div>
+            ${isCash ? `<span class="fw-bold text-success">- ₹${format(parseFloat(c.cash_discount || 0))}</span>` : '<span class="badge bg-secondary rounded-pill x-small">INCLUDED</span>'}
+        </div>`;
+  }).join('') || '<div class="text-center py-4 bg-light rounded-4 border border-dashed text-muted small">No complimentaries.</div>';
+
   if (summaryContainer) {
     summaryContainer.innerHTML = `
-        <style>
-            .summary-table-row:hover > td { 
-                background-color: #e9ecef !important; 
-                transition: background-color 0.2s;
-            }
-        </style>
-        <div class="row">
-            <div class="col-12">
-                <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-5">
-                    <div class="card-header bg-white py-3 border-bottom-0">
-                        <h6 class="m-0 fw-bold text-uppercase letter-spacing-1">Summary Breakdown</h6>
+        <div class="row g-4">
+            <div class="col-lg-8">
+                <div class="card border-0 shadow-sm rounded-4 mb-4">
+                    <div class="card-header bg-white py-3 border-light">
+                        <h6 class="m-0 fw-bold text-uppercase small text-muted">Project Financial Summary</h6>
                     </div>
                     <div class="card-body p-0">
                         <div class="table-responsive">
-                            <table class="table table-hover align-middle mb-0">
+                            <table class="table align-middle mb-0">
                                 <thead class="bg-light">
                                     <tr>
-                                        <th class="ps-4 py-3">ROOM</th>
-                                        <th class="text-end py-3">PRICE (Rs)</th>
-                                        <th class="text-center py-3">DISCOUNT</th>
-                                        <th class="text-end pe-4 py-3">FINAL PRICE (Rs)</th>
+                                        <th class="ps-4 py-3 x-small">ROOM / DESCRIPTION</th>
+                                        <th class="text-end py-3 x-small">ACTUAL PRICE</th>
+                                        <th class="text-center py-3 x-small">DISCOUNT</th>
+                                        <th class="text-end pe-4 py-3 x-small">OFFER PRICE</th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    ${Object.keys(floorData).sort((a, b) => a - b).map(floorId => {
-      const floor = floorData[floorId];
-      let html = `
-                                            <tr style="background-color: #f1f3f5;">
-                                                <td colspan="4" class="ps-4 py-2 fw-bold text-uppercase text-dark small letter-spacing-1" style="border-left: 4px solid #495057 !important;">
-                                                    <i class="bi bi-layers-fill me-2 text-muted"></i> ${floor.floorName}
-                                                </td>
-                                            </tr>
-                                        `;
+                                     ${Object.keys(floorData).sort().map(fId => {
+                                         const f = floorData[fId];
+                                         let h = `<tr class="bg-light bg-opacity-50"><td colspan="4" class="ps-4 py-2 fw-bold text-uppercase x-small text-secondary">${f.floorName}</td></tr>`;
+                                         f.rooms.forEach(r => {
+                                             const disc = r.actual > 0 ? Math.round(((r.actual - r.offer)/r.actual)*100) : 0;
+                                             h += `<tr class="summary-table-row clickable transition-all" onclick="window.goToRoom('${r.name}', '${fId}')">
+                                                     <td class="ps-4"><div class="fw-bold text-dark small">${r.name}</div></td>
+                                                     <td class="text-end text-muted small">₹${format(r.actual)}</td>
+                                                     <td class="text-center"><span class="badge rounded-pill bg-success bg-opacity-10 text-success x-small">${disc}%</span></td>
+                                                     <td class="text-end pe-4 fw-bold text-dark">₹${format(r.offer)}</td></tr>`;
+                                         });
 
-      // Rooms
-      floor.rooms.forEach(room => {
-        const disc = room.actual > 0 ? Math.round(((room.actual - room.offer) / room.actual) * 100) : 0;
-        html += `
-                                                <tr class="summary-table-row" onclick="window.goToRoom('${room.name.replace(/'/g, "\\'")}', '${floorId}')" style="cursor: pointer;">
-                                                    <td class="ps-4 fw-medium text-dark">${room.name}</td>
-                                                    <td class="text-end text-muted">₹${format(room.actual)}</td>
-                                                    <td class="text-center"><span class="badge bg-light text-success border border-success border-opacity-25">${disc}%</span></td>
-                                                    <td class="text-end pe-4 fw-bold text-dark">₹${format(room.offer)}</td>
-                                                </tr>
-                                            `;
-      });
-
-      // Hardware
-      if (floor.hardwareActual > 0) {
-        html += `
-                                                <tr class="summary-table-row" onclick="window.goToSection('step2_hardware', '${floorId}')" style="cursor: pointer;">
-                                                    <td class="ps-4 text-secondary">Hardware</td>
-                                                    <td class="text-end text-muted">₹${format(floor.hardwareActual)}</td>
-                                                    <td class="text-center">-</td>
-                                                    <td class="text-end pe-4 fw-bold text-dark">₹${format(floor.hardwareOffer)}</td>
-                                                </tr>
-                                            `;
-      }
-
-      // Services
-      if (floor.servicesActual > 0) {
-        html += `
-                                                <tr class="summary-table-row" onclick="window.goToSection('step3_services', '${floorId}')" style="cursor: pointer;">
-                                                    <td class="ps-4 text-secondary">Services</td>
-                                                    <td class="text-end text-muted">₹${format(floor.servicesActual)}</td>
-                                                    <td class="text-center">-</td>
-                                                    <td class="text-end pe-4 fw-bold text-dark">₹${format(floor.servicesOffer)}</td>
-                                                </tr>
-                                            `;
-      }
-      return html;
-    }).join('')}
-
-                                    <tr class="table-light border-top border-dark border-opacity-10">
-                                        <td class="ps-4 fw-bold">Total Cost</td>
-                                        <td class="text-end fw-bold">₹${format(totalActual)}</td>
-                                        <td class="text-center">-</td>
-                                        <td class="text-end pe-4 fw-bold text-dark">₹${format(totalOffer)}</td>
-                                    </tr>
+                                         if (f.hardwareActual > 0) {
+                                             const hDisc = f.hardwareActual > 0 ? Math.round(((f.hardwareActual - f.hardwareOffer)/f.hardwareActual)*100) : 0;
+                                             h += `<tr class="summary-table-row clickable transition-all" onclick="window.goToSection('step2_hardware', '${fId}')">
+                                                     <td class="ps-4"><div class="fw-bold text-info small">Hardware & Fixing</div></td>
+                                                     <td class="text-end text-muted small">₹${format(f.hardwareActual)}</td>
+                                                     <td class="text-center"><span class="badge rounded-pill bg-info bg-opacity-10 text-info x-small">${hDisc}%</span></td>
+                                                     <td class="text-end pe-4 fw-bold text-dark">₹${format(f.hardwareOffer)}</td></tr>`;
+                                         }
+                                         if (f.servicesActual > 0) {
+                                             const sDisc = f.servicesActual > 0 ? Math.round(((f.servicesActual - f.servicesOffer)/f.servicesActual)*100) : 0;
+                                             h += `<tr class="summary-table-row clickable transition-all" onclick="window.goToSection('step3_services', '${fId}')">
+                                                     <td class="ps-4"><div class="fw-bold text-warning small">Other Services</div></td>
+                                                     <td class="text-end text-muted small">₹${format(f.servicesActual)}</td>
+                                                     <td class="text-center"><span class="badge rounded-pill bg-warning bg-opacity-10 text-warning x-small">${sDisc}%</span></td>
+                                                     <td class="text-end pe-4 fw-bold text-dark">₹${format(f.servicesOffer)}</td></tr>`;
+                                         }
+                                         return h;
+                                     }).join('')}
                                 </tbody>
+                                <tfoot class="bg-light bg-opacity-50">
+                                    <tr class="fw-bold">
+                                        <td class="ps-4 py-3 small text-uppercase">Total Offer Value</td>
+                                        <td class="text-end py-3 small text-muted">₹${format(totalActual)}</td>
+                                        <td class="text-center py-3">-</td>
+                                        <td class="text-end pe-4 py-3 small text-dark">₹${format(totalOffer)}</td>
+                                    </tr>
+                                    
+                                    ${combinedDiscPct > 0 ? `
+                                    <tr>
+                                        <td colspan="3" class="text-end py-2 text-muted x-small">Additional Discount (${combinedDiscPct.toFixed(1)}%)</td>
+                                        <td class="text-end pe-4 py-2 text-danger small">(- ₹${format(mainDiscVal)})</td>
+                                    </tr>` : ''}
+
+                                    ${specDiscPct > 0 ? `
+                                    <tr>
+                                        <td colspan="3" class="text-end py-2 text-muted x-small">Special Discount (${specDiscPct.toFixed(1)}%)</td>
+                                        <td class="text-end pe-4 py-2 text-danger small">(- ₹${format(specDiscVal)})</td>
+                                    </tr>` : ''}
+
+                                    ${festiveDiscPct > 0 ? `
+                                    <tr>
+                                        <td colspan="3" class="text-end py-2 text-muted x-small">Festive Discount (${festiveDiscPct.toFixed(1)}%)</td>
+                                        <td class="text-end pe-4 py-2 text-danger small">(- ₹${format(festiveDiscVal)})</td>
+                                    </tr>` : ''}
+
+                                    ${totalCashback > 0 ? `
+                                    <tr>
+                                        <td colspan="3" class="text-end py-2 text-muted x-small">Cashbacks / Program Savings</td>
+                                        <td class="text-end pe-4 py-2 text-danger small">(- ₹${format(totalCashback)})</td>
+                                    </tr>` : ''}
+
+                                    <tr class="bg-white">
+                                        <td colspan="3" class="text-end py-1 fw-bold small">Final Cost (Pre-GST)</td>
+                                        <td class="text-end pe-4 py-1 fw-bold text-dark small">₹${format(finalBeforeGst)}</td>
+                                    </tr>
+                                    <tr class="bg-white">
+                                        <td colspan="3" class="text-end py-1 text-muted x-small">GST @ ${gstPct}%</td>
+                                        <td class="text-end pe-4 py-1 text-muted x-small">₹${format(gstVal)}</td>
+                                    </tr>
+                                    <tr class="bg-dark text-white">
+                                        <td colspan="3" class="text-end ps-4 py-3 fs-6">TOTAL PROJECT COST</td>
+                                        <td class="text-end pe-4 py-3 fs-6 fw-bold">₹${format(totalProjectCost)}</td>
+                                    </tr>
+                                </tfoot>
                             </table>
                         </div>
                     </div>
                 </div>
-            </div>
-            
-            <div class="col-12">
-                 <div class="card border-0 shadow-lg rounded-4 overflow-hidden" style="background: #fdfdfd; border: 1px solid #eee !important;">
-                    <div class="card-body p-4">
-                        <div class="row">
-                            <div class="col-md-6 border-end">
-                                <h6 class="text-uppercase text-muted small fw-bold mb-3">Cost Breakdown</h6>
-                                
-                                <div class="d-flex justify-content-between mb-2">
-                                    <span class="text-muted">Total Gross Amt (Items Only)</span>
-                                    <span class="fw-bold">₹${format(totalOffer)}</span>
-                                </div>
 
-                                ${combinedDiscPct > 0 ? `
-                                <div class="d-flex justify-content-between mb-1 small text-danger">
-                                    <span>Additional Discount (${combinedDiscPct.toFixed(1)}%)</span>
-                                    <span>-₹${format(mainDiscVal)}</span>
-                                </div>` : ''}
-
-                                ${specDiscPct > 0 ? `
-                                <div class="d-flex justify-content-between mb-1 small text-danger">
-                                    <span>Special Discount (${specDiscPct.toFixed(1)}%)</span>
-                                    <span>-₹${format(specDiscVal)}</span>
-                                </div>` : ''}
-
-                                ${festiveDiscPct > 0 ? `
-                                <div class="d-flex justify-content-between mb-1 small text-danger">
-                                    <span>Festive Discount (${festiveDiscPct.toFixed(1)}%)</span>
-                                    <span>-₹${format(festiveDiscVal)}</span>
-                                </div>` : ''}
-                            
-                                ${totalCashback > 0 ? `
-                                <div class="d-flex justify-content-between mb-1 small text-danger">
-                                    <span>Cashback Applied</span>
-                                    <span>-₹${format(totalCashback)}</span>
-                                </div>` : ''}
-
-                                <div class="d-flex justify-content-between mb-2 mt-2 pt-2 border-top">
-                                    <span class="fw-bold">Final Cost (Before Tax)</span>
-                                    <span class="fw-bold">₹${format(finalBeforeGst)}</span>
-                                </div>
-                                <div class="d-flex justify-content-between mb-3 pb-3 border-bottom">
-                                    <span class="text-muted">GST @ ${gstPct}%</span>
-                                    <span class="text-dark">₹${format(gstVal)}</span>
-                                </div>
-                            </div>
-                            <div class="col-md-6 d-flex flex-column justify-content-center ps-md-5">
-                                <div class="mb-4">
-                                     <div class="d-flex justify-content-between align-items-end mb-2">
-                                        <div class="text-start">
-                                            <span class="badge bg-success bg-opacity-10 text-success rounded-pill px-3 py-2 mb-2 border border-success border-opacity-25">
-                                                <i class="bi bi-shield-check me-1"></i> ${est.status === 'registered' ? 'Registered' : 'Draft Mode'}
-                                            </span>
-                                            <div class="text-muted small"><i class="bi bi-cloud-check-fill me-1"></i> <span id="syncStatusText">System Synced</span></div>
-                                        </div>
-                                        <div class="text-end">
-                                            <small class="text-muted d-block mb-1">Total Project Cost</small>
-                                            <h2 class="m-0 fw-bold text-dark h3">₹${format(totalProjectCost)}</h2>
-                                        </div>
-                                     </div>
-                                </div>
-                                <div class="d-grid gap-2">
-                                     <button class="btn btn-primary py-3 fw-bold rounded-4 shadow-sm border-0 transition-all hover-lift" 
-                                        onclick="handleFinalSubmit(false)" style="background: linear-gradient(135deg, #0d6efd 0%, #0a58ca 100%);">
-                                        <i class="bi bi-send-check-fill me-2"></i> Verify & Publish Quote
-                                     </button>
-                                     <div class="text-center mt-2">
-                                        <small class="text-muted" style="font-size: 0.7rem;">Clicking will freeze this version and notify relevant stakeholders.</small>
-                                     </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+                <div class="d-flex gap-3 mb-4">
+                    <button class="btn btn-dark rounded-pill py-2 px-4 shadow-sm" onclick="openDiscountModal()">
+                        <i class="bi bi-percent me-2"></i> Manage Discounts
+                    </button>
+                    ${isAdmin ? `<button class="btn btn-outline-dark rounded-pill py-2 px-4" onclick="toggleLock('discount', ${est.is_discount_locked ? 0 : 1})">
+                        <i class="bi bi-${est.is_discount_locked ? 'lock-fill' : 'unlock'} me-2"></i> ${est.is_discount_locked ? 'Unlock Discounts' : 'Lock Discounts'}
+                    </button>` : ''}
                 </div>
             </div>
-        </div>
-        `;
-  }
 
-  if (costContainer) {
-    // Logic for Complimentaries (Automatic Calculation)
-    // Logic for Complimentaries (Actual Selections + Threshold Fallback)
-    let selectedComps = window.PROJECT_COMPLIMENTARIES_DETAILS || [];
-    let complimentaryText = "Not eligible for specific offers.";
-
-    if (selectedComps.length > 0) {
-      complimentaryText = selectedComps.map(c => {
-        let status = c.apply_cash_discount ? `<span class="badge bg-success-subtle text-success border border-success border-opacity-25 ms-2">Converted to Cashback</span>` : '';
-        return `<div class="${c.apply_cash_discount ? 'text-muted' : 'text-dark fw-bold'} mb-1">- ${c.name}${status}</div>`;
-      }).join('');
-    } else {
-      // Fallback: Based on Net Before Tax (finalBeforeGst)
-      if (finalBeforeGst >= 2000000) {
-        complimentaryText = "Queen & King Size Cots with Hydraulic Lift-Up <br>OR ₹40,000 Cashback";
-      } else if (finalBeforeGst >= 1000000) {
-        complimentaryText = "Queen Size Cot with Hydraulic Lift-Up <br>OR ₹20,000 Cashback";
-      } else if (finalBeforeGst >= 600000) {
-        complimentaryText = "2 ft Chimney (Crompton / Hettich) <br>OR ₹10,000 Cashback";
-      }
-    }
-
-    costContainer.innerHTML = `
-        <div class="row g-4 animate__animated animate__fadeIn">
-            <!-- Left Column: Project Setup -->
-            <div class="col-md-5">
-                <div class="card border-0 shadow-sm rounded-4 h-100 overflow-hidden">
+            <div class="col-lg-4">
+                ${(est.status || '').toLowerCase() !== 'booked' ? `
+                <div class="card border-0 shadow-sm rounded-4 mb-4">
                     <div class="card-body p-4">
-                        <!-- Dates -->
-                        <div class="row g-3 mb-4">
-                            <div class="col-6">
-                                <label class="fw-bold small mb-1">Proposal Date</label>
-                                <input type="date" class="form-control" id="summary_created_at" value="${curProposalDate}">
-                            </div>
-                            <div class="col-6">
-                                <label class="fw-bold small mb-1">Expiry Date</label>
-                                <input type="date" class="form-control" id="summary_expiry_date" value="${curExpiryDate}">
-                            </div>
+                        <h6 class="text-uppercase text-muted x-small fw-bold mb-3">Project Schedule</h6>
+                        
+                        <div class="mb-3">
+                            <label class="x-small text-muted fw-bold mb-1 d-block"><i class="bi bi-calendar-event me-1"></i> PROPOSAL DATE</label>
+                            <input type="date" class="form-control form-control-sm border-light bg-light" id="summary_created_at" value="${curProposalDate}">
                         </div>
-
-                        <!-- Floors -->
-                        <div class="mb-4">
-                            <label class="fw-bold small mb-1 d-block">No of Floors</label>
-                            <input type="number" class="form-control" id="summary_no_of_floors_input" 
-                                value="${curNoOfFloors}" min="1" max="20" 
-                                onchange="document.getElementById('summary_no_of_floors').value = this.value; document.getElementById('summary_no_of_floors').dispatchEvent(new Event('change'));">
-                            <input type="hidden" id="summary_no_of_floors" value="${curNoOfFloors}">
-                        </div>
-
-                        <!-- Floor Names Mapping -->
+                        
                         <div>
-                            <label class="fw-bold small mb-2 d-block">Floor Names</label>
-                            <div id="floorNameInputs" class="row g-2">
-                                <!-- Floor names will be injected here -->
-                            </div>
+                            <label class="x-small text-muted fw-bold mb-1 d-block"><i class="bi bi-calendar-x me-1"></i> EXPIRY DATE</label>
+                            <input type="date" class="form-control form-control-sm border-light bg-light" id="summary_expiry_date" value="${curExpiryDate}">
                         </div>
                     </div>
-                </div>
-            </div>
+                </div>` : ''}
 
-            <!-- Right Column: Simple Discount Selection (Pill Layout) -->
-            <div class="col-md-7">
-                <div class="card border-0 shadow-sm rounded-4 h-100 bg-white">
-                    <div class="card-body p-4 d-flex flex-column">
-                        <div class="mb-4 d-flex align-items-center">
-                            <div class="bg-primary bg-opacity-10 text-primary rounded-3 p-2 me-3">
-                                <i class="bi bi-ui-checks-grid fs-5"></i>
-                            </div>
-                            <div>
-                                <h5 class="fw-bold m-0 text-dark">One-Tap Discounts</h5>
-                                <p class="text-muted small mb-0">Select a value to apply instantly</p>
-                            </div>
-                        </div>
-
-                        <!-- Pill Selection Stack -->
-                        <div class="discount-pill-selection flex-grow-1">
-                            ${[
-        { id: 'additional_discount', label: 'Additional Discount', max: 10, key: 'additional_discount' },
-        { id: 'special_discount', label: 'Special Discount', max: 5, key: 'special_discount' },
-        { id: 'branch_additional_discount', label: 'Branch Head Discount', max: 2, key: 'branch_additional_discount' },
-        { id: 'rm_additional_discount', label: 'RM Discount', max: 3, key: 'rm_additional_discount' }
-      ].map(d => {
-        const currentVal = Math.round(parseFloat(est[d.key] || 0));
-        const isBelowMark = finalBeforeGst < 600000;
-
-        // Apply compliance logic for visualization
-        let buttons = '';
-        for (let i = 0; i <= d.max; i++) {
-          let btnClass = i === currentVal ? 'btn-primary shadow-sm' : 'btn-outline-light text-dark border-light';
-          let disabled = '';
-          let opacity = '1';
-
-          // Force 0 if below mark for ALL tactical discounts
-          if (isBelowMark && i > 0) {
-            btnClass = 'btn-outline-light text-muted opacity-50';
-            disabled = 'disabled';
-            opacity = '0.5';
-          }
-
-          buttons += `
-                                        <button class="btn btn-sm px-2 py-1 fw-bold rounded-3 me-1 mb-1 transition-all ${btnClass}" 
-                                            onclick="window.updateDiscount('${d.id}', ${i})" 
-                                            ${disabled}
-                                            style="min-width: 40px; font-size: 0.8rem; opacity: ${opacity};">
-                                            ${i}%
-                                        </button>`;
-        }
-
-        const complianceHint = (isBelowMark)
-          ? `<div class="x-small text-danger mt-1 fw-bold animate-pulse"><i class="bi bi-info-circle me-1"></i> Threshold not met</div>`
-          : (d.id === 'additional_discount' && currentVal < 5)
-            ? `<div class="x-small text-warning mt-1 fw-bold"><i class="bi bi-shield-check me-1"></i> Default 5% applied</div>`
-            : '';
-
-        return `
-                                <div class="mb-4">
-                                    <div class="d-flex justify-content-between align-items-center mb-2">
-                                        <div class="text-secondary small fw-bold text-uppercase letter-spacing-1" style="font-size: 0.7rem;">${d.label}</div>
-                                        ${complianceHint}
-                                    </div>
-                                    <div class="d-flex flex-wrap">
-                                        ${buttons}
-                                    </div>
-                                </div>
-                                `;
-      }).join('')}
-                        </div>
-
-                        <!-- Complimentary Interaction Box -->
-                        <div class="p-3 rounded-4 bg-light border-0 mt-2 d-flex align-items-center justify-content-between">
-                            <div class="d-flex align-items-center">
-                                <div class="bg-white rounded-3 p-2 me-3 shadow-sm text-primary">
-                                    <i class="bi bi-gift fs-5"></i>
-                                </div>
-                                <div>
-                                    <div class="fw-bold text-dark small">${complimentaryText}</div>
-                                    <div class="x-small text-muted">Eligible for current value</div>
-                                </div>
-                            </div>
-                            <button class="btn btn-outline-primary btn-sm rounded-pill px-3 fw-bold" 
-                                onclick="new bootstrap.Modal(document.getElementById('complimentaryModal')).show()">
-                                Customize
-                            </button>
+                <div class="card border-0 shadow-sm rounded-4 mb-4">
+                    <div class="card-header bg-white py-3 border-light d-flex justify-content-between align-items-center">
+                        <h6 class="m-0 fw-bold text-uppercase small text-muted">Complimentary Program</h6>
+                        <div class="d-flex gap-2">
+                            ${isAdmin ? `<button class="btn btn-sm ${est.is_complimentary_locked ? 'btn-danger' : 'btn-outline-secondary'} rounded-pill p-1 x-small" style="width:24px;height:24px;display:flex;align-items:center;justify-content:center;" onclick="toggleLock('complimentary', ${est.is_complimentary_locked ? 0 : 1})" title="${est.is_complimentary_locked ? 'Unlock' : 'Lock'} Complimentaries"><i class="bi bi-${est.is_complimentary_locked ? 'lock-fill' : 'unlock'}"></i></button>` : ''}
+                            ${isAdmin ? `<button class="btn btn-sm btn-outline-dark rounded-pill px-3 x-small fw-bold" onclick="openAdminComplimentaryModal()">Edit</button>` : ''}
                         </div>
                     </div>
+                    <div class="card-body p-4 bg-light bg-opacity-25">${complimentaryContent}</div>
                 </div>
             </div>
         </div>
-        <style>
-            .letter-spacing-1 { letter-spacing: 0.5px; }
-            .transition-all { transition: all 0.2s ease; }
-            .btn-outline-light:hover { background-color: #f8f9fa !important; color: #0d6efd !important; border-color: #0d6efd !important; }
-            .hover-lift:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(0,0,0,0.1) !important; }
-            .animate-pulse { animation: pulse 2s infinite; }
-            @keyframes pulse {
-                0% { opacity: 1; }
-                50% { opacity: 0.5; }
-                100% { opacity: 1; }
-            }
-        </style>
+
         `;
   }
-
-  // Helper to update hidden inputs and re-render
-  window.updateDiscount = function (fieldId, val) {
-    val = parseFloat(val) || 0;
-
-    // Limits Mapping
-    const limits = {
-      'additional_discount': 10,
-      'special_discount': 5,
-      'branch_additional_discount': 2,
-      'rm_additional_discount': 3
-    };
-
-    // 1. Check individual limit
-    if (limits[fieldId] && val > limits[fieldId]) {
-      alert(`${fieldId.replace(/_/g, ' ')} cannot exceed ${limits[fieldId]}%`);
-      val = limits[fieldId];
-      const uiInput = document.getElementById('summ_' + fieldId);
-      if (uiInput) uiInput.value = val;
-    }
-
-    // 2. Combined Limit Check (Additional + Branch + RM <= 10)
-    const combinedFields = ['additional_discount', 'branch_additional_discount', 'rm_additional_discount'];
-    if (combinedFields.includes(fieldId)) {
-      let currentAdd = fieldId === 'additional_discount' ? val : parseFloat(document.getElementById('additional_discount')?.value || 0);
-      let currentBranch = fieldId === 'branch_additional_discount' ? val : parseFloat(document.getElementById('branch_additional_discount')?.value || 0);
-      let currentRM = fieldId === 'rm_additional_discount' ? val : parseFloat(document.getElementById('rm_additional_discount')?.value || 0);
-
-      if ((currentAdd + currentBranch + currentRM) > 10) {
-        alert('The combined total of Additional, Branch, and RM discounts cannot exceed 10%');
-        const previousVal = parseFloat(document.getElementById(fieldId)?.value || 0);
-        val = previousVal;
-        const uiInput = document.getElementById('summ_' + fieldId);
-        if (uiInput) uiInput.value = val;
-      }
-    }
-
-    const input = document.getElementById(fieldId);
-    if (input) {
-      input.value = val;
-      if (typeof triggerAutoSave === 'function') triggerAutoSave();
-      setTimeout(generateEstimateSummary, 50);
-    }
-  };
-
-  // Populate Floor Name Inputs and Attach Listeners
-  const floorNamesDiv = document.getElementById('floorNameInputs');
-  if (floorNamesDiv) floorNamesDiv.innerHTML = '';
-  // Only use floors from the main Rooms container to avoid duplicates
-  const floors = document.querySelectorAll('#floorsContainerRooms .floor-container');
-  floors.forEach((f, idx) => {
-    // Correctly find the floor title in the new card structure (could be h5 or h6 depending on section)
-    const titleEl = f.querySelector('h5, h6.floor-title');
-    const title = titleEl?.textContent.trim() || `Floor ${idx + 1} `;
-
-    const col = document.createElement('div');
-    col.className = 'col-12';
-
-    const input = document.createElement('input');
-    input.type = 'text';
-    input.className = 'form-control';
-    input.value = title;
-    input.placeholder = `Floor ${idx + 1} Name`;
-    input.dataset.floorIdx = idx;
-
-    input.addEventListener('input', (e) => {
-      const newTitle = e.target.value || `Floor ${idx + 1}`;
-      if (titleEl) titleEl.innerHTML = `<i class="bi bi-layers-fill me-2"></i> ${newTitle}`;
-      f.querySelectorAll('.add-room-inline').forEach(btn => {
-        btn.innerHTML = `<i class="bi bi-plus-circle me-1"></i> Add Room to ${newTitle}`;
-      });
-      if (typeof triggerAutoSave === 'function') triggerAutoSave();
-    });
-
-    col.appendChild(input);
-    floorNamesDiv.appendChild(col);
-  });
-
-  // Attach Settings Listeners
-  document.getElementById('summary_created_at').addEventListener('change', (e) => {
-    const val = e.target.value;
-    const createdAt = document.getElementById('created_at');
-    const proposalDate = document.getElementById('proposal_date');
-    if (createdAt) createdAt.value = val;
-    if (proposalDate) proposalDate.value = val;
-    if (typeof triggerAutoSave === 'function') triggerAutoSave();
-  });
-
-  document.getElementById('summary_expiry_date').addEventListener('change', (e) => {
-    const val = e.target.value;
-    const hidden = document.getElementById('expiry_date');
-    if (hidden) {
-      hidden.value = val;
-      if (typeof triggerAutoSave === 'function') triggerAutoSave();
-    }
-  });
-
-  document.getElementById('summary_no_of_floors').addEventListener('change', (e) => {
-    const val = e.target.value;
-    const hidden = document.getElementById('no_of_floors');
-    if (hidden) {
-      hidden.value = val;
-      // Notify estimate-form to rebuild floors
-      if (window.addAllSections) {
-        window.addAllSections().then(() => {
-          if (typeof triggerAutoSave === 'function') triggerAutoSave();
-        });
-      }
-    }
-  });
-
 }
+
+// ---------------------------------------------------------
+// ACTIVITY LOG HANDLING
+// ---------------------------------------------------------
+
+window.openActivityLog = function () {
+  const offcanvasEl = document.getElementById('activityLogOffcanvas');
+  if (!offcanvasEl) return;
+
+  const offcanvas = new bootstrap.Offcanvas(offcanvasEl);
+  const content = document.getElementById('activityLogContent');
+  const estimateId = window.ESTIMATE_DATA?.id || (new URLSearchParams(window.location.search)).get('estimate_id');
+
+  if (!estimateId) {
+    alert("Estimate ID not found.");
+    return;
+  }
+
+  content.innerHTML = `
+        <div class="text-center py-5 text-muted">
+            <div class="spinner-border text-dark" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+            <p class="mt-2 small">Loading activities...</p>
+        </div>
+    `;
+
+  offcanvas.show();
+
+  const baseUrl = window.BASE_URL || window.BASE_PATH || '';
+  fetch(`${baseUrl}/api/estimates/activity-log?estimate_id=${estimateId}`)
+    .then(r => r.json())
+    .then(data => {
+      if (data.success && data.logs) {
+        renderActivityLog(data.logs);
+      } else {
+        content.innerHTML = '<div class="alert alert-danger small mx-3 mt-3">Failed to load activities.</div>';
+      }
+    })
+    .catch(err => {
+      console.error(err);
+      content.innerHTML = '<div class="alert alert-danger small mx-3 mt-3">Error loading activities.</div>';
+    });
+};
+
+function renderActivityLog(logs) {
+  const content = document.getElementById('activityLogContent');
+  if (!logs || logs.length === 0) {
+    content.innerHTML = '<div class="text-center py-5 text-muted small">No activity recorded yet.</div>';
+    return;
+  }
+
+  let html = '<div class="timeline-v2 p-3">';
+  logs.forEach(log => {
+    const date = new Date(log.timestamp);
+    const dateStr = date.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+    html += `
+            <div class="timeline-item pb-4 position-relative ps-4 border-start border-light" style="margin-left: 0.5rem;">
+                <div class="timeline-icon position-absolute rounded-circle bg-${log.color} bg-opacity-10 text-${log.color} d-flex align-items-center justify-content-center border border-white" 
+                     style="left: -14px; top: 0; width: 28px; height: 28px; z-index: 1;">
+                    <i class="bi ${log.icon}" style="font-size: 0.75rem;"></i>
+                </div>
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <span class="fw-bold text-dark small">${log.action}</span>
+                    <span class="text-muted" style="font-size: 0.65rem;">${dateStr}</span>
+                </div>
+                <div class="text-muted small">${log.description}</div>
+                <div class="mt-1 opacity-75 d-flex align-items-center gap-1" style="font-size: 0.65rem;">
+                   <i class="bi bi-person-circle"></i> ${log.user}
+                </div>
+            </div>
+        `;
+  });
+  html += '</div>';
+  content.innerHTML = html;
+}
+
+// ---------------------------------------------------------
+// SUPPORTING FUNCTIONS (CLEAN SET)
+// ---------------------------------------------------------
+
+window.updateDiscount = function (fieldId, val) {
+  val = parseFloat(val) || 0;
+  const isAdmin = window.HAS_ADMIN_ACCESS;
+  const limits = { 'additional_discount': 10, 'special_discount': 5, 'branch_additional_discount': 2, 'rm_additional_discount': 3 };
+  if (!isAdmin && limits[fieldId] && val > limits[fieldId]) { alert(`${fieldId.replace(/_/g, ' ')} exceeds ${limits[fieldId]}%`); val = limits[fieldId]; }
+  const combinedFields = ['additional_discount', 'branch_additional_discount', 'rm_additional_discount'];
+  if (!isAdmin && combinedFields.includes(fieldId)) {
+    let a = fieldId === 'additional_discount' ? val : parseFloat(document.getElementById('additional_discount')?.value || 0);
+    let b = fieldId === 'branch_additional_discount' ? val : parseFloat(document.getElementById('branch_additional_discount')?.value || 0);
+    let r = fieldId === 'rm_additional_discount' ? val : parseFloat(document.getElementById('rm_additional_discount')?.value || 0);
+    if ((a + b + r) > 10) { alert('Combined (Additional + Branch + RM) cannot exceed 10%'); val = parseFloat(document.getElementById(fieldId)?.value || 0); }
+  }
+  const input = document.getElementById(fieldId);
+  const summInput = document.getElementById('summ_' + fieldId);
+  if (input) input.value = val;
+  if (summInput) summInput.value = val;
+  if (typeof triggerAutoSave === 'function') triggerAutoSave();
+  setTimeout(generateEstimateSummary, 50);
+};
+
+document.addEventListener('change', function(e) {
+  if (e.target.id === 'summary_created_at') {
+    const v = e.target.value;
+    ['created_at', 'proposal_date'].forEach(id => { const el = document.getElementById(id); if(el) el.value = v; });
+    if (typeof triggerAutoSave === 'function') triggerAutoSave();
+  }
+  if (e.target.id === 'summary_expiry_date') {
+    const el = document.getElementById('expiry_date'); if(el) el.value = e.target.value;
+    if (typeof triggerAutoSave === 'function') triggerAutoSave();
+  }
+});
+
+window.openDiscountModal = function() {
+  const est = window.ESTIMATE_DATA || {};
+  const alertBox = document.getElementById('discountAlerts');
+  if (alertBox) { alertBox.classList.add('d-none'); alertBox.innerHTML = ''; }
+  const isAdmin = window.HAS_ADMIN_ACCESS;
+  const curNet = parseFloat(est.final_cost || 0);
+  const isLocked = !!est.is_discount_locked;
+  const isBelowMark = (curNet < 600000 && !isAdmin);
+  const isDisabled = isBelowMark || isLocked;
+  
+  const setV = (mId, hId, mem) => { 
+    const el = document.getElementById(mId);
+    if (el) el.value = parseFloat(document.getElementById(hId)?.value || mem || 0); 
+  };
+  setV('md_additional', 'additional_discount', est.additional_discount);
+  setV('md_special', 'special_discount', est.special_discount);
+  setV('md_branch', 'branch_additional_discount', est.branch_additional_discount);
+  setV('md_rm', 'rm_additional_discount', est.rm_additional_discount);
+  document.querySelectorAll('.multi-disc-input').forEach(i => i.disabled = isDisabled);
+  
+  if (isDisabled && alertBox) { 
+    alertBox.classList.remove('d-none'); 
+    alertBox.innerHTML = isLocked ? 'Discounts are locked by Admin.' : 'Estimates below ₹6,0,000 are locked for discounts.'; 
+  }
+  const mEl = document.getElementById('multiDiscountModal');
+  if (mEl) bootstrap.Modal.getOrCreateInstance(mEl).show();
+};
+
+window.saveMultiDiscounts = function() {
+  const isAdmin = window.HAS_ADMIN_ACCESS;
+  const vals = {
+    additional_discount: parseFloat(document.getElementById('md_additional').value) || 0,
+    special_discount: parseFloat(document.getElementById('md_special').value) || 0,
+    branch_additional_discount: parseFloat(document.getElementById('md_branch').value) || 0,
+    rm_additional_discount: parseFloat(document.getElementById('md_rm').value) || 0
+  };
+  if (!isAdmin) {
+      if (vals.additional_discount > 10 || vals.special_discount > 5 || vals.branch_additional_discount > 2 || vals.rm_additional_discount > 3 || (vals.additional_discount + vals.branch_additional_discount + vals.rm_additional_discount) > 10) {
+          alert("Discount limits exceeded."); return;
+      }
+  }
+  const btn = document.querySelector('#multiDiscountModal .btn-dark');
+  const org = btn ? btn.innerHTML : '';
+  if (btn) btn.innerHTML = 'Saving...';
+  const cId = document.getElementById('projectIdInput')?.value || '';
+  let p = Promise.resolve();
+  Object.keys(vals).forEach(type => {
+      p = p.then(() => {
+          const fd = new FormData(); fd.append('customer_id', cId); fd.append('discount_type', type); fd.append('discount_value', vals[type]);
+          return fetch(window.BASE_URL + '/estimates/update-discount', { method: 'POST', body: fd })
+                 .then(r => r.json()).then(res => {
+                   if (res.success && res.estimate) {
+                     window.ESTIMATE_DATA = res.estimate;
+                     const el = document.getElementById(type);
+                     if (el) el.value = res.estimate[type] || 0;
+                     if (res.projectComplimentariesDetails) window.PROJECT_COMPLIMENTARIES_DETAILS = res.projectComplimentariesDetails;
+                   }
+                 });
+      });
+  });
+  p.then(() => { setTimeout(generateEstimateSummary, 100); const inst = bootstrap.Modal.getInstance(document.getElementById('multiDiscountModal')); if (inst) inst.hide(); })
+   .catch(e => { console.error(e); alert('Error.'); }).finally(() => { if(btn) btn.innerHTML = org; });
+};
+
+window.openAdminComplimentaryModal = function() {
+  const container = document.getElementById('adminComplimentaryList');
+  if (!container) return;
+  const curMap = {};
+  (window.PROJECT_COMPLIMENTARIES_DETAILS || []).forEach(c => curMap[c.complimentary_id || c.id] = c);
+  let html = (window.ALL_COMPLIMENTARIES || []).map(comp => {
+    const sel = !!curMap[comp.id];
+    const cash = sel && curMap[comp.id].apply_cash_discount == 1;
+    return `
+      <div class="col-md-6 col-lg-4"><div class="card h-100 border transition-all ${sel ? 'border-primary bg-primary bg-opacity-10' : 'border-light bg-white'} shadow-sm">
+          <div class="card-body p-3">
+            <div class="form-check mb-2"><input class="form-check-input admin-comp-cb" type="checkbox" id="admin_comp_${comp.id}" value="${comp.id}" ${sel ? 'checked' : ''} onchange="toggleAdminCashOption(${comp.id}, this)">
+              <label class="form-check-label fw-bold small text-dark" for="admin_comp_${comp.id}">${comp.name}</label></div>
+            ${parseFloat(comp.cash_discount || 0) > 0 ? `
+              <div class="ms-4 p-2 rounded bg-white shadow-sm" id="admin_cash_wrapper_${comp.id}" style="display: ${sel ? 'block' : 'none'}; border-left: 3px solid #198754;">
+                <div class="form-check m-0"><input class="form-check-input admin-cash-cb" type="checkbox" id="admin_cash_${comp.id}" value="1" ${cash ? 'checked' : ''}>
+                  <label class="form-check-label small fw-bold text-success" for="admin_cash_${comp.id}"><i class="bi bi-cash-coin me-1"></i> ₹${parseFloat(comp.cash_discount).toLocaleString('en-IN')}</label></div></div>` : ''}
+          </div></div></div>`;
+  }).join('') || '<div class="p-4 text-center text-muted">No items available.</div>';
+  container.innerHTML = html;
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('adminComplimentaryModal')).show();
+};
+
+window.toggleAdminCashOption = function(id, el) {
+  const c = el.closest('.card');
+  c.classList.toggle('border-primary', el.checked); c.classList.toggle('bg-primary', el.checked); c.classList.toggle('bg-opacity-10', el.checked);
+  c.classList.toggle('border-light', !el.checked); c.classList.toggle('bg-white', !el.checked);
+  const w = document.getElementById(`admin_cash_wrapper_${id}`);
+  if (w) {
+    w.style.display = el.checked ? 'block' : 'none';
+    if (!el.checked) { const cashCb = document.getElementById(`admin_cash_${id}`); if(cashCb) cashCb.checked = false; }
+  }
+};
+
+window.saveAdminComplimentaries = function() {
+  const fd = new FormData();
+  fd.append('estimate_id', document.getElementById('estimateIdInput')?.value || '');
+  fd.append('customer_id', document.getElementById('projectIdInput')?.value || '');
+  fd.append('admin_override', '1');
+  document.querySelectorAll('.admin-comp-cb:checked').forEach(cb => {
+    fd.append('complimentary_ids[]', cb.value);
+    const cch = document.getElementById(`admin_cash_${cb.value}`);
+    if (cch && cch.checked) fd.append(`apply_cash_discount[${cb.value}]`, '1');
+  });
+  const btn = document.querySelector('#adminComplimentaryModal .btn-dark');
+  if (btn) btn.innerHTML = 'Saving...';
+  fetch(window.BASE_URL + '/estimates/update-complimentaries', { method: 'POST', body: fd })
+  .then(r => r.json()).then(res => {
+    if (res.success) {
+      if (res.projectComplimentariesDetails) window.PROJECT_COMPLIMENTARIES_DETAILS = res.projectComplimentariesDetails;
+      bootstrap.Modal.getInstance(document.getElementById('adminComplimentaryModal')).hide();
+      generateEstimateSummary();
+    } else { alert('Failed.'); }
+  }).catch(e => { console.error(e); alert('Error.'); })
+    .finally(() => { if(btn) btn.innerHTML = 'Save Changes'; });
+};
+
+window.handleFinalSubmit = function(isDraft) {
+  const fd = new FormData();
+  fd.append('estimate_id', document.getElementById('estimateIdInput')?.value || '');
+  fd.append('is_draft', isDraft ? '1' : '0');
+  const b = document.querySelector('.btn-primary');
+  if(b) b.innerHTML = 'Submitting...';
+  fetch(window.BASE_URL + '/estimates/submit-estimate', { method: 'POST', body: fd })
+  .then(r => r.json()).then(res => { if(res.success) { window.location.reload(); } else { alert(res.error || 'Failed.'); } })
+  .catch(e => { console.error(e); alert('Network error.'); })
+  .finally(() => { if(b) b.innerHTML = 'Submit Estimate'; });
+};
+
+window.openRaiseRequestModal = function() {
+  const est = window.ESTIMATE_DATA || {};
+  if (typeof raiseRequestModal === 'function') {
+      raiseRequestModal(est);
+  } else {
+      console.error('raiseRequestModal function not found.');
+  }
+};
+
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Enter') {
+    const m = document.getElementById('addProductModal');
+    if (m && m.classList.contains('show')) {
+      e.preventDefault();
+      const sb = document.getElementById('saveProduct'); if(sb) sb.click();
+    }
+  }
+});
+window.toggleLock = function(type, locked) {
+  const estId = window.ESTIMATE_DATA?.id;
+  if (!estId) return;
+  const fd = new FormData();
+  fd.append('estimate_id', estId);
+  fd.append('type', type);
+  fd.append('locked', locked);
+  
+  fetch(window.BASE_URL + '/estimates/toggle-lock', { method: 'POST', body: fd })
+    .then(r => r.json())
+    .then(res => {
+      if (res.success && res.estimate) {
+        window.ESTIMATE_DATA = res.estimate;
+        generateEstimateSummary();
+      }
+    });
+};

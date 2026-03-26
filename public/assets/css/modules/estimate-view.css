@@ -25,7 +25,7 @@
 .view_estimate .timeline-icon {
     width: 30px;
     height: 30px;
-    background: #007bff;
+    background: var(--brand-gradient, linear-gradient(135deg, #0ea5e9 0%, #4f46e5 100%));
     color: #fff;
     border-radius: 50%;
     text-align: center;

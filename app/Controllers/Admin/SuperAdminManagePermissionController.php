@@ -12,6 +12,7 @@ class SuperAdminManagePermissionController extends BaseController
     public function index()
     {
         AuthMiddleware::check();
+        PermissionMiddleware::page('manage_permissions');
         $_SESSION['active_module'] = 'superadmin';
 
         $this->render('superadmin/manage_permissions', [
@@ -24,6 +25,7 @@ class SuperAdminManagePermissionController extends BaseController
     public function pageAction()
     {
         AuthMiddleware::check();
+        PermissionMiddleware::page('manage_permissions');
         $this->service->handlePage($this->request());
         $this->redirect('/superadmin/manage-permissions');
     }
@@ -31,6 +33,7 @@ class SuperAdminManagePermissionController extends BaseController
     public function subAction()
     {
         AuthMiddleware::check();
+        PermissionMiddleware::page('manage_permissions');
         $this->service->handleSubPermission($this->request());
         $this->redirect('/superadmin/manage-permissions');
     }

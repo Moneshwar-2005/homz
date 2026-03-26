@@ -159,7 +159,7 @@ include __DIR__ . '/../../../components/modal.php';
                         .then(response => response.json())
                         .then(data => {
                             if (data.success) {
-                                location.reload();
+                                window.refreshTab('documents');
                             } else {
                                 alert('Upload failed');
                             }
@@ -180,7 +180,7 @@ include __DIR__ . '/../../../components/modal.php';
                     .then(response => response.json())
                     .then(data => {
                         if (data.success) {
-                            location.reload();
+                            window.refreshTab('documents');
                         } else {
                             alert('Delete failed');
                         }

@@ -105,21 +105,27 @@ class EstimatePdfService
 
         foreach ($items as $item) {
             $cat = strtolower($item['category'] ?? '');
+            $scope = $item['scope'] ?? 'normal';
+            $isComp = (strtolower($item['category'] ?? '') === 'complimentary');
 
             if ($cat === 'hardware') {
                 $otherCharges['hardware']['products'][] = $item;
-                $otherCharges['hardware']['total_actual'] += (float) $item['actual_price'];
-                $otherCharges['hardware']['total_offer'] += (float) $item['offer_price'];
-                $hardwareTotal['actual'] += (float) $item['actual_price'];
-                $hardwareTotal['offer'] += (float) $item['offer_price'];
+                if ($scope !== 'removed' && $scope !== 'client' && !$isComp) {
+                    $otherCharges['hardware']['total_actual'] += (float) $item['actual_price'];
+                    $otherCharges['hardware']['total_offer'] += (float) $item['offer_price'];
+                    $hardwareTotal['actual'] += (float) $item['actual_price'];
+                    $hardwareTotal['offer'] += (float) $item['offer_price'];
+                }
                 continue;
             }
             if ($cat === 'services' || $cat === 'other services' || strpos($cat, 'service') !== false) {
                 $otherCharges['services']['products'][] = $item;
-                $otherCharges['services']['total_actual'] += (float) $item['actual_price'];
-                $otherCharges['services']['total_offer'] += (float) $item['offer_price'];
-                $servicesTotal['actual'] += (float) $item['actual_price'];
-                $servicesTotal['offer'] += (float) $item['offer_price'];
+                if ($scope !== 'removed' && $scope !== 'client' && !$isComp) {
+                    $otherCharges['services']['total_actual'] += (float) $item['actual_price'];
+                    $otherCharges['services']['total_offer'] += (float) $item['offer_price'];
+                    $servicesTotal['actual'] += (float) $item['actual_price'];
+                    $servicesTotal['offer'] += (float) $item['offer_price'];
+                }
                 continue;
             }
 
@@ -139,9 +145,6 @@ class EstimatePdfService
                     'total_offer' => 0
                 ];
             }
-
-            $scope = $item['scope'] ?? 'normal';
-            $isComp = (strtolower($item['category'] ?? '') === 'complimentary');
 
             if ($scope === 'removed' || $scope === 'client' || $isComp) {
                 // Don't add to totals, but keep in products list
@@ -172,7 +175,7 @@ class EstimatePdfService
             $scope = $item['scope'] ?? 'normal';
             $isComp = (strtolower($item['category'] ?? '') === 'complimentary');
 
-            if ($scope === 'normal' && !$isComp) {
+            if ($scope !== 'removed' && $scope !== 'client' && !$isComp) {
                 $totalPrice += (float) $item['actual_price'];
                 $totalFinalPrice += (float) $item['offer_price'];
             }
@@ -830,14 +833,13 @@ class EstimatePdfService
         $pdf->SetFont('Arial', 'B', 8);
         $pdf->SetTextColor(0);
 
-        $pdf->Cell(80, 10, 'Product', 0, 0, 'L');
-        $pdf->Cell(10, 10, 'Finish', 0, 0, 'L');
+        $pdf->Cell(95, 10, 'Product', 0, 0, 'L');
         $pdf->Cell(15, 10, 'Rate', 0, 0, 'L');
         $pdf->Cell(15, 10, 'Discount', 0, 0, 'L');
-        $pdf->Cell(20, 10, 'Rate Per Sqft', 0, 0, 'L');
+        $pdf->Cell(18, 10, 'Rate/Sqft', 0, 0, 'L');
         $pdf->Cell(12, 10, 'Area', 0, 0, 'L');
-        $pdf->Cell(18, 10, 'Price', 0, 0, 'L');
-        $pdf->Cell(16, 10, 'Offer Price', 0, 1, 'L');
+        $pdf->Cell(16, 10, 'Price', 0, 0, 'L');
+        $pdf->Cell(15, 10, 'Offer Price', 0, 1, 'L');
         $pdf->Ln(12);
 
         $pdf->SetFont('Arial', '', 8);
@@ -878,8 +880,7 @@ class EstimatePdfService
             }
 
             $row = [
-                ['name' => $product_name, 'description' => $product_description],
-                $p['finish'] ?? '-',
+                ['name' => $product_name, 'description' => 'Finish: ' . ($p['finish'] ?? '-')],
                 ($isComp || !$isNormal) ? '-' : ($p['rate'] ?? '-'),
                 ($isComp || !$isNormal) ? '-' : ((!empty($p['discount']) && $p['discount'] != 0) ? $p['discount'] . '%' : '-'),
                 ($isComp || !$isNormal) ? '-' : ($p['discounted_rate'] ?? '-'),
@@ -888,8 +889,8 @@ class EstimatePdfService
                 $isComp ? 'COMPLIMENTARY' : ($isNormal ? $offerVal : '—')
             ];
 
-            $pdf->SetWidths([80, 10, 15, 15, 20, 12, 18, 16]);
-            $pdf->SetAligns(['L', 'L', 'L', 'L', 'L', 'L', 'L', 'L']);
+            $pdf->SetWidths([95, 15, 15, 18, 12, 16, 15]);
+            $pdf->SetAligns(['L', 'L', 'L', 'L', 'L', 'L', 'L']);
             $pdf->Row($row);
 
             $totalOffer += (float) ($p['offer_price'] ?? 0);

@@ -26,6 +26,8 @@ class EstimateAjaxController
         exit;
     }
 
+
+
     public function saveEstimate()
     {
         AuthMiddleware::check();
@@ -47,12 +49,6 @@ class EstimateAjaxController
         if ($id) {
             $est = $this->service->getEstimateById($id);
 
-            // Promote Draft to Registered on manual Final Save
-            if (($_POST['is_final'] ?? '') === '1' && ($est['status'] ?? '') === 'draft') {
-                $this->service->saveEstimate(['id' => $id, 'status' => 'registered']);
-                $this->logger->logStatusChanged($id, $_SESSION['user_id'] ?? 0, 'draft', 'registered');
-            }
-
             $customerId = $est['customer_id'] ?? $data['customer_id'] ?? $data['project_id'] ?? 0;
             // Only save complimentaries if explicitly provided (not on auto-save/refresh)
             if ($customerId && isset($_POST['complimentary_ids'])) {
@@ -73,7 +69,9 @@ class EstimateAjaxController
         // ... (removed from here)
 
         if ($id) {
-            $this->service->recalculateEstimateTotal($id);
+            $userRole = $_SESSION['user_role'] ?? Auth::role() ?? '';
+            $isAdminOverride = in_array($userRole, ['Superadmin', 'Admin']) || (class_exists('PermissionService') && PermissionService::hasAction('admin'));
+            $this->service->recalculateEstimateTotal($id, $isAdminOverride);
             $est = $this->service->getEstimateById($id);
             $estimateToken = $est['token'] ?? null;
 
@@ -114,7 +112,7 @@ class EstimateAjaxController
                         $this->autoUpdateComplimentaries($customerId, $newTotal, $id, $oldTotal);
 
                         // Recalculate total again after resetting discount
-                        $this->service->recalculateEstimateTotal($id);
+                        $this->service->recalculateEstimateTotal($id, $isAdminOverride);
                         $est = $this->service->getEstimateById($id);
                     }
                 }
@@ -180,8 +178,10 @@ class EstimateAjaxController
             }
         } elseif (in_array($field, $estimateFields)) {
             if ($estimateId) {
+                $userRole = $_SESSION['user_role'] ?? Auth::role() ?? '';
+            $isAdminOverride = in_array($userRole, ['Superadmin', 'Admin']) || (class_exists('PermissionService') && PermissionService::hasAction('admin'));
                 $this->service->saveEstimate(['id' => $estimateId, $field => $value]);
-                $this->service->recalculateEstimateTotal($estimateId);
+                $this->service->recalculateEstimateTotal($estimateId, $isAdminOverride);
                 $response['estimate'] = $this->service->getEstimateById($estimateId);
                 $this->logger->logEstimateUpdated($estimateId, $_SESSION['user_id'] ?? 0, [], [$field => $value], "Updated " . ucwords(str_replace('_', ' ', $field)));
             }
@@ -322,7 +322,9 @@ class EstimateAjaxController
         }
 
         if ($estimateId) {
-            $this->service->recalculateEstimateTotal($estimateId);
+            $userRole = $_SESSION['user_role'] ?? Auth::role() ?? '';
+            $isAdminOverride = in_array($userRole, ['Superadmin', 'Admin']) || (class_exists('PermissionService') && PermissionService::hasAction('admin'));
+            $this->service->recalculateEstimateTotal($estimateId, $isAdminOverride);
             $freshEst = $this->service->getEstimateById($estimateId);
         }
 
@@ -362,25 +364,34 @@ class EstimateAjaxController
         $discountValue = $_POST['discount_value'] ?? null;
         $customerId = $_POST['customer_id'] ?? null;
 
+        $estimate = $this->service->getEstimateByCustomerId($customerId);
+
         if (!$discountType || $discountValue === null || !$customerId) {
             header('Content-Type: application/json');
             echo json_encode(['success' => false, 'message' => 'Missing fields']);
             exit;
         }
 
-        $estimate = $this->service->getEstimateByCustomerId($customerId);
         if (!$estimate) {
             header('Content-Type: application/json');
             echo json_encode(['success' => false, 'message' => 'Estimate not found']);
             exit;
         }
 
+        if (!empty($estimate['is_discount_locked'])) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'Discounts are locked']);
+            exit;
+        }
+
         $oldValue = $estimate[$discountType] ?? 0;
         $oldTotalValue = (float) ($estimate['project_cost'] ?? 0);
 
+        $userRole = $_SESSION['user_role'] ?? Auth::role() ?? '';
+            $isAdminOverride = in_array($userRole, ['Superadmin', 'Admin']) || (class_exists('PermissionService') && PermissionService::hasAction('admin'));
         $result = $this->service->saveEstimate(['id' => $estimate['id'], $discountType => $discountValue]);
         if ($result) {
-            $this->service->recalculateEstimateTotal($estimate['id']);
+            $this->service->recalculateEstimateTotal($estimate['id'], $isAdminOverride);
 
             // Re-fetch to get new total for complimentary check
             $updatedEst = $this->service->getEstimateById($estimate['id']);
@@ -401,7 +412,7 @@ class EstimateAjaxController
         echo json_encode([
             'success' => (bool) $result,
             'estimate' => $finalEst,
-            'projectComplimentariesDetails' => $result ? $this->service->getProjectComplimentaryDetails($customerId, $estimate['id']) : []
+            'projectComplimentariesDetails' => $result ? $this->projectService->getProjectComplimentaryDetails($customerId) : []
         ]);
         exit;
     }
@@ -410,6 +421,7 @@ class EstimateAjaxController
     {
         AuthMiddleware::check();
         $customerId = $_POST['customer_id'] ?? null;
+        $estimateId = $_POST['estimate_id'] ?? null; // Moved up for tripwire
         $complimentaryIds = $_POST['complimentary_ids'] ?? [];
         $applyCashDiscount = $_POST['apply_cash_discount'] ?? [];
 
@@ -424,7 +436,14 @@ class EstimateAjaxController
             exit;
         }
 
-        $oldComplimentaries = $this->service->getProjectComplimentaries($customerId);
+        $estimate = $estimateId ? $this->service->getEstimateById($estimateId) : $this->service->getEstimateByCustomerId($customerId);
+        if ($estimate && !empty($estimate['is_complimentary_locked'])) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'error' => 'Complimentaries are locked']);
+            exit;
+        }
+
+        $oldComplimentaries = $this->projectService->getProjectComplimentaries($customerId);
 
         // Format the data with cash discount flags
         $formattedData = [];
@@ -438,6 +457,8 @@ class EstimateAjaxController
         }
 
         $estimateId = $_POST['estimate_id'] ?? null;
+        $userRole = $_SESSION['user_role'] ?? Auth::role() ?? '';
+            $isAdminOverride = in_array($userRole, ['Superadmin', 'Admin']) || (class_exists('PermissionService') && PermissionService::hasAction('admin'));
         error_log("Calling saveProjectComplimentaries with: " . print_r($formattedData, true) . ", EstimateID: " . $estimateId);
         $result = $this->projectService->saveProjectComplimentaries($customerId, $formattedData, $estimateId);
         error_log("Save result: " . ($result ? 'true' : 'false'));
@@ -445,12 +466,12 @@ class EstimateAjaxController
         // Recalculate estimate total to apply cash discounts
         if ($estimateId) {
             error_log("Recalculating estimate ID: " . $estimateId);
-            $this->service->recalculateEstimateTotal($estimateId);
+            $this->service->recalculateEstimateTotal($estimateId, $isAdminOverride);
             $estimate = $this->service->getEstimateById($estimateId);
         } else {
             $estimate = $this->service->getEstimateByCustomerId($customerId);
             if ($estimate) {
-                $this->service->recalculateEstimateTotal($estimate['id']);
+                $this->service->recalculateEstimateTotal($estimate['id'], $isAdminOverride);
                 $estimate = $this->service->getEstimateById($estimate['id']);
             }
         }
@@ -472,8 +493,36 @@ class EstimateAjaxController
         exit;
     }
 
+    public function toggleEstimateLock()
+    {
+        AuthMiddleware::check();
+        $estimateId = $_POST['estimate_id'] ?? null;
+        $type = $_POST['type'] ?? ''; // 'discount' or 'complimentary'
+        $locked = (int) ($_POST['locked'] ?? 0);
+
+        if (!$estimateId || !in_array($type, ['discount', 'complimentary'])) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'Invalid input']);
+            exit;
+        }
+
+        $field = ($type === 'discount') ? 'is_discount_locked' : 'is_complimentary_locked';
+        $result = $this->service->saveEstimate(['id' => $estimateId, $field => $locked]);
+
+        header('Content-Type: application/json');
+        echo json_encode(['success' => (bool) $result, 'estimate' => $this->service->getEstimateById($estimateId)]);
+        exit;
+    }
+
     private function autoUpdateComplimentaries($customerId, $estimateTotal, $estimateId = null, $oldTotal = null)
     {
+        if ($estimateId) {
+            $est = $this->service->getEstimateById($estimateId);
+            if (!empty($est['is_complimentary_locked'])) {
+                error_log("Complimentaries are locked for estimate $estimateId. Skipping auto-update.");
+                return;
+            }
+        }
         $existing = $this->projectService->getProjectComplimentaryDetails($customerId, $estimateId);
 
         // Value Protection: Only trigger if the project value has actually changed.
@@ -538,18 +587,8 @@ class EstimateAjaxController
             $compId = $comp['id'];
             $applyCash = $existingMap[$compId] ?? 0; // Preserve existing choice
 
-            if ($stableTotal >= 2000000) {
-                // Slab 3: ₹20 Lakhs and Above
-                if ($matches($name, ['queen', 'king'], [])) {
-                    $autoSelectedIds[] = ['complimentary_id' => $compId, 'apply_cash_discount' => $applyCash];
-                }
-            } elseif ($stableTotal >= 1000000) {
-                // Slab 2: ₹10 Lakhs – Below ₹20 Lakhs
-                if ($matches($name, ['queen', 'cot'], ['king'])) {
-                    $autoSelectedIds[] = ['complimentary_id' => $compId, 'apply_cash_discount' => $applyCash];
-                }
-            } elseif ($stableTotal >= 600000) {
-                // Slab 1: ₹6 Lakhs – Below ₹10 Lakhs
+            if ($stableTotal >= 1000000) {
+                // Slab: ₹10 Lakhs and Above - 2ft Chimney
                 if ($matches($name, ['chimney'], [])) {
                     $autoSelectedIds[] = ['complimentary_id' => $compId, 'apply_cash_discount' => $applyCash];
                 }

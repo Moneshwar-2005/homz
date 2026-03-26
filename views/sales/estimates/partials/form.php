@@ -20,8 +20,9 @@ $isEdit = !empty($estimate_id);
 <input type="hidden" name="source_reference" value="<?= $source_reference ?? '' ?>">
 
 <!-- City and Branch are used for product search and filtering -->
-<input type="hidden" id="city" value="<?= $project['city_id'] ?? '' ?>">
+<input type="hidden" id="city" value="<?= $project['city'] ?? '' ?>">
 <input type="hidden" id="group_id" value="<?= $price_group_id ?? '' ?>">
+<input type="hidden" id="product_type" value="<?= $project['product_type'] ?? 'Standard' ?>">
 
 <style>
     .progressbar {
@@ -649,41 +650,11 @@ $isEdit = !empty($estimate_id);
                             </div>
                         </h5>
 
-                        <!-- Global Navigation -->
+                    <!-- Global Navigation -->
                         <div class="accordion accordion-flush" id="sidebarAccordion">
-                            <!-- 0. Estimate Summary -->
+                            <!-- 1. Rooms Section -->
                             <a href="#"
                                 class="list-group-item list-group-item-action border-0 rounded mx-2 px-3 mb-2 section-link d-flex align-items-center active"
-                                data-target="step0_summary" onclick="generateEstimateSummary()">
-                                <i class="bi bi-calculator me-2 text-dark"></i> <span class="fw-medium">Estimate
-                                    Summary</span>
-                            </a>
-
-
-                            <!-- 1. Estimate Configuration -->
-                            <a href="#"
-                                class="list-group-item list-group-item-action border-0 rounded mx-2 px-3 mb-2 section-link d-flex align-items-center"
-                                data-target="step4_adjustments" onclick="generateEstimateSummary()">
-                                <i class="bi bi-sliders me-2 text-success"></i> <span class="fw-medium">Estimate
-                                    Configuration</span>
-                            </a>
-
-                            <!-- 2. Requests Navigation -->
-                            <a href="#"
-                                class="list-group-item list-group-item-action border-0 rounded mx-2 px-3 mb-2 section-link d-flex align-items-center"
-                                data-target="step5_requests">
-                                <i class="bi bi-chat-left-dots me-2 text-info"></i> <span class="fw-medium">Requests
-                                    History</span>
-                                <?php if (!empty($requests)): ?>
-                                    <span class="badge bg-danger rounded-pill ms-auto">
-                                        <?= count($requests) ?>
-                                    </span>
-                                <?php endif; ?>
-                            </a>
-
-                            <!-- 3. Rooms Section -->
-                            <a href="#"
-                                class="list-group-item list-group-item-action border-0 rounded mx-2 px-3 mb-2 section-link d-flex align-items-center"
                                 data-target="step1_rooms" id="roomsSectionLink">
                                 <i class="bi bi-door-open me-2 text-primary"></i>
                                 <span class="fw-medium">Rooms</span>
@@ -697,7 +668,7 @@ $isEdit = !empty($estimate_id);
                                 </div>
                             </div>
 
-                            <!-- 4. Hardware & Fixing -->
+                            <!-- 2. Hardware & Fixing -->
                             <a href="#"
                                 class="list-group-item list-group-item-action border-0 rounded mx-2 px-3 mb-2 section-link d-flex align-items-center"
                                 data-target="step2_hardware">
@@ -705,14 +676,34 @@ $isEdit = !empty($estimate_id);
                                     Fixing</span>
                             </a>
 
-                            <!-- 5. Other Services -->
+                            <!-- 3. Other Services -->
                             <a href="#"
                                 class="list-group-item list-group-item-action border-0 rounded mx-2 px-3 mb-2 section-link d-flex align-items-center"
                                 data-target="step3_services">
                                 <i class="bi bi-lightning-charge me-2 text-warning"></i> <span class="fw-medium">Other
                                     Services</span>
                             </a>
+
+                            <!-- 4. Summary & Settings (merged) -->
+                            <a href="#"
+                                class="list-group-item list-group-item-action border-0 rounded mx-2 px-3 mb-2 section-link d-flex align-items-center"
+                                data-target="step0_summary" onclick="generateEstimateSummary()">
+                                <i class="bi bi-calculator me-2 text-dark"></i> <span class="fw-medium">Summary</span>
+                            </a>
+
+                            <!-- 5. Requests History -->
+                            <a href="#"
+                                class="list-group-item list-group-item-action border-0 rounded mx-2 px-3 mb-2 section-link d-flex align-items-center"
+                                data-target="step_requests">
+                                <i class="bi bi-inbox me-2 text-danger"></i> <span class="fw-medium">Requests</span>
+                                <?php if (!empty($requests)): ?>
+                                    <span class="badge bg-danger rounded-pill ms-auto">
+                                        <?= count($requests) ?>
+                                    </span>
+                                <?php endif; ?>
+                            </a>
                         </div>
+
 
 
 
@@ -725,7 +716,7 @@ $isEdit = !empty($estimate_id);
                                     <button type="button"
                                         class="btn btn-outline-danger w-100 py-2 fw-bold rounded-3 transition-all hover-lift"
                                         onclick="window.open('<?= BASE_PATH ?>/estimates/download/<?= $estimate['token'] ?? '' ?>', '_blank')">
-                                        <i class="bi bi-file-earmark-pdf me-2"></i> PDF Report
+                                        <i class="bi bi-file-earmark-pdf me-2"></i> Download Quote
                                     </button>
 
                                     <?php if (!$is_locked): ?>
@@ -733,17 +724,9 @@ $isEdit = !empty($estimate_id);
                                             class="btn btn-primary w-100 py-3 fw-bold rounded-4 shadow-sm border-0 transition-all hover-lift btn-publish-main"
                                             onclick="handleFinalSubmit(false)"
                                             style="background: linear-gradient(135deg, #212529 0%, #343a40 100%);">
-                                            <i class="bi bi-send-check-fill me-2"></i> Publish Quote
+                                            <i class="bi bi-send-check-fill me-2"></i> Submit
                                         </button>
                                     <?php else: ?>
-                                        <?php if (($estimate['status'] ?? '') === 'booked' && in_array($estimate['qc_status'] ?? 'pending', ['pending', 'qc_rejected'])): ?>
-                                            <button type="button" id="btnSendToQC"
-                                                class="btn btn-warning w-100 py-3 fw-bold rounded-4 shadow-sm border-0 transition-all hover-lift mb-2"
-                                                onclick="QCWorkflow.sendToQC()">
-                                                <i class="bi bi-shield-check me-2"></i> Send to QC
-                                            </button>
-                                        <?php endif; ?>
-
                                         <div class="alert alert-warning py-2 small mb-0 border-0 shadow-sm text-center">
                                             <i class="bi bi-lock-fill me-1"></i> Finalized
                                         </div>
@@ -793,11 +776,11 @@ $isEdit = !empty($estimate_id);
                             <input type="hidden" name="proposal_date" id="proposal_date"
                                 value="<?= $estimate['proposal_date'] ?? date('Y-m-d') ?>">
                             <input type="hidden" name="expiry_date" id="expiry_date"
-                                value="<?= $estimate['expiry_date'] ?? date('Y-m-d', strtotime('+30 days')) ?>">
+                                value="<?= $estimate['expiry_date'] ?? date('Y-m-d', strtotime('+6 days')) ?>">
                             <input type="hidden" name="additional_discount" id="additional_discount"
-                                value="<?= $estimate['additional_discount'] ?? 10 ?>">
+                                value="<?= $estimate['additional_discount'] ?? 0 ?>">
                             <input type="hidden" name="special_discount" id="special_discount"
-                                value="<?= $estimate['special_discount'] ?? 2 ?>">
+                                value="<?= $estimate['special_discount'] ?? 0 ?>">
                             <input type="hidden" name="branch_additional_discount" id="branch_additional_discount"
                                 value="<?= $estimate['branch_additional_discount'] ?? 0 ?>">
                             <input type="hidden" name="rm_additional_discount" id="rm_additional_discount"
@@ -807,20 +790,119 @@ $isEdit = !empty($estimate_id);
 
                             <input type="hidden" name="gst_percentage" id="gst_percentage"
                                 value="<?= $estimate['gst_percentage'] ?? 18 ?>">
+                            <input type="hidden" id="actual_total_val" value="<?= $estimate['actual_cost'] ?? 0 ?>">
+                            <input type="hidden" id="applied_cash_discount" value="<?= $total_cash_discount ?? 0 ?>">
 
-                            <!-- Tab 1: Estimate Summary (Side Entry) -->
-                            <div id="step0_summary" class="content-section">
-                                <div class="d-flex align-items-center justify-content-between mb-4 pb-2 border-bottom">
-                                    <h3 class="fw-bold m-0 text-dark"><i class="bi bi-calculator text-dark me-2"></i>
-                                        Estimate Summary</h3>
-                                </div>
-                                <div id="estimateSummaryContainer">
+                            <!-- Tab 1: Estimate Summary (merged with Config & Requests) -->
+                            <div id="step0_summary" class="content-section d-none">
+                                <div id="estimateSummaryContainer" class="p-0">
                                     <div class="text-center py-5 text-muted">
                                         <div class="spinner-border text-dark" role="status">
                                             <span class="visually-hidden">Loading...</span>
                                         </div>
                                         <p class="mt-3">Analyzing totals...</p>
                                     </div>
+                                </div>
+
+                                <!-- Configuration (merged inline) -->
+                                <div id="estimatesCostContainer" class="mt-4">
+                                    <div class="text-center py-5 text-muted">
+                                        <div class="spinner-border text-dark" role="status">
+                                            <span class="visually-hidden">Loading...</span>
+                                        </div>
+                                        <p class="mt-3">Analyzing configuration...</p>
+                                    </div>
+                                </div>
+
+                                </div>
+                            </div>
+
+                            <div id="step_requests" class="content-section d-none">
+                                <div class="d-flex align-items-center justify-content-between mb-4 pb-2 border-bottom">
+                                    <h3 class="fw-bold m-0 text-dark"><i class="bi bi-chat-left-dots text-info me-2"></i> Requests History</h3>
+                                </div>
+                                
+                                <div class="bg-white p-4 rounded-3 border">
+                                    <?php if (empty($requests)): ?>
+                                    <div class="text-center py-5 text-muted">
+                                        <i class="bi bi-inbox display-1 opacity-25 mb-3"></i>
+                                        <h4 class="fw-light text-secondary">No recorded requests</h4>
+                                        <p class="mt-2 small">No active or past requests have been raised for this estimate yet.</p>
+                                    </div>
+                                    <?php else: ?>
+                                    <div class="table-responsive">
+                                        <table class="table table-hover align-middle custom-table">
+                                            <thead class="bg-light">
+                                                <tr>
+                                                    <th>Type</th>
+                                                    <th>Reason</th>
+                                                    <th>Final Cost</th>
+                                                    <th>Status</th>
+                                                    <th>Raised By</th>
+                                                    <th>Date</th>
+                                                    <th class="text-end">Actions</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <?php foreach ($requests as $req): ?>
+                                                    <tr>
+                                                        <td>
+                                                            <div class="fw-bold text-dark" style="font-size: 0.85rem;">
+                                                                <?= ucfirst(str_replace(['_discount', '_'], ['', ' '], htmlspecialchars($req['request_type']))) ?>
+                                                            </div>
+                                                        </td>
+                                                        <td>
+                                                            <div class="text-wrap" style="max-width: 300px;">
+                                                                <small
+                                                                    class="text-muted"><?= nl2br(htmlspecialchars($req['reason'] ?? '-')) ?></small>
+                                                            </div>
+                                                        </td>
+                                                        <td class="fw-medium">
+                                                            ₹<?= number_format((float) ($req['final_cost'] ?? 0), 2) ?></td>
+                                                        <td>
+                                                            <?php
+                                                            $status = $req['request_status'];
+                                                            $badgeCls = match ($status) {
+                                                                'pending' => 'warning',
+                                                                'approved' => 'success',
+                                                                'rejected' => 'danger',
+                                                                default => 'secondary'
+                                                            };
+                                                            ?>
+                                                            <span
+                                                                class="badge bg-<?= $badgeCls ?> bg-opacity-10 text-<?= $badgeCls ?> border border-<?= $badgeCls ?> border-opacity-25 rounded-pill px-3">
+                                                                <?= ucfirst($status) ?>
+                                                            </span>
+                                                        </td>
+                                                        <td>
+                                                            <small
+                                                                class="fw-medium text-muted"><?= htmlspecialchars($req['created_by_name'] ?? '-') ?></small>
+                                                        </td>
+                                                        <td class="small text-muted">
+                                                            <?= isset($req['created_at']) ? date('d M Y', strtotime($req['created_at'])) : '-' ?>
+                                                        </td>
+                                                        <td class="text-end">
+                                                            <?php if ($status === 'pending' && ($req['created_by'] == Auth::user()->employee_id || Auth::user()->role === 'Superadmin')): ?>
+                                                                <div class="btn-group">
+                                                                    <button type="button" class="btn btn-sm btn-outline-primary"
+                                                                        onclick='editRequest(<?= json_encode($req) ?>)'
+                                                                        title="Edit">
+                                                                        <i class="bi bi-pencil"></i>
+                                                                    </button>
+                                                                    <button type="button" class="btn btn-sm btn-outline-danger"
+                                                                        onclick="deleteRequest(<?= $req['id'] ?>)"
+                                                                        title="Delete">
+                                                                        <i class="bi bi-trash"></i>
+                                                                    </button>
+                                                                </div>
+                                                            <?php endif; ?>
+                                                        </td>
+                                                    </tr>
+                                                <?php endforeach; ?>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    <?php endif; ?>
                                 </div>
                             </div>
 
@@ -861,111 +943,6 @@ $isEdit = !empty($estimate_id);
                                     </div>
                                     <div id="floorsContainerServices"></div>
                                 </div>
-
-                                <div id="step4_adjustments" class="content-section d-none">
-                                    <div
-                                        class="d-flex align-items-center justify-content-between mb-4 pb-2 border-bottom">
-                                        <h3 class="fw-bold m-0 text-dark"><i
-                                                class="bi bi-sliders text-success me-2"></i> Estimate Configuration</h3>
-                                    </div>
-                                    <div id="estimatesCostContainer">
-                                        <div class="text-center py-5 text-muted">
-                                            <div class="spinner-border text-dark" role="status">
-                                                <span class="visually-hidden">Loading...</span>
-                                            </div>
-                                            <p class="mt-3">Analyzing configuration...</p>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <!-- Step 5: Requests -->
-                                <div id="step5_requests" class="content-section d-none">
-                                    <div
-                                        class="d-flex align-items-center justify-content-between mb-4 pb-2 border-bottom">
-                                        <h3 class="fw-bold m-0 text-dark"><i
-                                                class="bi bi-chat-left-dots text-info me-2"></i> Requests History</h3>
-                                    </div>
-
-                                    <?php if (empty($requests)): ?>
-                                        <div class="text-center py-5 text-muted">
-                                            <i class="bi bi-inbox display-1 opacity-25"></i>
-                                            <p class="mt-3">No requests have been raised for this estimate yet.</p>
-                                        </div>
-                                    <?php else: ?>
-                                        <div class="table-responsive">
-                                            <table class="table table-hover align-middle custom-table">
-                                                <thead class="bg-light">
-                                                    <tr>
-                                                        <th>Type</th>
-                                                        <th>Reason</th>
-                                                        <th>Final Cost</th>
-                                                        <th>Status</th>
-                                                        <th>Raised By</th>
-                                                        <th>Date</th>
-                                                        <th class="text-end">Actions</th>
-                                                    </tr>
-                                                </thead>
-                                                <tbody>
-                                                    <?php foreach ($requests as $req): ?>
-                                                        <tr>
-                                                            <td>
-                                                                <div class="fw-bold text-dark" style="font-size: 0.85rem;">
-                                                                    <?= ucfirst(str_replace(['_discount', '_'], ['', ' '], htmlspecialchars($req['request_type']))) ?>
-                                                                </div>
-                                                            </td>
-                                                            <td>
-                                                                <div class="text-wrap" style="max-width: 300px;">
-                                                                    <small
-                                                                        class="text-muted"><?= nl2br(htmlspecialchars($req['reason'] ?? '-')) ?></small>
-                                                                </div>
-                                                            </td>
-                                                            <td class="fw-medium">
-                                                                ₹<?= number_format((float) ($req['final_cost'] ?? 0), 2) ?></td>
-                                                            <td>
-                                                                <?php
-                                                                $status = $req['request_status'];
-                                                                $badgeCls = match ($status) {
-                                                                    'pending' => 'warning',
-                                                                    'approved' => 'success',
-                                                                    'rejected' => 'danger',
-                                                                    default => 'secondary'
-                                                                };
-                                                                ?>
-                                                                <span
-                                                                    class="badge bg-<?= $badgeCls ?> bg-opacity-10 text-<?= $badgeCls ?> border border-<?= $badgeCls ?> border-opacity-25 rounded-pill px-3">
-                                                                    <?= ucfirst($status) ?>
-                                                                </span>
-                                                            </td>
-                                                            <td>
-                                                                <small
-                                                                    class="fw-medium text-muted"><?= htmlspecialchars($req['created_by_name'] ?? '-') ?></small>
-                                                            </td>
-                                                            <td class="small text-muted">
-                                                                <?= isset($req['created_at']) ? date('d M Y', strtotime($req['created_at'])) : '-' ?>
-                                                            </td>
-                                                            <td class="text-end">
-                                                                <?php if ($status === 'pending' && ($req['created_by'] == Auth::user()->employee_id || Auth::user()->role === 'Superadmin')): ?>
-                                                                    <div class="btn-group">
-                                                                        <button type="button" class="btn btn-sm btn-outline-primary"
-                                                                            onclick='editRequest(<?= json_encode($req) ?>)'
-                                                                            title="Edit">
-                                                                            <i class="bi bi-pencil"></i>
-                                                                        </button>
-                                                                        <button type="button" class="btn btn-sm btn-outline-danger"
-                                                                            onclick="deleteRequest(<?= $req['id'] ?>)"
-                                                                            title="Delete">
-                                                                            <i class="bi bi-trash"></i>
-                                                                        </button>
-                                                                    </div>
-                                                                <?php endif; ?>
-                                                            </td>
-                                                        </tr>
-                                                    <?php endforeach; ?>
-                                                </tbody>
-                                            </table>
-                                        </div>
-                                    <?php endif; ?>
-                                </div>
                             </div>
                         </form>
 
@@ -984,16 +961,22 @@ $isEdit = !empty($estimate_id);
 <?php include __DIR__ . '/modals.php'; ?>
 <?php include __DIR__ . '/view-modals.php'; ?>
 
+<?php
+    $rawFloors = $project['floor_names'] ?? 'Ground';
+    $floorNamesArray = array_map('trim', explode(',', $rawFloors));
+    ?>
 <script>
-    // Inject PHP data into JS scope
     window.BASE_URL = "<?= BASE_PATH ?>";
     window.ESTIMATE_DATA = <?= json_encode($estimate ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
     window.ESTIMATE_ITEMS = <?= json_encode(array_values($items ?? []), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
-    window.FLOOR_NAMES = <?= json_encode(array_values($floor_names ?? []), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
+    window.FLOOR_NAMES = <?= json_encode($floorNamesArray, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
     window.PRICE_GROUP_ID = "<?= $price_group_id ?? '' ?>";
     window.IS_LOCKED = <?= $is_locked ? 'true' : 'false' ?>;
     window.PROJECT_COMPLIMENTARIES_DETAILS = <?= json_encode($projectComplimentariesDetails ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
+    window.ALL_COMPLIMENTARIES = <?= json_encode($complimentaries ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
+    window.HAS_ADMIN_ACCESS = <?= (PermissionMiddleware::hasAction('admin') || in_array($_SESSION['user_role'] ?? Auth::user()->role ?? '', ['Superadmin', 'Admin'])) ? 'true' : 'false' ?>;
 </script>
+
 
 <!-- Modular JS Components -->
 <script src="<?= BASE_PATH ?>/public/js/modules/estimate-utils.js?v=<?= time() ?>"></script>

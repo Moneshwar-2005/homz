@@ -4,13 +4,13 @@ class ProjectRepository extends BaseRepository
     public function getProjectByToken($token)
     {
         $stmt = $this->db->prepare("
-            SELECT p.*, c.name as city_name, b.branch_name, rm.full_name as rm_name, des.full_name as designer_name, qc.full_name as qc_name
+            SELECT p.*, c.name as city_name, b.branch_name,
+                   (SELECT GROUP_CONCAT(CONCAT(e.full_name, ' (', pt.role, ')') SEPARATOR ', ')
+                    FROM project_team pt JOIN employee e ON pt.employee_id = e.employee_id
+                    WHERE pt.project_id = p.id AND pt.status = 'active') as team_summary
             FROM projects p
             LEFT JOIN cities c ON p.city = c.id
             LEFT JOIN branch b ON p.branch_id = b.id
-            LEFT JOIN employee rm ON p.relationship_manager = rm.employee_id
-            LEFT JOIN employee des ON p.designer = des.employee_id
-            LEFT JOIN employee qc ON p.qc_team_member_id = qc.employee_id
             WHERE p.token = ?
         ");
         $stmt->execute([$token]);
@@ -20,13 +20,13 @@ class ProjectRepository extends BaseRepository
     public function getProjectByBookingToken($token)
     {
         $stmt = $this->db->prepare("
-            SELECT p.*, c.name as city_name, b.branch_name, rm.full_name as rm_name, des.full_name as designer_name, qc.full_name as qc_name
+            SELECT p.*, c.name as city_name, b.branch_name,
+                   (SELECT GROUP_CONCAT(CONCAT(e.full_name, ' (', pt.role, ')') SEPARATOR ', ')
+                    FROM project_team pt JOIN employee e ON pt.employee_id = e.employee_id
+                    WHERE pt.project_id = p.id AND pt.status = 'active') as team_summary
             FROM projects p
             LEFT JOIN cities c ON p.city = c.id
             LEFT JOIN branch b ON p.branch_id = b.id
-            LEFT JOIN employee rm ON p.relationship_manager = rm.employee_id
-            LEFT JOIN employee des ON p.designer = des.employee_id
-            LEFT JOIN employee qc ON p.qc_team_member_id = qc.employee_id
             WHERE p.booking_token = ? OR p.token = ?
         ");
         $stmt->execute([$token, $token]);
@@ -49,12 +49,32 @@ class ProjectRepository extends BaseRepository
         } else {
             $data['token'] = bin2hex(random_bytes(16));
             $data['status'] = $data['status'] ?? 'active';
-            if (!empty($data['city']))
-                $data['price_group_id'] = $this->getGroupId($data['city'], date('Y-m-d'));
+            if (!empty($data['city'])) {
+                $group = $this->getGroupDetails($data['city'], date('Y-m-d'));
+                if ($group) {
+                    $data['price_group_id'] = $group['group_no'];
+                }
+            }
 
             $newId = $this->insert('projects', $data);
             if ($newId) {
-                $ref = strtoupper(date('M')) . date('Y') . '-' . $newId;
+                $month = date('m');
+                $year = date('Y');
+                $prefix = "HZI-{$month}{$year}-";
+                
+                $stmt = $this->db->prepare("SELECT project_reference FROM projects WHERE project_reference LIKE ? ORDER BY id DESC LIMIT 1");
+                $stmt->execute([$prefix . '%']);
+                $lastRef = $stmt->fetchColumn();
+                
+                if ($lastRef) {
+                    $parts = explode('-', $lastRef);
+                    $lastNum = (int) end($parts);
+                    $nextNum = str_pad($lastNum + 1, 4, '0', STR_PAD_LEFT);
+                } else {
+                    $nextNum = '0001';
+                }
+                
+                $ref = $prefix . $nextNum;
                 $this->update('projects', ['project_reference' => $ref], $newId);
                 return ['id' => $newId, 'token' => $data['token']];
             }
@@ -64,7 +84,29 @@ class ProjectRepository extends BaseRepository
 
     public function updateStatusByToken($token, $status)
     {
+        $project = $this->getProjectByToken($token);
+        if ($project) {
+            $this->logStatusChange($project['id'], $status);
+        }
         return $this->update('projects', ['status' => $status], $token, 'token');
+    }
+
+    public function logStatusChange($projectId, $status)
+    {
+        // Close last open entry if exists
+        $stmt = $this->db->prepare("UPDATE project_status_history SET end_date = NOW() WHERE project_id = ? AND end_date IS NULL");
+        $stmt->execute([$projectId]);
+
+        // Start new entry
+        $stmt = $this->db->prepare("INSERT INTO project_status_history (project_id, status, start_date) VALUES (?, ?, NOW())");
+        $stmt->execute([$projectId, $status]);
+    }
+
+    public function getStatusHistory($projectId)
+    {
+        $stmt = $this->db->prepare("SELECT * FROM project_status_history WHERE project_id = ? ORDER BY start_date DESC");
+        $stmt->execute([$projectId]);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
     public function getTimeline($customer_id)
@@ -105,6 +147,10 @@ class ProjectRepository extends BaseRepository
         ]);
     }
 
+    public function getAdmins(): array
+    {
+        return $this->db->query("SELECT DISTINCT id FROM users WHERE role IN ('SuperAdmin', 'Admin') AND status = 'Active'")->fetchAll(PDO::FETCH_COLUMN);
+    }
     public function getDocuments($customer_id)
     {
         $stmt = $this->db->prepare("SELECT * FROM project_documents WHERE customer_id = ? ORDER BY created_at DESC");
@@ -345,7 +391,7 @@ class ProjectRepository extends BaseRepository
             return [];
         $placeholders = implode(',', array_fill(0, count($employeeIds), '?'));
         $stmt = $this->db->prepare("SELECT designer as employee_id, status, COUNT(*) as count FROM projects WHERE designer IN ($placeholders) AND status IN ('active', 'ongoing', 'booked', 'hold') GROUP BY designer, status");
-        $stmt->execute($employeeIds);
+        $stmt->execute(array_values($employeeIds));
         $results = $stmt->fetchAll(PDO::FETCH_ASSOC);
         $workload = [];
         foreach ($employeeIds as $id)
@@ -365,17 +411,45 @@ class ProjectRepository extends BaseRepository
         return $workload;
     }
 
-    public function getDashboardStats()
+    public function getDashboardStats($filter = 'month')
     {
-        $activeProjects = $this->db->query("SELECT COUNT(*) FROM projects WHERE status IN ('active', 'ongoing')")->fetchColumn();
-        $pendingTasks = $this->db->query("SELECT COUNT(*) FROM project_timeline_tracking WHERE status = 'pending'")->fetchColumn();
+        switch ($filter) {
+            case 'day':
+                $startDate = date('Y-m-d');
+                $endDate = date('Y-m-d');
+                break;
+            case 'week':
+                $startDate = date('Y-m-d', strtotime('monday this week'));
+                $endDate = date('Y-m-d', strtotime('sunday this week'));
+                break;
+            case 'year':
+                $startDate = date('Y-01-01');
+                $endDate = date('Y-12-31');
+                break;
+            case 'month':
+            default:
+                $startDate = date('Y-m-01');
+                $endDate = date('Y-m-t');
+                break;
+        }
+
+        $activeProjects = $this->db->query("SELECT COUNT(*) FROM projects WHERE status IN ('active', 'ongoing', 'booked')")->fetchColumn();
+        $totalProjects = $this->db->query("SELECT COUNT(*) FROM projects")->fetchColumn();
+        $pendingTasks = $this->db->prepare("SELECT COUNT(*) FROM project_timeline_tracking WHERE status = 'pending' AND created_at BETWEEN ? AND ?");
+        $pendingTasks->execute(["$startDate 00:00:00", "$endDate 23:59:59"]);
+        $pendingTasksCount = $pendingTasks->fetchColumn() ?: 0;
+
         $stmt = $this->db->prepare("SELECT SUM(amount) FROM project_receipts WHERE payment_date BETWEEN ? AND ?");
-        $stmt->execute([date('Y-m-01'), date('Y-m-t')]);
+        $stmt->execute([$startDate, $endDate]);
         $revenue = $stmt->fetchColumn() ?: 0;
         $recentActivity = $this->db->query("SELECT t.rescheduled_date as event_date, s.step_name as title, p.project_name FROM project_timeline_tracking t JOIN timeline_master_steps s ON t.step_id = s.id JOIN projects p ON t.customer_id = p.id WHERE t.status = 'completed' ORDER BY t.updated_at DESC LIMIT 5")->fetchAll(PDO::FETCH_ASSOC);
-        $activeLeads = $this->db->query("SELECT COUNT(*) FROM estimates WHERE status = 'active'")->fetchColumn();
+        $activeLeadsStmt = $this->db->prepare("SELECT COUNT(*) FROM estimates WHERE status = 'active' AND created_at BETWEEN ? AND ?");
+        $activeLeadsStmt->execute(["$startDate 00:00:00", "$endDate 23:59:59"]);
+        $activeLeads = $activeLeadsStmt->fetchColumn() ?: 0;
         $upcomingDeadlines = $this->db->query("SELECT t.planned_date, s.step_name, p.project_name FROM project_timeline_tracking t JOIN timeline_master_steps s ON t.step_id = s.id JOIN projects p ON t.customer_id = p.id WHERE t.status = 'pending' AND t.planned_date BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 7 DAY) ORDER BY t.planned_date ASC LIMIT 5")->fetchAll(PDO::FETCH_ASSOC);
-        $statusBreakdown = $this->db->query("SELECT status, COUNT(*) as count FROM projects GROUP BY status")->fetchAll(PDO::FETCH_KEY_PAIR);
+        $statusBreakdownStmt = $this->db->prepare("SELECT status, COUNT(*) as count FROM projects WHERE created_at BETWEEN ? AND ? GROUP BY status");
+        $statusBreakdownStmt->execute(["$startDate 00:00:00", "$endDate 23:59:59"]);
+        $statusBreakdown = $statusBreakdownStmt->fetchAll(PDO::FETCH_KEY_PAIR) ?: [];
         $totalEmployees = $this->db->query("SELECT COUNT(*) FROM employee e JOIN users u ON e.employee_id = u.employee_id WHERE u.status = 'Active'")->fetchColumn();
         $presentEmployees = 0;
         try {
@@ -387,7 +461,19 @@ class ProjectRepository extends BaseRepository
             $pendingRequestsCount = $this->db->query("SELECT COUNT(*) FROM raise_requests WHERE request_status = 'pending'")->fetchColumn();
         } catch (Exception $e) {
         }
-        return ['active_projects' => $activeProjects, 'pending_tasks' => $pendingTasks, 'revenue_this_month' => $revenue, 'active_leads' => $activeLeads, 'recent_activity' => $recentActivity, 'upcoming_deadlines' => $upcomingDeadlines, 'project_status' => $statusBreakdown, 'total_employees' => $totalEmployees, 'present_employees' => $presentEmployees, 'pending_requests' => $pendingRequestsCount];
+        return [
+            'active_projects' => $activeProjects,
+            'total_projects' => $totalProjects,
+            'pending_tasks' => $pendingTasksCount,
+            'revenue_this_month' => $revenue,
+            'active_leads' => $activeLeads,
+            'recent_activity' => $recentActivity,
+            'upcoming_deadlines' => $upcomingDeadlines,
+            'project_status' => $statusBreakdown,
+            'total_employees' => $totalEmployees,
+            'present_employees' => $presentEmployees,
+            'pending_requests' => $pendingRequestsCount
+        ];
     }
 
     public function getProjectComplimentaryDetails($customer_id, $estimate_id = null): array
@@ -458,7 +544,21 @@ class ProjectRepository extends BaseRepository
 
     public function saveBookingData($projectId, $data)
     {
-        return $this->update('projects', ['booking_date' => $data['booking_date'], 'designer' => $data['designer_id'], 'payment_proof_path' => $data['payment_proof_path'], 'plan_pdf_path' => $data['plan_pdf_path'], 'booking_token' => $data['booking_token'], 'proposal_pdf_path' => $data['proposal_pdf_path'] ?? null, 'status' => 'booked'], $projectId);
+        $payload = [
+            'booking_date' => $data['booking_date'],
+            'designer' => $data['designer_id'],
+            'payment_proof_path' => $data['payment_proof_path'],
+            'plan_pdf_path' => $data['plan_pdf_path'],
+            'booking_token' => $data['booking_token'],
+            'proposal_pdf_path' => $data['proposal_pdf_path'] ?? null,
+            'status' => 'booked'
+        ];
+        if (!empty($data['lead_id']))
+            $payload['lead_id'] = $data['lead_id'];
+        if (!empty($data['lead_source']))
+            $payload['lead_source'] = $data['lead_source'];
+
+        return $this->update('projects', $payload, $projectId);
     }
 
     public function finalizeClientSignoff($projectId, $data)
@@ -467,12 +567,79 @@ class ProjectRepository extends BaseRepository
         return $this->update('projects', $data, $projectId);
     }
 
-    public function getGroupId($cityId, $createdDate)
+    public function getGroupDetails($cityId, $createdDate)
     {
-        $stmt = $this->db->prepare("SELECT group_no FROM group_types WHERE ? >= from_date AND (to_date IS NULL OR ? <= to_date) AND city_id = ? LIMIT 1");
+        $stmt = $this->db->prepare("SELECT group_no, group_name FROM group_types WHERE ? >= from_date AND (to_date IS NULL OR ? <= to_date) AND city_id = ? LIMIT 1");
         $stmt->execute([$createdDate, $createdDate, $cityId]);
-        $result = $stmt->fetch(PDO::FETCH_ASSOC);
-        return $result ? $result['group_no'] : null;
+        return $stmt->fetch(PDO::FETCH_ASSOC);
+    }
+
+    public function getGroupDetailsByNo($groupNo, $cityId)
+    {
+        $stmt = $this->db->prepare("SELECT group_no, group_name FROM group_types WHERE group_no = ? AND city_id = ? LIMIT 1");
+        $stmt->execute([$groupNo, $cityId]);
+        return $stmt->fetch(PDO::FETCH_ASSOC);
+    }
+
+    public function getProjectTeam($projectId, $status = 'active')
+    {
+        $stmt = $this->db->prepare("
+            SELECT pt.*, e.full_name, e.job_position, u.id as user_id
+            FROM project_team pt
+            JOIN employee e ON pt.employee_id = e.employee_id
+            JOIN users u ON u.employee_id = e.employee_id
+            WHERE pt.project_id = ? AND pt.status = ?
+            ORDER BY pt.role, pt.assigned_at DESC
+        ");
+        $stmt->execute([$projectId, $status]);
+        return $stmt->fetchAll();
+    }
+
+    public function getProjectTeamHistory($projectId)
+    {
+        $stmt = $this->db->prepare("
+            SELECT pt.*, e.full_name, e.job_position,
+                   ab.full_name as assigned_by_name,
+                   rb.full_name as removed_by_name
+            FROM project_team pt
+            JOIN employee e ON pt.employee_id = e.employee_id
+            LEFT JOIN employee ab ON pt.assigned_by = ab.employee_id
+            LEFT JOIN employee rb ON pt.removed_by = rb.employee_id
+            WHERE pt.project_id = ?
+            ORDER BY pt.assigned_at DESC
+        ");
+        $stmt->execute([$projectId]);
+        return $stmt->fetchAll();
+    }
+
+    public function assignTeamMember($projectId, $employeeId, $role, $assignedBy)
+    {
+        $stmt = $this->db->prepare("
+            INSERT INTO project_team (project_id, employee_id, role, assigned_by, status)
+            VALUES (?, ?, ?, ?, 'active')
+            ON DUPLICATE KEY UPDATE status = 'active', assigned_at = CURRENT_TIMESTAMP, assigned_by = VALUES(assigned_by), removed_at = NULL, removed_by = NULL
+        ");
+        return $stmt->execute([$projectId, $employeeId, $role, $assignedBy]);
+    }
+
+    public function removeTeamMember($projectId, $employeeId, $role, $removedBy)
+    {
+        $stmt = $this->db->prepare("
+            UPDATE project_team
+            SET status = 'removed', removed_at = CURRENT_TIMESTAMP, removed_by = ?
+            WHERE project_id = ? AND employee_id = ? AND role = ? AND status = 'active'
+        ");
+        return $stmt->execute([$removedBy, $projectId, $employeeId, $role]);
+    }
+
+    public function clearRoleMembers($projectId, $role, $removedBy)
+    {
+        $stmt = $this->db->prepare("
+            UPDATE project_team 
+            SET status = 'removed', removed_at = CURRENT_TIMESTAMP, removed_by = ?
+            WHERE project_id = ? AND role = ? AND status = 'active'
+        ");
+        return $stmt->execute([$removedBy, $projectId, $role]);
     }
 
     /* ======================
@@ -486,16 +653,17 @@ class ProjectRepository extends BaseRepository
     {
         return $this->getRequests('pending');
     }
-    public function getRequests($status = null, array $approveCityIds = [], $employeeId = null, $isSuperadmin = false): array
+    public function getRequests($status = 'pending', $approveCityIds = [], $employeeId = null, $isSuperadmin = false, $filters = []): array
     {
         $where = "WHERE 1=1";
         $params = [];
-        if ($status) {
+
+        if ($status !== 'all') {
             $where .= " AND r.request_status = ?";
             $params[] = $status;
         }
 
-        if (!$isSuperadmin && $employeeId) {
+        if (!$isSuperadmin) {
             $subWhere = "(r.created_by = ?";
             $params[] = $employeeId;
 
@@ -510,18 +678,55 @@ class ProjectRepository extends BaseRepository
             $where .= " AND $subWhere";
         }
 
-        $sql = "SELECT r.*, p.project_name, p.project_reference, e.quote_reference, e.token as estimate_token, u.full_name as created_by_name FROM raise_requests r JOIN projects p ON p.id = r.customer_id LEFT JOIN estimates e ON e.id = r.estimate_id LEFT JOIN employee u ON u.employee_id = r.created_by $where ORDER BY r.created_at DESC";
-        $stmt = $this->db->prepare($sql);
-        $stmt->execute($params);
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
-    }
-    public function getRequestsByEstimate($estimateId): array
-    {
-        $sql = "SELECT r.*, p.project_name, p.project_reference, e.quote_reference, u.full_name as created_by_name 
+        // Additional Filters
+        if (!empty($filters['search'])) {
+            $s = '%' . $filters['search'] . '%';
+            $where .= " AND (p.name LIKE ? OR p.project_reference LIKE ? OR e.quote_reference LIKE ?)";
+            $params[] = $s;
+            $params[] = $s;
+            $params[] = $s;
+        }
+
+        if (!empty($filters['branch_id'])) {
+            $where .= " AND p.branch_id = ?";
+            $params[] = $filters['branch_id'];
+        }
+
+        if (!empty($filters['city_id'])) {
+            $where .= " AND p.city = ?";
+            $params[] = $filters['city_id'];
+        }
+
+        $sql = "SELECT r.*, p.project_name, p.project_reference, p.name as customer_name,
+                       e.quote_reference, e.token as estimate_token, 
+                       e.project_cost, e.gst_percentage, r.requested_value,
+                       e.additional_discount, e.rm_additional_discount, e.branch_additional_discount,
+                       e.special_discount, e.festive_discount,
+                       u.full_name as created_by_name, ap.full_name as approved_by_name
                 FROM raise_requests r 
                 JOIN projects p ON p.id = r.customer_id 
                 LEFT JOIN estimates e ON e.id = r.estimate_id 
                 LEFT JOIN employee u ON u.employee_id = r.created_by 
+                LEFT JOIN employee ap ON ap.employee_id = r.approved_by
+                $where 
+                ORDER BY r.created_at DESC";
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute(array_values($params));
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+    public function getRequestsByEstimate($estimateId): array
+    {
+        $sql = "SELECT r.*, p.project_name, p.project_reference, p.name as customer_name,
+                       e.quote_reference, e.token as estimate_token,
+                       e.project_cost, e.gst_percentage, r.requested_value,
+                       e.additional_discount, e.rm_additional_discount, e.branch_additional_discount,
+                       e.special_discount, e.festive_discount,
+                       u.full_name as created_by_name, ap.full_name as approved_by_name
+                FROM raise_requests r 
+                JOIN projects p ON p.id = r.customer_id 
+                LEFT JOIN estimates e ON e.id = r.estimate_id 
+                LEFT JOIN employee u ON u.employee_id = r.created_by 
+                LEFT JOIN employee ap ON ap.employee_id = r.approved_by
                 WHERE r.estimate_id = ? 
                 ORDER BY r.created_at DESC";
         $stmt = $this->db->prepare($sql);
@@ -530,30 +735,41 @@ class ProjectRepository extends BaseRepository
     }
     public function getRequestsByProject($projectId): array
     {
-        $sql = "SELECT r.*, p.project_name, p.project_reference, e.quote_reference, e.token as estimate_token, u.full_name as created_by_name 
+        $sql = "SELECT r.*, p.project_name, p.project_reference, p.name as customer_name,
+                       e.quote_reference, e.token as estimate_token,
+                       e.project_cost, e.gst_percentage, r.requested_value,
+                       e.additional_discount, e.rm_additional_discount, e.branch_additional_discount,
+                       e.special_discount, e.festive_discount,
+                       u.full_name as created_by_name, ap.full_name as approved_by_name
                 FROM raise_requests r 
                 JOIN projects p ON p.id = r.customer_id 
                 LEFT JOIN estimates e ON e.id = r.estimate_id 
                 LEFT JOIN employee u ON u.employee_id = r.created_by 
+                LEFT JOIN employee ap ON ap.employee_id = r.approved_by
                 WHERE r.customer_id = ? 
                 ORDER BY r.created_at DESC";
         $stmt = $this->db->prepare($sql);
         $stmt->execute([$projectId]);
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
-    public function updateRequestStatus($id, $status)
+    public function updateRequestStatus($id, $status, $approvedBy = null)
     {
-        return $this->update('raise_requests', ['request_status' => $status], $id);
+        $data = [
+            'request_status' => $status,
+            'approved_by' => $approvedBy,
+            'approved_at' => date('Y-m-d H:i:s')
+        ];
+        return $this->update('raise_requests', $data, $id);
     }
     public function updateRequest($id, array $data)
     {
         return $this->update('raise_requests', ['reason' => $data['reason']], $id);
     }
-    public function getRequestById($id)
+    public function getRequestById($id): ?array
     {
-        $stmt = $this->db->prepare("SELECT r.*, p.project_name, u.full_name as created_by_name FROM raise_requests r JOIN projects p ON p.id = r.customer_id LEFT JOIN employee u ON u.employee_id = r.created_by WHERE r.id = ?");
+        $stmt = $this->db->prepare("SELECT r.*, p.project_name, p.token as project_token, e.token as estimate_token, u.full_name as created_by_name, usr.id as user_id FROM raise_requests r JOIN projects p ON p.id = r.customer_id LEFT JOIN estimates e ON e.id = r.estimate_id LEFT JOIN employee u ON u.employee_id = r.created_by JOIN users usr ON usr.employee_id = r.created_by WHERE r.id = ?");
         $stmt->execute([$id]);
-        return $stmt->fetch(PDO::FETCH_ASSOC);
+        return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
     }
     public function deleteRaiseRequest($id)
     {

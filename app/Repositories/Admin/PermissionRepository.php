@@ -48,6 +48,40 @@ class PermissionRepository extends BaseRepository
     }
 
     /**
+     * Get all active user IDs by role(s)
+     */
+    public function getUserIdsByRole(array $roles): array
+    {
+        $placeholders = implode(',', array_fill(0, count($roles), '?'));
+        $stmt = $this->db->prepare("
+            SELECT DISTINCT id FROM users
+            WHERE role IN ($placeholders) AND status = 'active'
+        ");
+        $stmt->execute($roles);
+        return $stmt->fetchAll(PDO::FETCH_COLUMN);
+    }
+
+    /**
+     * Get all user IDs that have a specific sub-permission, filtered by city if the permission requires it
+     */
+    public function getUsersBySubPermissionForCity(string $slug, int $cityId): array
+    {
+        $stmt = $this->db->prepare("
+            SELECT DISTINCT u.id
+            FROM sub_permission_assignments spa
+            JOIN sub_permissions sp ON sp.id = spa.sub_permission_id
+            JOIN users u ON u.employee_id = spa.employee_id
+            WHERE sp.slug = ? AND u.status = 'active'
+            AND (sp.requires_city_scope = 0 OR EXISTS (
+                SELECT 1 FROM user_cities uc 
+                WHERE uc.user_id = u.id AND uc.sub_permission_id = sp.id AND uc.city_id = ?
+            ))
+        ");
+        $stmt->execute([$slug, $cityId]);
+        return $stmt->fetchAll(PDO::FETCH_COLUMN);
+    }
+
+    /**
      * Get sub_permission_id by slug
      */
     public function getSubPermissionIdBySlug($slug)

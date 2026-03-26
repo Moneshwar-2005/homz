@@ -69,6 +69,15 @@ async function saveProductAuto(product, roomName, floorName, row) {
       }
       if (res?.estimate) {
         window.ESTIMATE_DATA = res.estimate;
+        
+        // Sync hidden inputs for discounts
+        ['additional_discount', 'special_discount', 'branch_additional_discount', 'rm_additional_discount', 'festive_discount'].forEach(field => {
+            const input = document.getElementById(field);
+            if (input && res.estimate[field] !== undefined) {
+                input.value = res.estimate[field];
+            }
+        });
+
         if (typeof generateEstimateSummary === 'function') generateEstimateSummary();
       }
     } else {
@@ -81,13 +90,15 @@ async function fetchProducts(query) {
   const productSearchList = document.getElementById("productSearchList");
   const cityId = document.getElementById("city")?.value || "";
   const groupId = document.getElementById("group_id")?.value || "";
+  const productType = document.getElementById("product_type")?.value || "Standard";
   const category = window.currentCategoryRaw || "room";
 
   console.log('[Product Filter]', {
     query,
     category,
     cityId,
-    groupId
+    groupId,
+    productType
   });
 
   // Allow empty query to fetch all products in category
@@ -99,7 +110,7 @@ async function fetchProducts(query) {
   try {
     let url = `/api/products/search?search=${encodeURIComponent(
       query,
-    )}&category=${category}&city_id=${cityId}&group=${groupId}`;
+    )}&category=${category}&city_id=${cityId}&group=${groupId}&product_type=${productType}`;
     if (typeof BASE_URL !== "undefined") {
       const base = BASE_URL.replace(/\/$/, "");
       url = base + url;

@@ -30,6 +30,12 @@ class ProductController extends BaseController
         $groupNo = $this->query('group_no');
         $category = $this->query('category');
         $status = $this->query('status');
+
+        if (!$category && !$status && $this->query('search') === null) {
+            $category = 'hardware';
+            $status = 'active';
+        }
+        $productType = $this->query('product_type') ?? 'Standard';
         $search = $this->query('search');
 
         $cities = $this->service->getCities();
@@ -52,13 +58,22 @@ class ProductController extends BaseController
             }
         }
 
-        $filters = array_filter([
+        if (!$status) {
+            $status = 'active';
+        }
+
+        $filters = [
             'city_id' => $cityId,
             'group_no' => $groupNo,
             'category' => $category,
             'status' => $status,
+            'product_type' => $productType,
             'search' => $search
-        ]);
+        ];
+
+        $filters = array_filter($filters, function ($value) {
+            return $value !== null && $value !== '';
+        });
 
         // Paginated products + total count (two fast queries)
         $products = $this->service->getProductsByFilters($filters, $page, $perPage);
@@ -99,6 +114,7 @@ class ProductController extends BaseController
             'filters' => $filters,
             'selectedCityId' => $cityId,
             'selectedGroupNo' => $groupNo,
+            'selectedProductType' => $productType,
             'canAdd' => $canAdd,
             'canEdit' => $canEdit,
             'canDelete' => $canDelete,
@@ -143,6 +159,31 @@ class ProductController extends BaseController
             header('Location: ' . BASE_PATH . '/sales/products');
             exit;
         }
+    }
+
+    /**
+     * Quick store new product via API
+     */
+    public function apiStore()
+    {
+        AuthMiddleware::check();
+        PermissionMiddleware::page('products');
+
+        $data = $this->request();
+        if (!empty($data)) {
+            // Direct if has product_add or product_approve
+            $hasDirectPermission = PermissionMiddleware::hasAction('product_add') || PermissionMiddleware::hasAction('product_approve');
+            $productId = $this->service->saveProduct($data, $hasDirectPermission);
+
+            if ($productId) {
+                $this->jsonResponse([
+                    'success' => true,
+                    'message' => $hasDirectPermission ? 'Product added successfully.' : 'Product request submitted for approval.',
+                    'product_id' => $productId
+                ]);
+            }
+        }
+        $this->jsonResponse(['success' => false, 'message' => 'Failed to add product.'], 400);
     }
 
     /**
@@ -311,6 +352,29 @@ class ProductController extends BaseController
         $this->jsonResponse(['success' => false, 'message' => 'Invalid data'], 400);
     }
 
+    public function apiBulkEdit()
+    {
+        AuthMiddleware::check();
+        PermissionMiddleware::page('products');
+        PermissionMiddleware::action('product_edit');
+
+        $productsJson = $this->request('products');
+        $products = json_decode($productsJson, true);
+
+        if (!empty($products) && is_array($products)) {
+            $count = 0;
+            $isAdmin = PermissionMiddleware::hasAction('product_approve');
+            foreach ($products as $p) {
+                if (!empty($p['id'])) {
+                    $this->service->saveProduct($p, $isAdmin);
+                    $count++;
+                }
+            }
+            $this->jsonResponse(['success' => true, 'count' => $count]);
+        }
+        $this->jsonResponse(['success' => false, 'message' => 'Invalid data'], 400);
+    }
+
     /**
      * Delete group type (admin only)
      */
@@ -377,7 +441,7 @@ class ProductController extends BaseController
         AuthMiddleware::check();
         PermissionMiddleware::page('products');
 
-        $perPage = 30;
+        $perPage = (int) ($this->query('limit') ?? 30);
         $page = max(1, (int) ($this->query('page') ?? 1));
 
         $filters = array_filter([
@@ -385,19 +449,28 @@ class ProductController extends BaseController
             'group_no' => $this->query('group_no'),
             'category' => $this->query('category'),
             'status' => $this->query('status'),
+            'product_type' => $this->query('product_type'),
             'search' => $this->query('search'),
+            'sort' => $this->query('sort'),
+            'order' => $this->query('order'),
         ]);
 
         $products = $this->service->getProductsByFilters($filters, $page, $perPage);
         $totalCount = $this->service->countProductsByFilters($filters);
         $totalPages = (int) ceil($totalCount / $perPage);
 
+        // Render HTML for rows
+        $rowsHtml = renderView('sales.products.partials.table-rows', [
+            'rows' => $products
+        ]);
+
         $this->jsonResponse([
-            'products' => $products,
-            'totalCount' => $totalCount,
-            'totalPages' => $totalPages,
-            'currentPage' => $page,
-            'perPage' => $perPage
+            'rows' => $rowsHtml,
+            'pagination' => [
+                'current' => $page,
+                'total' => $totalPages,
+                'total_records' => $totalCount
+            ]
         ]);
     }
 
@@ -430,7 +503,8 @@ class ProductController extends BaseController
             'search' => $_GET['search'] ?? '',
             'category' => $_GET['category'] ?? '',
             'group' => $_GET['group'] ?? '',
-            'city_id' => $_GET['city_id'] ?? ''
+            'city_id' => $_GET['city_id'] ?? '',
+            'product_type' => $_GET['product_type'] ?? ''
         ];
         $mode = $_GET['mode'] ?? '';
         $customerId = $_GET['customer_id'] ?? null;

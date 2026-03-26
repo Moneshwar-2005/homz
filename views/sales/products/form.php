@@ -1,4 +1,8 @@
 <style>
+    body {
+        background-color: #fafaf9 !important;
+    }
+
     .form-page-header {
         background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
         border-radius: 16px;
@@ -170,18 +174,26 @@ include __DIR__ . '/../../components/breadcrumb.php';
                     <i class="bi bi-info-circle"></i> Basic Information
                 </div>
                 <div class="row mb-3">
-                    <div class="col-md-8">
+                    <div class="col-md-6">
                         <label for="name" class="form-label">Product Name <span class="text-danger">*</span></label>
                         <input type="text" class="form-control" id="name" name="name"
                             value="<?= htmlspecialchars($product['name'] ?? '') ?>" required
                             placeholder="e.g., Kitchen Base Unit">
                     </div>
-                    <div class="col-md-4">
+                    <div class="col-md-3">
                         <label for="category" class="form-label">Category <span class="text-danger">*</span></label>
                         <select class="form-select" id="category" name="category" required>
                             <option value="room" <?= (isset($product['category']) && $product['category'] == 'room') ? 'selected' : '' ?>>Room</option>
                             <option value="service" <?= (isset($product['category']) && $product['category'] == 'service') ? 'selected' : '' ?>>Service</option>
                             <option value="hardware" <?= (isset($product['category']) && $product['category'] == 'hardware') ? 'selected' : '' ?>>Hardware</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label for="product_type" class="form-label">Product Type <span
+                                class="text-danger">*</span></label>
+                        <select class="form-select" id="product_type" name="product_type" required>
+                            <option value="Standard" <?= (isset($product['product_type']) && $product['product_type'] == 'Standard') ? 'selected' : '' ?>>Standard</option>
+                            <option value="Premium" <?= (isset($product['product_type']) && $product['product_type'] == 'Premium') ? 'selected' : '' ?>>Premium</option>
                         </select>
                     </div>
                 </div>

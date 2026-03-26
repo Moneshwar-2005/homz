@@ -41,20 +41,30 @@ class EstimateRepository extends BaseRepository
             $where[] = "p.project_type = ?";
             $params[] = $p['project_type'];
         }
+
+        // Role-based filters using project_team
         if (!empty($p['relationship_manager'])) {
-            $where[] = "p.relationship_manager = ?";
+            $where[] = "EXISTS (SELECT 1 FROM project_team pt WHERE pt.project_id = p.id AND pt.employee_id = ? AND pt.role = 'Relationship Manager' AND pt.status = 'active')";
             $params[] = $p['relationship_manager'];
         }
         if (!empty($p['designer'])) {
-            $where[] = "p.designer = ?";
+            $where[] = "EXISTS (SELECT 1 FROM project_team pt WHERE pt.project_id = p.id AND pt.employee_id = ? AND pt.role = 'Designer' AND pt.status = 'active')";
             $params[] = $p['designer'];
         }
         if (!empty($p['qc_team_member_id'])) {
-            $where[] = "p.qc_team_member_id = ?";
+            $where[] = "EXISTS (SELECT 1 FROM project_team pt WHERE pt.project_id = p.id AND pt.employee_id = ? AND pt.role = 'QC' AND pt.status = 'active')";
             $params[] = $p['qc_team_member_id'];
         }
+        if (!empty($p['created_month'])) {
+            $where[] = "DATE_FORMAT(p.created_at, '%Y-%m') = ?";
+            $params[] = $p['created_month'];
+        }
+        if (!empty($p['booking_month'])) {
+            $where[] = "DATE_FORMAT(p.booking_date, '%Y-%m') = ?";
+            $params[] = $p['booking_month'];
+        }
 
-        if (Auth::user()->role === 'Superadmin') {
+        if (PermissionService::hasAction('admin')) {
             // No extra filter
         } elseif (!empty($p['user_branches'])) {
             $where[] = "p.branch_id IN (" . implode(',', array_map(fn($b) => (int) $b['branch_id'], $p['user_branches'])) . ")";
@@ -63,9 +73,7 @@ class EstimateRepository extends BaseRepository
         } elseif (PermissionService::hasAction('load')) {
             // Global load
         } else {
-            $where[] = "(p.relationship_manager = ? OR p.designer = ? OR p.qc_team_member_id = ?)";
-            $params[] = $p['user_employee_id'];
-            $params[] = $p['user_employee_id'];
+            $where[] = "EXISTS (SELECT 1 FROM project_team pt WHERE pt.project_id = p.id AND pt.employee_id = ? AND pt.status = 'active')";
             $params[] = $p['user_employee_id'];
         }
 
@@ -90,7 +98,10 @@ class EstimateRepository extends BaseRepository
         }
 
         $stmt = $this->db->prepare("
-            SELECT SQL_CALC_FOUND_ROWS p.*, p.id as id, b.branch_name, c.name as city_name, COUNT(e.id) as estimate_count
+            SELECT SQL_CALC_FOUND_ROWS p.*, p.id as id, b.branch_name, c.name as city_name, COUNT(e.id) as estimate_count,
+                   (SELECT GROUP_CONCAT(CONCAT(e.full_name, ' (', pt.role, ')') SEPARATOR ', ')
+                    FROM project_team pt JOIN employee e ON pt.employee_id = e.employee_id
+                    WHERE pt.project_id = p.id AND pt.status = 'active') as team_summary
             FROM projects p
             LEFT JOIN estimates e ON p.id = e.customer_id
             LEFT JOIN branch b ON b.id = p.branch_id
@@ -136,10 +147,10 @@ class EstimateRepository extends BaseRepository
         $stmt->execute([$customer_id]);
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
-    public function getCurrentEstimate($customer_id)
+    public function getCurrentEstimate($customerId)
     {
-        $stmt = $this->db->prepare("SELECT * FROM estimates WHERE customer_id = ? AND is_current = 1 LIMIT 1");
-        $stmt->execute([$customer_id]);
+        $stmt = $this->db->prepare("SELECT * FROM estimates WHERE customer_id = ? AND status NOT IN ('inactive', 'lost', 'snapshot') ORDER BY (is_locked = 0) DESC, id DESC LIMIT 1");
+        $stmt->execute([$customerId]);
         return $stmt->fetch(PDO::FETCH_ASSOC);
     }
 
@@ -170,11 +181,27 @@ class EstimateRepository extends BaseRepository
             return $id;
         } else {
             $data['token'] = bin2hex(random_bytes(16));
-            $data['status'] = $data['status'] ?? 'draft';
+            $data['status'] = $data['status'] ?? 'active';
             $newId = $this->insert('estimates', $data);
 
             if ($newId) {
-                $ref = strtoupper(date('M')) . date('Y') . '-' . $newId;
+                $monthStr = strtoupper(date('M'));
+                $yearStr = date('Y');
+                $prefix = "{$monthStr}{$yearStr}-";
+                
+                $stmt = $this->db->prepare("SELECT quote_reference FROM estimates WHERE quote_reference LIKE ? ORDER BY id DESC LIMIT 1");
+                $stmt->execute([$prefix . '%']);
+                $lastRef = $stmt->fetchColumn();
+                
+                if ($lastRef) {
+                    $parts = explode('-', $lastRef);
+                    $lastNum = (int) end($parts);
+                    $nextNum = str_pad($lastNum + 1, 4, '0', STR_PAD_LEFT);
+                } else {
+                    $nextNum = '0001';
+                }
+                
+                $ref = $prefix . $nextNum;
                 $this->update('estimates', ['quote_reference' => $ref], $newId);
                 return $newId;
             }
@@ -220,14 +247,20 @@ class EstimateRepository extends BaseRepository
         }
     }
 
-    public function lockEstimate($estimateId, $stepId, $stageNumber)
+    public function lockEstimate($estimateId, $stepId, $stageNumber, $lockEstimateType = null)
     {
-        return $this->update('estimates', [
+        $updateFields = [
             'is_locked' => 1,
             'locked_at_step_id' => $stepId,
             'locked_at_stage' => $stageNumber,
             'is_current' => 0
-        ], $estimateId);
+        ];
+
+        if ($lockEstimateType) {
+            $updateFields['estimate_type'] = $lockEstimateType;
+        }
+
+        return $this->update('estimates', $updateFields, $estimateId);
     }
 
     public function lockAllProjectEstimates($projectId, $stepId, $stageNumber)
@@ -260,7 +293,7 @@ class EstimateRepository extends BaseRepository
             $new['locked_at_stage'] = null;
             $new['is_current'] = 0; // Drafts are NOT current by default. The locked contract remains current.
             $new['parent_estimate_id'] = $estimateId;
-            $new['status'] = 'draft';
+            $new['status'] = 'active';
 
             $newId = $this->insert('estimates', $new);
             if (!$newId)
@@ -290,7 +323,7 @@ class EstimateRepository extends BaseRepository
     ======================= */
     public function getItems($estimateId)
     {
-        $stmt = $this->db->prepare("SELECT * FROM estimate_items WHERE estimate_id = ? ORDER BY sort_order ASC, id ASC");
+        $stmt = $this->db->prepare("SELECT * FROM estimate_items WHERE estimate_id = ? AND product_name IS NOT NULL AND TRIM(product_name) != '' ORDER BY sort_order ASC, id ASC");
         $stmt->execute([$estimateId]);
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
@@ -401,5 +434,50 @@ class EstimateRepository extends BaseRepository
     public function getComplimentaries()
     {
         return $this->all('complimentaries');
+    }
+    public function saveProjectComplimentaries($customerId, array $complimentaryData, $estimateId = null)
+    {
+        try {
+            $this->db->beginTransaction();
+            
+            // Delete existing for this project (or estimate if specific)
+            $where = "customer_id = ?";
+            $params = [$customerId];
+            if ($estimateId) {
+                $where .= " AND estimate_id = ?";
+                $params[] = $estimateId;
+            }
+            $stmt = $this->db->prepare("DELETE FROM project_complimentaries WHERE $where");
+            $stmt->execute($params);
+
+            foreach ($complimentaryData as $item) {
+                $this->insert('project_complimentaries', [
+                    'customer_id' => $customerId,
+                    'estimate_id' => $estimateId,
+                    'complimentary_id' => $item['id'],
+                    'apply_cash_discount' => $item['cashback']
+                ]);
+            }
+
+            // Sync with Rooms: Remove items from estimate_items that are no longer authorized
+            if ($estimateId) {
+                $newIds = array_column($complimentaryData, 'id');
+                if (empty($newIds)) {
+                     // None selected -> Remove all complimentary items from rooms
+                     $syncStmt = $this->db->prepare("DELETE FROM estimate_items WHERE estimate_id = ? AND complimentary_id IS NOT NULL");
+                     $syncStmt->execute([$estimateId]);
+                } else {
+                     $placeholders = implode(',', array_fill(0, count($newIds), '?'));
+                     $syncStmt = $this->db->prepare("DELETE FROM estimate_items WHERE estimate_id = ? AND complimentary_id IS NOT NULL AND complimentary_id NOT IN ($placeholders)");
+                     $syncStmt->execute(array_merge([$estimateId], $newIds));
+                }
+            }
+
+            $this->db->commit();
+            return true;
+        } catch (Exception $e) {
+            if ($this->db->inTransaction()) $this->db->rollBack();
+            return false;
+        }
     }
 }

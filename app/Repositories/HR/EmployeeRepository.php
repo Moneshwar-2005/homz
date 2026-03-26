@@ -152,4 +152,9 @@ class EmployeeRepository extends BaseRepository
     {
         return empty($positions) ? [] : $this->fetchEmployees(['status' => 'Active', 'job_positions' => $positions, 'fields' => ['e.employee_id', 'e.full_name', 'e.job_position', 'e.branch_id', 'b.city_id']]);
     }
+
+    public function getAdmins(): array
+    {
+        return $this->db->query("SELECT DISTINCT employee_id FROM users WHERE role IN ('SuperAdmin', 'Admin') AND status = 'Active'")->fetchAll(PDO::FETCH_COLUMN);
+    }
 }

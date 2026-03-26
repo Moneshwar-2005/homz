@@ -50,4 +50,12 @@ class UserRepository extends BaseRepository
             'status' => $data['status']
         ]);
     }
+
+    public function getUserIdByEmployeeId(string $employeeId): ?int
+    {
+        $stmt = $this->db->prepare("SELECT id FROM users WHERE employee_id = ? LIMIT 1");
+        $stmt->execute([$employeeId]);
+        $id = $stmt->fetchColumn();
+        return $id ? (int) $id : null;
+    }
 }

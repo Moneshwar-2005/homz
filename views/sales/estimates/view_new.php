@@ -426,7 +426,7 @@ $breadcrumb = [
     'title' => '<i class="bi bi-file-earmark-text me-2"></i>Estimate Details' . ($statusBadges[$qcStatus] ?? ''),
     'items' => [
         ['label' => 'Projects', 'link' => BASE_PATH . '/projects'],
-        ['label' => 'Project Details', 'link' => BASE_PATH . '/projects/view/' . $project['token']],
+        ['label' => 'Project View', 'link' => BASE_PATH . '/projects/view/' . $project['token']],
         ['label' => 'Estimate']
     ],
     'buttons' => $buttons
@@ -498,21 +498,24 @@ include __DIR__ . '/../../components/breadcrumb.php';
                             <div class="info-card-value"><?= htmlspecialchars($customer['project_name'] ?? 'N/A') ?>
                             </div>
                             <div class="info-card-subtitle"><?= htmlspecialchars($customer['bhk_type'] ?? '') ?> •
-                                <?= htmlspecialchars($customer['city'] ?? '') ?></div>
+                                <?= htmlspecialchars($customer['city'] ?? '') ?>
+                            </div>
                         </div>
                         <div class="row">
                             <div class="col-6">
                                 <div class="info-card">
                                     <div class="info-card-title">Designer</div>
                                     <div class="info-card-value" style="font-size: 1.1rem;">
-                                        <?= htmlspecialchars($customer['designer_name'] ?? 'N/A') ?></div>
+                                        <?= htmlspecialchars($customer['designer_name'] ?? 'N/A') ?>
+                                    </div>
                                 </div>
                             </div>
                             <div class="col-6">
                                 <div class="info-card">
                                     <div class="info-card-title">RM</div>
                                     <div class="info-card-value" style="font-size: 1.1rem;">
-                                        <?= htmlspecialchars($customer['rm_name'] ?? 'N/A') ?></div>
+                                        <?= htmlspecialchars($customer['rm_name'] ?? 'N/A') ?>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -623,7 +626,8 @@ include __DIR__ . '/../../components/breadcrumb.php';
                                                 <td class="ps-4"><?= htmlspecialchars($room['room_name']) ?></td>
                                                 <td class="text-end">₹<?= $fmt->format($room['price']) ?></td>
                                                 <td class="text-end">
-                                                    <?= $room['discount'] > 0 ? $room['discount'] . '%' : '-' ?></td>
+                                                    <?= $room['discount'] > 0 ? $room['discount'] . '%' : '-' ?>
+                                                </td>
                                                 <td class="text-end fw-bold">₹<?= $fmt->format($room['final_price']) ?></td>
                                             </tr>
                                         <?php endforeach; ?>

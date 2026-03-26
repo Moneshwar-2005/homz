@@ -3,48 +3,40 @@
 --------------------------------------------------------------*/
 :root {
     scroll-behavior: smooth;
+    /* Global Brand Gradients - Premium Azure to Indigo */
+    --brand-gradient: linear-gradient(135deg, #0ea5e9 0%, #4f46e5 100%);
+    --brand-gradient-hover: linear-gradient(135deg, #0284c7 0%, #4338ca 100%);
+    --brand-color: #4f46e5;
 }
 
 body {
-    font-family: "Open Sans", sans-serif;
+    font-family: "Plus Jakarta Sans", -apple-system, sans-serif;
     overflow-x: clip;
-    font-size: 0.9rem; /* Global reduction */
+    font-size: 0.9rem;
+    color: #0f172a;
+    background-color: #f8fafc;
+    letter-spacing: -0.01em;
 }
 
-/* Reduced table content size */
-table td, table th {
-    font-size: 0.85rem !important;
+::selection {
+    background: var(--brand-color);
+    color: #ffffff;
+    -webkit-text-fill-color: #ffffff;
 }
 
-.form-control, .form-select, .btn {
-    font-size: 0.85rem !important;
+::-moz-selection {
+    background: var(--brand-color);
+    color: #ffffff;
 }
 
 .gradient-body {
-    background: linear-gradient(to bottom right, #e5e7eb, #ffffff);
-    color: #1f2937;
-    font-family: sans-serif;
+    background: radial-gradient(circle at top left, #f1f5f9 0%, #ffffff 100%);
     min-height: 100vh;
-    overflow-y: scroll;
 }
 
-a {
-    color: #000000;
-    text-decoration: none;
-}
-
-a:hover {
-    color: #717ff5;
-    text-decoration: none;
-}
-
-h1,
-h2,
-h3,
-h4,
-h5,
-h6 {
-    font-family: "Nunito", sans-serif;
+h1, h2, h3, h4, h5, h6 {
+    font-family: "Outfit", sans-serif;
+    font-weight: 900;
 }
 
 .badge {
@@ -65,7 +57,7 @@ h6 {
     position: absolute;
     top: -5px;
     right: -5px;
-    background: #1670e3;
+    background: var(--brand-gradient);
     color: white;
     border-radius: 50%;
     padding: 2px 6px;
@@ -145,4 +137,85 @@ li {
 li::marker {
     display: none !important;
     content: none !important;
+}
+
+/* --- Global Gradient Overrides --- */
+.btn-primary {
+    background: var(--brand-gradient) !important;
+    border: none !important;
+    color: #fff !important;
+    transition: all 0.3s ease;
+}
+
+.btn-primary:hover, .btn-primary:focus, .btn-primary:active {
+    background: var(--brand-gradient-hover) !important;
+    box-shadow: 0 4px 12px rgba(79, 70, 229, 0.35) !important;
+    transform: translateY(-1px);
+}
+
+.bg-primary {
+    background: var(--brand-gradient) !important;
+}
+
+.text-primary {
+    background: var(--brand-gradient);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    color: var(--brand-color) !important;
+}
+
+/* Normalize badges incase text-primary bleeds */
+.badge.bg-primary {
+    background: var(--brand-gradient) !important;
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
+    border: none !important;
+}
+
+.btn-outline-primary {
+    border: 1px solid var(--brand-color) !important;
+    color: var(--brand-color) !important;
+    -webkit-text-fill-color: var(--brand-color) !important;
+    background: transparent !important;
+}
+
+.btn-outline-primary:hover, .btn-outline-primary:focus, .btn-outline-primary:active, .btn-outline-primary.active {
+    background: var(--brand-gradient) !important;
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
+    border-color: transparent !important;
+    box-shadow: 0 4px 12px rgba(79, 70, 229, 0.35) !important;
+    transform: translateY(-1px);
+}
+
+/* --- Form Focus Rings --- */
+.form-control:focus, .form-select:focus {
+    border-color: var(--brand-color) !important;
+    box-shadow: 0 0 0 0.25rem rgba(79, 70, 229, 0.25) !important;
+}
+
+/* --- Links --- */
+a.text-primary:hover {
+    background: var(--brand-gradient-hover);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+/* --- Bootstrap Active States Override --- */
+.list-group-item.active {
+    background: var(--brand-gradient) !important;
+    border-color: transparent !important;
+    color: #fff !important;
+}
+
+.nav-pills .nav-link.active, .nav-pills .show > .nav-link {
+    background: var(--brand-gradient) !important;
+    color: #fff !important;
+}
+
+.form-check-input:checked {
+    background-color: var(--brand-color) !important;
+    border-color: var(--brand-color) !important;
 }

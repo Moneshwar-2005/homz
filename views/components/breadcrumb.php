@@ -1,75 +1,86 @@
 <?php
 /**
  * Breadcrumb Component
- * @param string $title Page Title
- * @param array $items Array of breadcrumb items ['label' => '...', 'link' => '...']
- * @param array $buttons Optional array of buttons ['label' => '...', 'onclick' => '...', 'class' => '...', 'link' => '...', 'icon' => '...']
+ * Extracts $breadcrumb array if provided via include
  */
+if (isset($breadcrumb) && is_array($breadcrumb)) {
+    extract($breadcrumb);
+}
+
+// Fallback values
+$title = $title ?? 'Page';
+$items = $items ?? [];
+$buttons = $buttons ?? [];
 ?>
+
 <style>
     .premium-breadcrumb-wrapper {
-        background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
-        border-radius: 16px;
+        background: rgba(255, 255, 255, 0.9);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        border: 1px solid #e2e8f0;
+        border-radius: 20px;
         padding: 24px 32px;
-        color: #fff;
         margin-bottom: 30px;
-        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
         position: relative;
         overflow: hidden;
     }
 
-    .premium-breadcrumb-wrapper::after {
-        content: '';
-        position: absolute;
-        top: 0;
-        right: 0;
-        width: 150px;
-        height: 100%;
-        background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.03));
-        pointer-events: none;
-    }
-
     .premium-breadcrumb-wrapper .breadcrumb {
         margin-bottom: 8px;
-        background: transparent;
-        padding: 0;
+        background: transparent !important;
+        padding: 0 !important;
+        position: relative;
+        z-index: 1;
     }
 
     .premium-breadcrumb-wrapper .breadcrumb-item {
-        font-size: 0.8rem;
+        font-size: 0.75rem;
         text-transform: uppercase;
-        letter-spacing: 0.5px;
-        font-weight: 500;
-        color: rgba(255, 255, 255, 0.6) !important;
+        letter-spacing: 1px;
+        font-weight: 700;
+        color: #94a3b8 !important;
+        display: flex;
+        align-items: center;
     }
 
     .premium-breadcrumb-wrapper .breadcrumb-item a {
-        color: rgba(255, 255, 255, 0.8) !important;
+        color: #64748b !important;
         text-decoration: none;
-        transition: color 0.2s;
+        transition: all 0.2s ease;
     }
 
     .premium-breadcrumb-wrapper .breadcrumb-item a:hover {
-        color: #fff !important;
+        color: #4361ee !important;
+        transform: translateY(-1px);
     }
 
     .premium-breadcrumb-wrapper .breadcrumb-item.active {
-        color: #fff !important;
+        color: #1e293b !important;
     }
 
+    /* Force override Bootstrap default separator */
     .premium-breadcrumb-wrapper .breadcrumb-item+.breadcrumb-item::before {
-        color: rgba(255, 255, 255, 0.3) !important;
+        content: "\F285" !important;
+        font-family: "bootstrap-icons" !important;
+        font-size: 0.7rem !important;
+        color: #cbd5e1 !important;
+        padding: 0 12px !important;
+        float: none !important;
     }
 
     .premium-breadcrumb-wrapper h1 {
-        font-size: 1.75rem;
-        font-weight: 700;
+        font-size: 1.85rem;
+        font-weight: 800;
         margin: 0;
-        letter-spacing: -0.5px;
+        letter-spacing: -1px;
         display: flex;
         align-items: center;
         gap: 12px;
-        color: #fff;
+        color: #0f172a;
+        position: relative;
+        z-index: 1;
     }
 
     .premium-breadcrumb-wrapper .header-actions {
@@ -78,41 +89,45 @@
         align-items: center;
         flex-wrap: wrap;
         justify-content: flex-end;
+        position: relative;
+        z-index: 2;
     }
 
     .premium-breadcrumb-wrapper .btn-action {
-        background: rgba(255, 255, 255, 0.1);
-        border: 1px solid rgba(255, 255, 255, 0.15);
-        color: #fff;
-        padding: 8px 16px;
-        border-radius: 10px;
-        font-weight: 600;
-        font-size: 0.9rem;
-        transition: all 0.2s;
+        background: #fff;
+        border: 1px solid #e2e8f0;
+        color: #475569;
+        padding: 10px 20px;
+        border-radius: 14px;
+        font-weight: 700;
+        font-size: 0.85rem;
+        transition: all 0.3s ease;
         display: inline-flex;
         align-items: center;
-        gap: 8px;
+        gap: 10px;
         white-space: nowrap;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+        text-decoration: none;
         width: auto;
     }
 
     .premium-breadcrumb-wrapper .btn-action:hover {
-        background: rgba(255, 255, 255, 0.2);
-        border-color: rgba(255, 255, 255, 0.3);
+        background: #f8fafc;
         transform: translateY(-2px);
-        color: #fff;
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.08);
+        color: #1e293b;
     }
 
     .premium-breadcrumb-wrapper .btn-action.btn-primary-action {
-        background: #fff;
-        color: #1e293b;
-        border-color: #fff;
+        background: linear-gradient(135deg, #4361ee 0%, #3f37c9 100%);
+        color: #fff;
+        border: none;
     }
 
-    .premium-breadcrumb-wrapper .btn-action.btn-primary-action:hover {
-        background: #f8fafc;
-        transform: translateY(-2px);
-        color: #0f172a;
+    .premium-breadcrumb-wrapper .btn-action.btn-warning-action {
+        background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+        color: #fff;
+        border: none;
     }
 </style>
 
@@ -121,8 +136,12 @@
         <div>
             <nav aria-label="breadcrumb">
                 <ol class="breadcrumb">
-                    <li class="breadcrumb-item"><a href="<?= BASE_PATH ?>/dashboard">Dashboard</a></li>
-                    <?php if (isset($items) && is_array($items)): ?>
+                    <li class="breadcrumb-item">
+                        <a href="<?= BASE_PATH ?>/dashboard" title="Dashboard">
+                            <i class="bi bi-house-door-fill"></i>
+                        </a>
+                    </li>
+                    <?php if (!empty($items) && is_array($items)): ?>
                         <?php foreach ($items as $item): ?>
                             <li class="breadcrumb-item <?= !isset($item['link']) ? 'active' : '' ?>">
                                 <?php if (isset($item['link'])): ?>
@@ -135,15 +154,16 @@
                     <?php endif; ?>
                 </ol>
             </nav>
-            <h1><?= htmlspecialchars($title ?? 'Page') ?></h1>
+            <h1><?= $title ?></h1>
         </div>
 
-        <?php if (isset($buttons) && is_array($buttons)): ?>
+        <?php if (!empty($buttons) && is_array($buttons)): ?>
             <div class="header-actions">
                 <?php foreach ($buttons as $btn): ?>
                     <?php
                     $class = $btn['class'] ?? 'btn-action';
                     $icon = isset($btn['icon']) ? "<i class='{$btn['icon']}'></i>" : "";
+                    $target = isset($btn['target']) ? "target='{$btn['target']}'" : "";
 
                     $attributes = "";
                     if (isset($btn['dataset']) && is_array($btn['dataset'])) {
@@ -154,12 +174,12 @@
 
                     if (isset($btn['link'])):
                         ?>
-                        <a href="<?= $btn['link'] ?>" class="<?= $class ?>" <?= $attributes ?>>
-                            <?= $icon ?>             <?= htmlspecialchars($btn['label'] ?? '') ?>
+                        <a href="<?= $btn['link'] ?>" class="<?= $class ?>" <?= $attributes ?>             <?= $target ?>>
+                            <?= $icon ?> <span><?= htmlspecialchars($btn['label'] ?? '') ?></span>
                         </a>
                     <?php else: ?>
                         <button type="button" onclick="<?= $btn['onclick'] ?? '' ?>" class="<?= $class ?>" <?= $attributes ?>>
-                            <?= $icon ?>             <?= htmlspecialchars($btn['label'] ?? '') ?>
+                            <?= $icon ?> <span><?= htmlspecialchars($btn['label'] ?? '') ?></span>
                         </button>
                     <?php endif; ?>
                 <?php endforeach; ?>

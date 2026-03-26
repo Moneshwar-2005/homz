@@ -36,7 +36,7 @@
 $breadcrumb = [
     'title' => 'Manage Permissions',
     'items' => [
-        ['label' => 'Assign Permissions', 'link' => '../superadmin/assign-permissions'],
+        ['label' => 'Assign Permissions', 'link' => BASE_PATH . '/superadmin/assign-permissions'],
         ['label' => 'Manage Permissions']
     ],
     'buttons' => [

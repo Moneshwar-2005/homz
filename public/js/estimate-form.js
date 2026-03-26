@@ -22,9 +22,21 @@ document.addEventListener("DOMContentLoaded", () => {
 
   runInit();
 
-  // Sidebar Navigation Handler
-  document.querySelectorAll('.section-link').forEach(link => {
-    link.addEventListener('click', (e) => {
+  // Deep linking for tabs (e.g., ?tab=requests)
+  const urlParams = new URLSearchParams(window.location.search);
+  const targetTab = urlParams.get('tab');
+  if (targetTab === 'requests') {
+    setTimeout(() => {
+        const requestsLink = document.querySelector('.section-link[data-target="step_requests"]');
+        if (requestsLink) requestsLink.click();
+    }, 500); // Give it time to init
+  }
+  const mainNav = document.getElementById("sidebarAccordion");
+  if (mainNav) {
+    mainNav.addEventListener("click", (e) => {
+      const link = e.target.closest('.section-link');
+      if (!link) return;
+      
       e.preventDefault();
       const targetId = link.getAttribute('data-target');
 
@@ -34,7 +46,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (roomNavWrapper) {
           roomNavWrapper.classList.toggle('d-none');
         }
-        return; // Stop further processing to avoid re-switching
+        return; 
       }
 
       if (targetId) {
@@ -45,16 +57,15 @@ document.addEventListener("DOMContentLoaded", () => {
           l.classList.remove('active', 'bg-dark', 'text-white');
         });
         // Add active class to clicked link
-        link.classList.add('active');
+        link.classList.add('active', 'bg-dark', 'text-white');
 
-        // Note: Target element scroll is handled inside switchSection or by the browser
         const targetElement = document.getElementById(targetId);
         if (targetElement) {
           targetElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
       }
     });
-  });
+  }
 
   // Load Group ID (Original Logic)
   const projectId = document.getElementById("projectIdInput")?.value;
@@ -83,27 +94,8 @@ document.addEventListener("DOMContentLoaded", () => {
       });
   }
 
-  // 2. Navigation & Sidebar Logic
-  const mainNav = document.getElementById("mainEntryNav");
-  if (mainNav) {
-    mainNav.addEventListener("click", (e) => {
-      const link = e.target.closest(".section-link");
-      if (link) {
-        e.preventDefault();
-        const targetId = link.dataset.target;
-        switchSection(targetId);
-
-        // Handle active state for main links
-        document.querySelectorAll(".section-link").forEach(el => el.classList.remove("active", "bg-dark", "text-white"));
-        link.classList.add("active", "bg-dark", "text-white");
-
-        // Deselect room items if switching away from Rooms (optional, keeping selection might be better)
-      }
-    });
-  }
-
-  // Initial Load: Show Estimate Summary by default
-  switchSection("step0_summary");
+  // Initial Load: Show Rooms section by default
+  switchSection("step1_rooms");
 
   function switchSection(id) {
     document.querySelectorAll(".content-section").forEach(el => el.classList.add("d-none"));
@@ -175,8 +167,9 @@ document.addEventListener("DOMContentLoaded", () => {
     productFormula.addEventListener("input", function () {
       this.value = this.value.replace(/[^0-9\.\+\-\*\/\(\)\s]/g, "");
       try {
-        if (/^[\d\.\+\-\*\/\(\)\s]+$/.test(this.value)) {
-          const result = new Function("return " + this.value)();
+        let evalStr = this.value.replace(/(\d)\s*\(/g, "$1*(").replace(/\)\s*(\d)/g, ")*$1").replace(/\)\s*\(/g, ")*(");
+        if (/^[\d\.\+\-\*\/\(\)\s]+$/.test(evalStr)) {
+          const result = new Function("return " + evalStr)();
           if (isFinite(result) && !isNaN(result))
             document.getElementById("productArea").value = result.toFixed(2);
         }
@@ -267,6 +260,10 @@ function handleFinalSubmit(isAutoSave = false) {
       try {
         const item = typeof rawData === 'string' ? JSON.parse(rawData) : rawData;
 
+        // Skip blank/placeholder rows – rows with no product name must not be saved
+        const itemName = (item.name || item.product_name || '').trim();
+        if (!itemName) return;
+
         // Ensure latest room_name from the UI input
         const roomCard = row.closest(".room-card");
         if (roomCard) {
@@ -352,10 +349,15 @@ function handleFinalSubmit(isAutoSave = false) {
 
           // Update hidden ID if newly created
           if (res.id) {
-            const hiddenId = document.getElementById("estimateId");
-            if (hiddenId) hiddenId.value = res.id;
-            const formInput = document.querySelector('input[name="estimate_id"]');
-            if (formInput) formInput.value = res.id;
+            document.querySelectorAll('input[name="estimate_id"], #estimateId, #estimateIdInput').forEach(el => {
+              el.value = res.id;
+            });
+            
+            // Update browser URL to edit mode so that a manual refresh loads the saved estimate
+            if (res.estimate_token && window.location.href.includes('/estimates/add')) {
+              const newUrl = `${typeof BASE_URL !== 'undefined' ? BASE_URL : ''}/estimates/edit/${res.estimate_token}`;
+              window.history.pushState({path: newUrl}, '', newUrl);
+            }
           }
 
           // Update global estimate data and refresh summary (Status might have changed)
