@@ -374,6 +374,11 @@ if (!empty($projectComplimentariesDetails)) {
         text-transform: uppercase;
         letter-spacing: 0.5px;
     }
+
+    /* Timeline Styles */
+    .timeline-v2 { position: relative; }
+    .timeline-item { position: relative; }
+    .timeline-icon { z-index: 2; }
 </style>
 
 <?php
@@ -421,6 +426,13 @@ if (($estimate['status'] ?? '') !== 'booked') {
         'onclick' => !$canEdit ? "alert('Editing locked: Estimate is under QC review'); return false;" : ''
     ];
 }
+
+$buttons[] = [
+    'label' => 'Activity Log',
+    'icon' => 'bi bi-clock-history',
+    'class' => 'btn-action btn-outline-dark',
+    'onclick' => 'openActivityLog(); return false;'
+];
 
 $breadcrumb = [
     'title' => '<i class="bi bi-file-earmark-text me-2"></i>Estimate Details' . ($statusBadges[$qcStatus] ?? ''),
@@ -472,21 +484,11 @@ include __DIR__ . '/../../components/breadcrumb.php';
         </button>
     </li>
     <li class="nav-item" role="presentation">
-        <button class="nav-link" id="payment-tab" data-bs-toggle="tab" data-bs-target="#payment" type="button">
-            <i class="bi bi-credit-card me-2"></i>Payment Schedule
-        </button>
-    </li>
-    <li class="nav-item" role="presentation">
         <button class="nav-link" id="requests-tab" data-bs-toggle="tab" data-bs-target="#requests" type="button">
             <i class="bi bi-megaphone me-2"></i>Requests
             <?php if (!empty($requests)): ?>
                 <span class="badge bg-danger rounded-pill ms-1"><?= count($requests) ?></span>
             <?php endif; ?>
-        </button>
-    </li>
-    <li class="nav-item" role="presentation">
-        <button class="nav-link" id="activities-tab" data-bs-toggle="tab" data-bs-target="#activities" type="button">
-            <i class="bi bi-clock-history me-2"></i>Timeline
         </button>
     </li>
 
@@ -716,67 +718,7 @@ include __DIR__ . '/../../components/breadcrumb.php';
         <?php endforeach; ?>
     </div>
 
-    <!-- Payment Schedule Tab -->
-    <div class="tab-pane fade" id="payment" role="tabpanel">
-        <div class="card">
-            <div class="card-header bg-white">
-                <i class="bi bi-calendar-check me-2"></i>Payment Schedule
-            </div>
-            <div class="card-body p-0">
-                <?php
-                $db = Database::getConnection();
-                $stmt = $db->prepare("SELECT payment_stage FROM project_receipts WHERE customer_id = ? AND payment_stage IS NOT NULL");
-                $stmt->execute([$project['id']]);
-                $paidStages = $stmt->fetchAll(PDO::FETCH_COLUMN);
 
-                $schedule = [
-                    1 => ['label' => 'Stage-1 Booking', 'amount' => $estimate['booking_amount']],
-                    2 => ['label' => 'Stage-2 1st Design', 'amount' => $estimate['stage2_amount']],
-                    3 => ['label' => 'Stage-3 3D Model', 'amount' => $estimate['stage3_amount']],
-                    4 => ['label' => 'Stage-4 Contract', 'amount' => $estimate['stage4_amount']],
-                    5 => ['label' => 'Stage-5 Dispatch', 'amount' => $estimate['stage5_amount']],
-                ];
-                ?>
-                <table class="table table-hover mb-0">
-                    <thead>
-                        <tr>
-                            <th>Stage</th>
-                            <th class="text-end">Amount</th>
-                            <th class="text-center">Status</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <?php foreach ($schedule as $num => $s): ?>
-                            <tr>
-                                <td class="fw-bold">
-                                    <i class="bi bi-circle-fill me-2"
-                                        style="font-size: 0.5rem; color: <?= in_array($num, $paidStages) ? '#38ef7d' : '#e0e0e0' ?>"></i>
-                                    <?= $s['label'] ?>
-                                </td>
-                                <td class="text-end fw-bold">₹<?= $fmt->format((float) $s['amount']) ?></td>
-                                <td class="text-center">
-                                    <?php if (in_array($num, $paidStages)): ?>
-                                        <span class="badge bg-success"><i class="bi bi-check-circle-fill"></i> Paid</span>
-                                    <?php else: ?>
-                                        <span class="badge bg-secondary">Pending</span>
-                                    <?php endif; ?>
-                                </td>
-                            </tr>
-                        <?php endforeach; ?>
-                    </tbody>
-                    <tfoot class="table-light">
-                        <tr>
-                            <th>Total Schedule</th>
-                            <th class="text-end">
-                                ₹<?= $fmt->format((float) ($estimate['booking_amount'] + $estimate['stage2_amount'] + $estimate['stage3_amount'] + $estimate['stage4_amount'] + $estimate['stage5_amount'] ?: $totalProjectCost)) ?>
-                            </th>
-                            <th></th>
-                        </tr>
-                    </tfoot>
-                </table>
-            </div>
-        </div>
-    </div>
     <!-- Requests Tab -->
     <div class="tab-pane fade" id="requests" role="tabpanel">
         <div class="card border-0 shadow-sm">
@@ -843,65 +785,7 @@ include __DIR__ . '/../../components/breadcrumb.php';
             </div>
         </div>
     </div>
-
-    <!-- Activities/Timeline Tab -->
-    <div class="tab-pane fade" id="activities" role="tabpanel">
-        <div class="card border-0 shadow-sm">
-            <div class="card-header bg-white border-bottom py-3">
-                <h5 class="mb-0 fw-bold"><i class="bi bi-clock-history me-2"></i>Estimate Timeline</h5>
-            </div>
-            <div class="card-body p-4">
-                <div class="timeline-v2">
-                    <?php if (!empty($activities)): ?>
-                        <?php foreach ($activities as $act): ?>
-                            <div class="timeline-item-v2 d-flex gap-3 mb-4">
-                                <div class="timeline-icon-wrapper">
-                                    <div class="timeline-icon bg-light rounded-circle d-flex align-items-center justify-content-center" style="width: 40px; height: 40px;">
-                                        <i class="bi <?= $act['icon'] ?? 'bi-dot' ?> text-primary"></i>
-                                    </div>
-                                    <div class="timeline-line"></div>
-                                </div>
-                                <div class="timeline-content-v2 pt-1">
-                                    <div class="d-flex justify-content-between align-items-start mb-1">
-                                        <h6 class="mb-0 fw-bold text-dark"><?= htmlspecialchars($act['title'] ?? 'Activity') ?></h6>
-                                        <span class="text-muted small"><?= $act['time_ago'] ?? '' ?></span>
-                                    </div>
-                                    <div class="text-muted small mb-2"><?= htmlspecialchars($act['description'] ?? '') ?></div>
-                                    <div class="d-flex align-items-center gap-2">
-                                        <span class="fw-bold text-dark small"><?= htmlspecialchars($act['user_name'] ?? 'System') ?></span>
-                                        <span class="text-muted small">•</span>
-                                        <span class="text-muted small"><?= date('d M, Y h:i A', strtotime($act['created_at'] ?? $act['created_on'] ?? 'now')) ?></span>
-                                    </div>
-                                </div>
-                            </div>
-                        <?php endforeach; ?>
-                    <?php else: ?>
-                        <div class="text-center py-5 text-muted">
-                            <i class="bi bi-journal-text display-4 mb-3"></i>
-                            <p>No activity logs found yet.</p>
-                        </div>
-                    <?php endif; ?>
-                </div>
-            </div>
-        </div>
-        <style>
-            .timeline-v2 { position: relative; }
-            .timeline-item-v2 { position: relative; }
-            .timeline-icon-wrapper { position: relative; z-index: 2; }
-            .timeline-line { 
-                position: absolute; 
-                top: 40px; 
-                left: 20px; 
-                bottom: -24px; 
-                width: 2px; 
-                background: #f1f3f5; 
-                z-index: 1;
-            }
-            .timeline-item-v2:last-child .timeline-line { display: none; }
-        </style>
-    </div>
-
-
+</div>
 <?php include 'partials/view-modals.php'; ?>
 <?php include __DIR__ . '/../projects/partials/modals/raise_request.php'; ?>
 <script>

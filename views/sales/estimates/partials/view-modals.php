@@ -307,3 +307,24 @@
             });
     }
 </script>
+
+<!-- Activity Log Offcanvas -->
+<div class="offcanvas offcanvas-end" tabindex="-1" id="activityLogOffcanvas" aria-labelledby="activityLogOffcanvasLabel"
+    style="width: 400px;">
+    <div class="offcanvas-header border-bottom bg-white justify-content-between align-items-center">
+        <h5 class="offcanvas-title fw-bold text-dark m-0" id="activityLogOffcanvasLabel">
+            <i class="bi bi-clock-history me-2 text-dark"></i> Activity Log
+        </h5>
+        <button type="button" class="btn-close text-reset" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+    </div>
+    <div class="offcanvas-body bg-light p-0">
+        <div id="activityLogContent" class="p-3">
+            <div class="text-center py-5 text-muted">
+                <div class="spinner-border text-dark" role="status">
+                    <span class="visually-hidden">Loading...</span>
+                </div>
+                <p class="mt-2 small">Loading activities...</p>
+            </div>
+        </div>
+    </div>
+</div>

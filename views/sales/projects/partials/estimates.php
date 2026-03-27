@@ -105,7 +105,7 @@
                              style="cursor: pointer; transition: transform 0.2s, box-shadow 0.2s;"
                              onmouseover="this.style.transform='translateY(-3px)'; this.style.boxShadow='0 10px 20px rgba(0,0,0,0.1)'"
                              onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 0.125rem 0.25rem rgba(0,0,0,0.075)'"
-                             onclick="if(!event.target.closest('.dropdown, a, button')) window.location.href='<?= BASE_PATH ?>/estimates/edit/<?= $e['token'] ?>'">
+                             onclick="if(!event.target.closest('.dropdown, a, button')) window.location.href='<?= BASE_PATH ?>/estimates/view/<?= $e['token'] ?>'">
                             
                             <!-- Top Accent Bar -->
                             <div class="position-absolute top-0 start-0 w-100" style="height: 4px; background-color: <?= $stageColor ?>;"></div>
@@ -126,6 +126,7 @@
                                         </button>
                                         <ul class="dropdown-menu dropdown-menu-end shadow border-0" style="z-index: 1050;">
                                             <li><a class="dropdown-item py-2" href="#" onclick="renameEstimate(<?= $e['id'] ?>, '<?= addslashes($e['estimate_label'] ?? '') ?>'); return false;"><i class="bi bi-tag me-2"></i> Rename</a></li>
+                                            <li><a class="dropdown-item py-2" href="<?= BASE_PATH ?>/estimates/view/<?= $e['token'] ?>"><i class="bi bi-eye me-2 text-primary"></i>View Estimate</a></li>
                                             <li><span class="dropdown-item text-muted"><i class="bi bi-lock-fill me-2 text-danger"></i>Edit (Locked)</span></li>
                                             <li><a class="dropdown-item py-2" href="<?= BASE_PATH ?>/estimates/download/<?= $e['token'] ?>"><i class="bi bi-file-pdf me-2 text-danger"></i>Download PDF</a></li>
                                         </ul>
@@ -187,7 +188,7 @@
                         </tr>
                     <?php else: ?>
                         <?php foreach ($workingDrafts as $e): ?>
-                            <tr onclick="if(!event.target.closest('.dropdown, a, button, input[type=checkbox]')) window.location.href='<?= BASE_PATH ?>/estimates/edit/<?= $e['token'] ?>'"
+                            <tr onclick="if(!event.target.closest('.dropdown, a, button, input[type=checkbox]')) window.location.href='<?= BASE_PATH ?>/estimates/view/<?= $e['token'] ?>'"
                                 style="cursor: pointer; user-select: none;">
                                 <td class="ps-3">
                                     <input type="checkbox" class="form-check-input estimate-compare-cb" value="<?= $e['token'] ?>" onchange="updateCompareBtn()">
@@ -225,6 +226,7 @@
                                         <button class="btn btn-sm btn-light border dropdown-toggle" type="button" data-bs-toggle="dropdown"><i class="bi bi-three-dots-vertical"></i></button>
                                         <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0">
                                             <li><a class="dropdown-item py-2" href="#" onclick="renameEstimate(<?= $e['id'] ?>, '<?= addslashes($e['estimate_label'] ?? '') ?>'); return false;"><i class="bi bi-tag me-2"></i> Rename Estimate</a></li>
+                                            <li><a class="dropdown-item py-2" href="<?= BASE_PATH ?>/estimates/view/<?= $e['token'] ?>"><i class="bi bi-eye me-2 text-primary"></i> View Estimate</a></li>
                                             <li><a class="dropdown-item" href="<?= BASE_PATH ?>/estimates/edit/<?= $e['token'] ?>"><i class="bi bi-pencil me-2 text-success"></i>Edit</a></li>
                                             <li><a class="dropdown-item" href="<?= BASE_PATH ?>/estimates/download/<?= $e['token'] ?>"><i class="bi bi-file-pdf me-2 text-danger"></i>Download PDF</a></li>
                                             <li><a class="dropdown-item py-2" href="#" onclick='raiseRequestModal(<?= htmlspecialchars(json_encode($e), ENT_QUOTES, "UTF-8") ?>); return false;'><i class="bi bi-megaphone me-2"></i> Raise Request</a></li>
@@ -246,7 +248,7 @@
                             </tr>
                             <?php foreach ($historicalEstimates as $e): ?>
                                 <tr class="collapse historical-rows bg-light bg-opacity-25 text-muted"
-                                    onclick="if(!event.target.closest('.dropdown, a, button, input[type=checkbox]')) window.location.href='<?= BASE_PATH ?>/estimates/edit/<?= $e['token'] ?>'"
+                                    onclick="if(!event.target.closest('.dropdown, a, button, input[type=checkbox]')) window.location.href='<?= BASE_PATH ?>/estimates/view/<?= $e['token'] ?>'"
                                     style="cursor: pointer; user-select: none;">
                                     <td class="ps-3"><input type="checkbox" class="form-check-input estimate-compare-cb" value="<?= $e['token'] ?>" onchange="updateCompareBtn()"></td>
                                     <td class="small col-ref">
@@ -276,7 +278,7 @@
                                         <span class="badge bg-secondary bg-opacity-25 text-secondary rounded-pill px-2">Inactive</span>
                                     </td>
                                     <td class="text-end pe-3 opacity-75">
-                                        <a href="<?= BASE_PATH ?>/estimates/edit/<?= $e['token'] ?>" class="btn btn-xs btn-outline-secondary" title="View Snapshot"><i class="bi bi-eye"></i></a>
+                                        <a href="<?= BASE_PATH ?>/estimates/view/<?= $e['token'] ?>" class="btn btn-xs btn-outline-secondary" title="View Snapshot"><i class="bi bi-eye"></i></a>
                                         <a href="<?= BASE_PATH ?>/estimates/download/<?= $e['token'] ?>" class="btn btn-xs btn-outline-secondary ms-1" title="Download PDF"><i class="bi bi-file-pdf"></i></a>
                                     </td>
                                 </tr>

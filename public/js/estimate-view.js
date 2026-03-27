@@ -153,3 +153,79 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 });
+
+// ACTIVITY LOG HANDLING
+// ---------------------------------------------------------
+
+window.openActivityLog = function () {
+  const offcanvasEl = document.getElementById('activityLogOffcanvas');
+  if (!offcanvasEl) return;
+
+  const offcanvas = new bootstrap.Offcanvas(offcanvasEl);
+  const content = document.getElementById('activityLogContent');
+  const estimateId = window.ESTIMATE_DATA?.id || (new URLSearchParams(window.location.search)).get('estimate_id');
+
+  if (!estimateId) {
+    alert("Estimate ID not found.");
+    return;
+  }
+
+  content.innerHTML = `
+        <div class="text-center py-5 text-muted">
+            <div class="spinner-border text-dark" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+            <p class="mt-2 small">Loading activities...</p>
+        </div>
+    `;
+
+  offcanvas.show();
+
+  const baseUrl = window.BASE_URL || window.BASE_PATH || '';
+  fetch(`${baseUrl}/api/estimates/activity-log?estimate_id=${estimateId}`)
+    .then(r => r.json())
+    .then(data => {
+      if (data.success && data.logs) {
+        renderActivityLog(data.logs);
+      } else {
+        content.innerHTML = '<div class="alert alert-danger small mx-3 mt-3">Failed to load activities.</div>';
+      }
+    })
+    .catch(err => {
+      console.error(err);
+      content.innerHTML = '<div class="alert alert-danger small mx-3 mt-3">Error loading activities.</div>';
+    });
+};
+
+function renderActivityLog(logs) {
+  const content = document.getElementById('activityLogContent');
+  if (!logs || logs.length === 0) {
+    content.innerHTML = '<div class="text-center py-5 text-muted small">No activity recorded yet.</div>';
+    return;
+  }
+
+  let html = '<div class="timeline-v2 p-3">';
+  logs.forEach(log => {
+    const date = new Date(log.timestamp);
+    const dateStr = date.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+    html += `
+            <div class="timeline-item pb-4 position-relative ps-4 border-start border-light" style="margin-left: 0.5rem;">
+                <div class="timeline-icon position-absolute rounded-circle bg-${log.color} bg-opacity-10 text-${log.color} d-flex align-items-center justify-content-center border border-white" 
+                     style="left: -14px; top: 0; width: 28px; height: 28px; z-index: 1;">
+                    <i class="bi ${log.icon}" style="font-size: 0.75rem;"></i>
+                </div>
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <span class="fw-bold text-dark small">${log.action}</span>
+                    <span class="text-muted" style="font-size: 0.65rem;">${dateStr}</span>
+                </div>
+                <div class="text-muted small">${log.description}</div>
+                <div class="mt-1 opacity-75 d-flex align-items-center gap-1" style="font-size: 0.65rem;">
+                   <i class="bi bi-person-circle"></i> ${log.user}
+                </div>
+            </div>
+        `;
+  });
+  html += '</div>';
+  content.innerHTML = html;
+}
