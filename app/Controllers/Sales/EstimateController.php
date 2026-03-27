@@ -327,9 +327,34 @@ class EstimateController
 
     public function view($token)
     {
-        header('Location: ' . BASE_PATH . '/estimates/edit/' . $token);
-        exit;
+        AuthMiddleware::check();
+
+        $estimate = $this->service->getEstimateByToken($token);
+        if (!$estimate) {
+            die("Estimate not found");
+        }
+
+        $project = $this->projectService->getProjectById($estimate['customer_id']);
+        $items = $this->service->getEstimateItems($estimate['id']);
+        $projectComplimentariesDetails = $this->projectService->getProjectComplimentaryDetails($project['id'], $estimate['id']);
+
+        // Fetch requests for this estimate
+        $requests = $this->requestService->getRequestsByEstimate($estimate['id']);
+
+        // Activity log for view page
+        $activities = $this->activityLogService->getFormattedTimeline($estimate['id']);
+
+        view('sales.estimates.view_new', [
+            'estimate' => $estimate,
+            'project' => $project,
+            'items' => $items,
+            'projectComplimentariesDetails' => $projectComplimentariesDetails,
+            'requests' => $requests,
+            'activities' => $activities,
+            'title' => 'View Estimate - ' . $estimate['quote_reference']
+        ], 'app');
     }
+
 
 
 
