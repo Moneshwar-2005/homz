@@ -1,246 +1,486 @@
 <?php
-// Breadcrumb
-$breadcrumb = [
-    'title' => 'Executive Dashboard',
-    'items' => [['label' => 'Dashboard']],
-];
+/**
+ * Smart Dashboard V11 — Fluid SaaS Edition
+ * Two-column: Strategic Left | Operational Right Rail
+ */
 
-// Data Setup (Extracted from $data passed by controller)
-$isSuperadmin = in_array(strtolower($_SESSION['user_role'] ?? ''), ['superadmin', 'admin']);
-$projectRepo = new ProjectRepository();
-$requestService = new RequestService($projectRepo, new EstimateRepository(), new NotificationService(new NotificationRepository()), new EmployeeRepository());
-$allPendings = $requestService->getRequests('pending', [], $_SESSION['user_employee_id'], $isSuperadmin);
-$recentReqs = array_slice($allPendings, 0, 5);
-$count = count($allPendings);
+$selCity   = $currentParams['city']   ?? '';
+$selBranch = $currentParams['branch'] ?? '';
 
-// Notification Count
-$notifRepo = new NotificationRepository();
-$notifService = new NotificationService($notifRepo);
-$notifCount = $notifService->unreadCount($_SESSION['user_id']);
-$dashboardNotifs = $notifService->getUnread($_SESSION['user_id']);
-$recentActivity = array_slice($dashboardNotifs, 0, 3);
-?>
+$hour = (int) date('H');
+$greeting = $hour < 12 ? 'Good Morning' : ($hour < 17 ? 'Good Afternoon' : 'Good Evening');
+$firstName = explode(' ', $_SESSION['employee_name'] ?? 'Executive')[0];
 
-<div class="hz-dashboard animate__animated animate__fadeIn">
-    <!-- Header: Greeting & Quick Actions -->
-    <div class="d-flex flex-wrap align-items-end justify-content-between mb-5 gap-4">
-        <div>
-            <h5 class="section-tag mb-2">Overview</h5>
-            <h1 class="display-5 fw-black text-dark tracking-tighter mb-1">
-                Welcome, <span class="text-indigo"><?= explode(' ', $_SESSION['employee_name'] ?? 'Team')[0] ?></span>.
-            </h1>
-            <p class="text-muted fw-bold small m-0 ls-sm">
-                <i class="bi bi-clock-history me-2"></i>Last activity sync was <?= date('h:i A') ?>
-            </p>
-        </div>
-        <div class="d-flex align-items-center gap-2">
-
-            <a href="<?= BASE_PATH ?>/projects?action=create" class="btn btn-dark rounded-4 px-4 py-2 fw-black shadow-sm h-100">
-                <i class="bi bi-plus-lg me-2"></i>Create Project
-            </a>
-        </div>
-    </div>
-
-    <div class="row g-5">
-        <!-- Main Column: Primary Workflow -->
-        <div class="col-lg-8">
-            <div class="d-flex align-items-center justify-content-between mb-4 px-2">
-                <h4 class="fw-black text-dark m-0">Pending Approvals</h4>
-                <div class="d-flex gap-2">
-                     <button class="btn btn-white btn-sm border rounded-pill fw-bold px-3 shadow-none">All Cities <i class="bi bi-chevron-down ms-1"></i></button>
-                     <a href="<?= BASE_PATH ?>/projects/requests" class="btn btn-link btn-sm text-indigo fw-black text-decoration-none">Open Full List</a>
-                </div>
-            </div>
-
-            <!-- Enhanced Table -->
-            <div class="glass-container p-4 rounded-5 border border-white mb-5">
-                <div class="table-responsive">
-                    <table class="table table-borderless align-middle m-0">
-                        <thead class="text-muted extra-small text-uppercase fw-black ls-lg">
-                            <tr>
-                                <th class="pb-3">Project & Priority</th>
-                                <th class="pb-3 text-center">Type</th>
-                                <th class="pb-3 text-center">Identity</th>
-                                <th class="pb-3 text-end pe-4">Status</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <?php if (empty($recentReqs)): ?>
-                                <tr>
-                                    <td colspan="4" class="text-center py-5">
-                                        <div class="p-5">
-                                            <i class="bi bi-check2-circle display-4 text-emerald opacity-25 mb-3 d-block"></i>
-                                            <h6 class="fw-black text-dark mb-1">Queue Empty</h6>
-                                            <p class="text-muted small m-0">All requests have been successfully verified.</p>
-                                        </div>
-                                    </td>
-                                </tr>
-                            <?php else: foreach ($recentReqs as $r): 
-                                $isDiscount = ($r['request_type'] == 'special_discount');
-                                $typeLabel = $isDiscount ? 'Discount' : 'Complimentary';
-                                $typeCol = $isDiscount ? 'indigo' : 'emerald';
-                                ?>
-                                <tr class="op-row">
-                                    <td class="py-4">
-                                        <div class="d-flex align-items-center gap-3">
-                                            <div class="dot-status bg-<?= $typeCol ?>"></div>
-                                            <div>
-                                                <div class="fw-black text-dark fs-6 mb-0"><?= htmlspecialchars($r['project_name']) ?></div>
-                                                <small class="text-muted fw-bold extra-small text-uppercase ls-sm"><?= date('d M, Y', strtotime($r['created_at'])) ?></small>
-                                            </div>
-                                        </div>
-                                    </td>
-                                    <td class="text-center">
-                                         <span class="badge bg-grad-<?= $typeCol ?> rounded-pill px-3 py-2 extra-small fw-black shadow-none border-0">
-                                            <?= strtoupper($typeLabel) ?>
-                                         </span>
-                                    </td>
-                                    <td class="text-center">
-                                        <div class="d-inline-flex align-items-center gap-2 bg-light rounded-pill px-3 py-1 border">
-                                            <span class="extra-small fw-black text-dark"><?= htmlspecialchars($r['created_by_name']) ?></span>
-                                        </div>
-                                    </td>
-                                    <td class="text-end pe-4">
-                                        <a href="<?= BASE_PATH ?>/projects/requests" class="btn btn-dark btn-sm rounded-pill px-4 fw-black shadow-sm">Process</a>
-                                    </td>
-                                </tr>
-                            <?php endforeach; endif; ?>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-
-            <h4 class="fw-black text-dark mb-4 px-2">Recent Activity</h4>
-            <div class="activity-timeline position-relative px-2">
-               <?php foreach (array_slice($recentActivity ?? [], 0, 4) as $act): ?>
-                <div class="activity-item pb-5 position-relative">
-                    <div class="activity-marker shadow-sm"></div>
-                    <div class="activity-content bg-white p-4 rounded-5 border shadow-sm ms-4">
-                         <div class="d-flex justify-content-between mb-2">
-                            <span class="badge bg-indigo bg-opacity-10 text-indigo rounded-pill px-2 py-1 extra-small fw-black ls-sm"><?= htmlspecialchars($act['title']) ?></span>
-                            <small class="text-muted extra-small fw-bold ls-sm"><?= date('h:i A', strtotime($act['created_at'])) ?></small>
-                         </div>
-                         <p class="small text-dark m-0 fw-bold"><?= htmlspecialchars($act['message']) ?></p>
-                    </div>
-                </div>
-               <?php endforeach; ?>
-               
-               <?php if (empty($recentActivity)): ?>
-                <div class="text-center py-5">
-                     <div class="p-5 rounded-5 bg-light border border-dashed text-muted">
-                        <i class="bi bi-stars fs-4 d-block mb-2"></i>
-                        <span class="extra-small fw-black ls-sm uppercase">No Recent Activity</span>
-                     </div>
-                </div>
-               <?php endif; ?>
-            </div>
-        </div>
-
-        <!-- Sidebar: Shortcuts & Notifications -->
-        <div class="col-lg-4">
-             <h4 class="fw-black text-dark mb-4">Quick Actions</h4>
-             <div class="row g-3 mb-5">
-                <div class="col-12">
-                    <a href="<?= BASE_PATH ?>/projects?action=create" class="quick-cmd-btn bg-white border shadow-sm rounded-4 p-3 d-flex align-items-center text-decoration-none">
-                        <div class="cmd-icon-box bg-soft-orange text-orange me-3 shadow-none" style="width: 42px; height: 42px; min-width: 42px;"><i class="bi bi-plus-circle-fill fs-6"></i></div>
-                        <div>
-                            <h6 class="fw-black text-dark mb-0 small">Create Project</h6>
-                            <p class="extra-small text-muted fw-bold m-0 ls-sm">Add New Engagement</p>
-                        </div>
-                    </a>
-                </div>
-                <div class="col-12">
-                    <a href="<?= BASE_PATH ?>/sales/products" class="quick-cmd-btn bg-white border shadow-sm rounded-4 p-3 d-flex align-items-center text-decoration-none">
-                        <div class="cmd-icon-box bg-soft-emerald text-emerald me-3 shadow-none" style="width: 42px; height: 42px; min-width: 42px;"><i class="bi bi-box-fill fs-6"></i></div>
-                        <div>
-                            <h6 class="fw-black text-dark mb-0 small">View Catalog</h6>
-                            <p class="extra-small text-muted fw-bold m-0 ls-sm">Browse Items</p>
-                        </div>
-                    </a>
-                </div>
-                <div class="col-12">
-                    <a href="#" class="quick-cmd-btn bg-white border shadow-sm rounded-4 p-3 d-flex align-items-center text-decoration-none">
-                        <div class="cmd-icon-box bg-soft-crimson text-crimson me-3 shadow-none" style="width: 42px; height: 42px; min-width: 42px;"><i class="bi bi-gear-wide-connected fs-6"></i></div>
-                        <div>
-                            <h6 class="fw-black text-dark mb-0 small">Settings</h6>
-                            <p class="extra-small text-muted fw-bold m-0 ls-sm">System Workspace</p>
-                        </div>
-                    </a>
-                </div>
-            </div>
-
-            <div class="mt-4 p-5 rounded-5 bg-grad-indigo text-white shadow-lg text-center position-relative overflow-hidden">
-                <h5 class="fw-black mb-1">Notifications</h5>
-                <p class="text-white text-opacity-75 small mb-4 fw-bold">You have <?= $notifCount ?? 0 ?> alerts waiting.</p>
-                <button type="button" data-bs-toggle="offcanvas" data-bs-target="#notificationsOffcanvas" class="btn btn-white btn-sm px-4 rounded-pill fw-black shadow-sm hZI-hover">Open Hub</button>
-                <div class="decor-circle-white"></div>
-            </div>
-        </div>
-    </div>
-</div>
-
-<script>
-
-
-    // Keyboard Shortcut Mock
-
-</script>
+$pendingCount   = count($pendingApprovals ?? []);
+$submitCount    = count($mySubmissions   ?? []);
+?><link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;800;900&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
 
 <style>
-    @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@900&display=swap');
+/* ── Modern SaaS Design System ──────────────────────── */
+:root {
+  --s-bg: #f8fafc;
+  --s-card: #ffffff;
+  --s-ink: #0f172a;
+  --s-ink-soft: #475569;
+  --s-muted: #94a3b8;
+  --s-primary: #4f46e5; /* Professional Indigo */
+  --s-primary-soft: rgba(79, 70, 229, 0.08);
+  --s-border: #e2e8f0;
+  --s-radius: 16px;
+  --s-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
+  --font-display: 'Outfit', sans-serif;
+  --font-base: 'Plus Jakarta Sans', sans-serif;
+}
 
-    :root {
-        --hzi-indigo: #4f46e5;
-        --hzi-crimson: #f43f5e;
-        --hzi-emerald: #10b981;
-        --hzi-orange: #f59e0b;
-        --soft-indigo: rgba(79, 70, 229, 0.08);
-        --soft-blue: rgba(13, 110, 253, 0.05);
-        --soft-emerald: rgba(16, 185, 129, 0.08);
-        --soft-orange: rgba(245, 158, 11, 0.08);
-        --soft-crimson: rgba(244, 63, 94, 0.08);
-    }
+body {
+  background: var(--s-bg);
+  font-family: var(--font-base);
+  color: var(--s-ink);
+  -webkit-font-smoothing: antialiased;
+}
 
-    .fw-black { font-weight: 800 !important; }
-    .display-5, .display-6 { font-family: 'Outfit', sans-serif !important; letter-spacing: -0.04em !important; }
-    .tracking-tighter { letter-spacing: -0.05em; }
-    .ls-sm { letter-spacing: 0.02em; }
-    .ls-lg { letter-spacing: 0.15em; }
-    .extra-small { font-size: 0.65rem; }
+/* ── Layout ─────────────────────────────────────────── */
+.sdb {
+  display: grid;
+  grid-template-columns: 1fr 380px;
+  gap: 2.5rem;
+  padding: 2.5rem 2rem;
+  max-width: 1540px;
+  margin: 0 auto;
+  min-height: calc(100vh - 60px);
+}
 
-    .hz-dashboard { padding: 1.5rem 0.5rem; }
+/* ── Top bar & Filters ──────────────────────────────── */
+.sdb-topbar {
+  grid-column: 1/-1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
 
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--s-card);
+  border: 1px solid var(--s-border);
+  border-radius: 100px;
+  padding: 6px 18px;
+  box-shadow: var(--s-shadow);
+}
 
+.filter-chip select {
+  border: none;
+  background: transparent;
+  font-size: .8rem;
+  font-weight: 700;
+  color: var(--s-ink);
+  cursor: pointer;
+  outline: none;
+}
 
-    /* Op Table */
-    .glass-container { background: rgba(255,255,255,0.6); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); box-shadow: 0 40px 100px -20px rgba(0,0,0,0.03); }
-    .op-row { transition: all 0.3s; border-radius: 24px; }
-    .op-row:hover { background: #fff; transform: scale(1.005); box-shadow: 0 10px 30px -10px rgba(0,0,0,0.05); cursor: pointer; }
-    .dot-status { width: 8px; height: 32px; border-radius: 100px; }
-    .bg-grad-indigo { background: linear-gradient(135deg, var(--hzi-indigo) 0%, #6366f1 100%) !important; }
-    .bg-grad-emerald { background: linear-gradient(135deg, var(--hzi-emerald) 0%, #34d399 100%) !important; }
-    
-    /* Quick Cmd */
-    .quick-cmd-btn { transition: all 0.3s ease; border-color: rgba(0,0,0,0.05) !important; position: relative; overflow: hidden; }
-    .quick-cmd-btn:hover { border-color: var(--hzi-indigo) !important; transform: translateY(-5px); box-shadow: 0 20px 40px -10px rgba(0,0,0,0.05); color: inherit; }
-    .cmd-icon-box { width: 50px; height: 50px; border-radius: 16px; display: flex; align-items: center; justify-content: center; }
-    
-    /* Activity Feed */
-    .activity-marker { position: absolute; left: 0; top: 10px; width: 12px; height: 12px; background: var(--hzi-indigo); border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 4px var(--soft-indigo); z-index: 2; }
-    .activity-timeline::before { content: ''; position: absolute; left: 5px; top: 10px; bottom: 0; width: 2px; background: #eef2f6; z-index: 1; }
-    
-    /* Utility */
-    .section-tag { font-size: 10px; font-weight: 900; background: var(--soft-emerald); color: var(--hzi-emerald); padding: 4px 12px; border-radius: 100px; display: inline-block; text-transform: uppercase; letter-spacing: 1px; }
-    .no-outline:focus { outline: none; }
-    .bg-soft-orange { background: var(--soft-orange); }
-    .text-orange { color: var(--hzi-orange); }
-    .text-emerald { color: var(--hzi-emerald); }
-    .text-indigo { color: var(--hzi-indigo); }
-    .text-crimson { color: var(--hzi-crimson); }
-    .bg-soft-emerald { background: var(--soft-emerald); }
-    .bg-soft-crimson { background: var(--soft-crimson); }
-    .decor-circle-white { position: absolute; top: -50px; right: -50px; width: 150px; height: 150px; background: rgba(255,255,255,0.1); border-radius: 50%; }
-    .hZI-hover:hover { transform: scale(1.05); }
+.date-stamp {
+  font-size: .75rem;
+  font-weight: 800;
+  color: var(--s-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
 
-    @keyframes pulse-emerald { 0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4); } 70% { box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); } 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); } }
+/* ── Hero section ──────────────────────────── */
+.hero-area {
+  margin: 2rem 0 3rem;
+}
+
+.hero-meta {
+  font-size: .72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .15em;
+  color: var(--s-primary);
+  margin-bottom: 0.8rem;
+}
+
+.hero-name {
+  font-family: var(--font-display);
+  font-size: clamp(2.5rem, 5vw, 3.8rem);
+  font-weight: 900;
+  line-height: 1.1;
+  color: var(--s-ink);
+  letter-spacing: -0.04em;
+  margin-bottom: 1.5rem;
+}
+
+.hero-name em {
+  font-style: normal;
+  color: var(--s-muted);
+}
+
+.hero-sub {
+  font-size: 1rem;
+  color: var(--s-ink-soft);
+  max-width: 550px;
+  line-height: 1.6;
+}
+
+.hero-sub strong {
+  font-weight: 800;
+  color: var(--s-primary);
+}
+
+/* ── Sections ──────────────────────────────────────── */
+.sec-label {
+  font-size: .75rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .12em;
+  color: var(--s-muted);
+  margin-bottom: 1.25rem;
+}
+
+/* ── Action Pillars ────────────────────────────────── */
+.action-pillars {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1rem;
+  margin-bottom: 4rem;
+}
+
+.pillar {
+  background: var(--s-card);
+  border: 1px solid var(--s-border);
+  border-radius: var(--s-radius);
+  padding: 1.75rem 1.5rem;
+  text-decoration: none;
+  color: var(--s-ink);
+  transition: all 0.3s ease;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.pillar:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+  border-color: var(--s-primary);
+}
+
+.pillar-icon {
+  width: 48px;
+  height: 48px;
+  background: var(--s-bg);
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+  color: var(--s-ink-soft);
+  transition: all 0.3s ease;
+}
+
+.pillar:hover .pillar-icon {
+  background: var(--s-primary);
+  color: #fff;
+}
+
+.pillar-title {
+  font-size: .95rem;
+  font-weight: 800;
+}
+
+.pillar-desc {
+  font-size: .75rem;
+  color: var(--s-muted);
+  line-height: 1.5;
+}
+
+.pillar-primary {
+  background: var(--s-primary);
+  border-color: var(--s-primary);
+  color: #fff;
+}
+
+.pillar-primary .pillar-icon {
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+}
+
+.pillar-primary .pillar-desc {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.pillar-primary:hover {
+  background: #4338ca;
+  border-color: #4338ca;
+}
+
+.shortcut-badge {
+    margin-top: auto;
+    font-size: 0.65rem;
+    font-weight: 800;
+    opacity: 0.7;
+    letter-spacing: 0.05em;
+}
+
+/* ── Right Rail ────────────────────────────────────── */
+.rail-card {
+  background: var(--s-card);
+  border: 1px solid var(--s-border);
+  border-radius: var(--s-radius);
+  margin-bottom: 2rem;
+  overflow: hidden;
+  box-shadow: var(--s-shadow);
+}
+
+.rail-head {
+  padding: 1.25rem 1.5rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid var(--s-border);
+}
+
+.rail-title {
+  font-size: .78rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .1em;
+  color: var(--s-ink);
+}
+
+.rail-badge {
+  background: var(--s-primary);
+  color: #fff;
+  font-size: .65rem;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 100px;
+}
+
+.req-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.req-item-link {
+  text-decoration: none;
+  color: inherit;
+  display: block;
+}
+
+.req-row {
+  display: flex;
+  align-items: center;
+  padding: 1.1rem 1.5rem;
+  gap: 1rem;
+  transition: all 0.2s ease;
+  border-bottom: 1px solid #f8fafc;
+}
+
+.req-item-link:hover .req-row {
+  background: #f1f5f9;
+}
+
+.req-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.1rem;
+  flex-shrink: 0;
+}
+
+.req-av-action { background: #fee2e2; color: #b91c1c; }
+.req-av-sub    { background: #eef2ff; color: #4f46e5; }
+
+.req-text { flex: 1; min-width: 0; }
+.req-proj { font-size: .85rem; font-weight: 800; color: var(--s-ink); margin-bottom: 2px; }
+.req-type { font-size: .72rem; color: var(--s-muted); font-weight: 600; }
+
+.stat-tag {
+  font-size: .62rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  padding: 3px 10px;
+  border-radius: 100px;
+  white-space: nowrap;
+}
+
+.tag-pending  { background: #fffbeb; color: #92400e; border: 1px solid #fef3c7; }
+.tag-approved { background: #f0fdf4; color: #15803d; border: 1px solid #dcfce7; }
+.tag-rejected { background: #fef2f2; color: #b91c1c; border: 1px solid #fee2e2; }
+
+@media(max-width: 1240px) {
+  .sdb { grid-template-columns: 1fr; }
+  .action-pillars { grid-template-columns: repeat(2, 1fr); }
+}
 </style>
+
+<div class="sdb animate__animated animate__fadeIn">
+
+  <!-- ── TOP BAR ── -->
+  <div class="sdb-topbar">
+    <div class="filter-chip">
+      <form action="" method="GET" class="d-flex gap-1 align-items-center mb-0">
+        <i class="bi bi-geo-alt" style="color:var(--s-primary);"></i>
+        <select name="city" onchange="this.form.submit()">
+          <option value="">All Regions</option>
+          <?php foreach ($cities as $c): ?>
+            <option value="<?= $c['id'] ?>" <?= $selCity == $c['id'] ? 'selected':'' ?>><?= htmlspecialchars($c['name']) ?></option>
+          <?php endforeach; ?>
+        </select>
+        <span style="color:var(--s-border); margin: 0 5px;">|</span>
+        <select name="branch" onchange="this.form.submit()">
+          <option value="">Studio Branches</option>
+          <?php foreach ($branches as $b): ?>
+            <option value="<?= $b['id'] ?>" <?= $selBranch == $b['id'] ? 'selected':'' ?>><?= htmlspecialchars($b['branch_name']) ?></option>
+          <?php endforeach; ?>
+        </select>
+      </form>
+    </div>
+    <div class="date-stamp">
+      <?= date('l, d F Y') ?>
+    </div>
+  </div>
+
+  <!-- ── LEFT COLUMN ── -->
+  <div class="sdb-left">
+
+    <!-- Hero Area -->
+    <div class="hero-area">
+      <div class="hero-meta">Core Dashboard</div>
+      <h1 class="hero-name">
+        <?= $greeting ?>, <br>
+        <em><?= htmlspecialchars($firstName) ?>.</em>
+      </h1>
+      <p class="hero-sub">
+        You are managing <strong><?= $activeProjects ?? 0 ?> live projects</strong>. 
+        <?php if ($pendingCount > 0): ?>
+          There are <strong><?= $pendingCount ?> items</strong> requiring your authorization to move forward.
+        <?php else: ?>
+          All projects are up to date and proceeding as scheduled.
+        <?php endif; ?>
+      </p>
+    </div>
+
+    <!-- Quick Access -->
+    <div class="sec-label">System Shortcuts</div>
+    <div class="action-pillars">
+      <a href="javascript:void(0)" class="pillar pillar-primary" onclick="new bootstrap.Modal('#smartSearchModal').show()">
+        <div class="pillar-icon"><i class="bi bi-search"></i></div>
+        <div class="pillar-title">Smart Search</div>
+        <div class="pillar-desc">Instant access to projects and menus.</div>
+        <div class="shortcut-badge">CTRL + K ↗</div>
+      </a>
+
+      <a href="<?= BASE_PATH ?>/projects?action=create" class="pillar">
+        <div class="pillar-icon"><i class="bi bi-plus-lg"></i></div>
+        <div class="pillar-title">New Project</div>
+        <div class="pillar-desc">Open a fresh client engagement.</div>
+      </a>
+
+      <a href="<?= BASE_PATH ?>/projects" class="pillar">
+        <div class="pillar-icon"><i class="bi bi-collection"></i></div>
+        <div class="pillar-title">Portfolio</div>
+        <div class="pillar-desc">Browse all active studio projects.</div>
+      </a>
+
+      <a href="<?= BASE_PATH ?>/projects/requests" class="pillar">
+        <div class="pillar-icon"><i class="bi bi-send-check"></i></div>
+        <div class="pillar-title">Raise Request</div>
+        <div class="pillar-desc">Submit special approvals or discounts.</div>
+      </a>
+    </div>
+
+    <!-- Analytics Summary -->
+    <div style="display:flex; gap:3rem; margin-top: 2rem; background: #fff; padding: 2rem; border-radius: var(--s-radius); border: 1px solid var(--s-border);">
+      <div style="flex: 1;">
+         <div style="font-size:2rem; font-family:var(--font-display); font-weight:900; color:var(--s-ink);"><?= $activeProjects ?? 0 ?></div>
+         <div style="font-size:.65rem; color:var(--s-muted); font-weight:900; text-transform:uppercase; letter-spacing:.1em;">Active Projects</div>
+      </div>
+      <div style="flex: 1;">
+         <div style="font-size:2rem; font-family:var(--font-display); font-weight:900; color:var(--s-ink);"><?= $pendingEstimates ?? 0 ?></div>
+         <div style="font-size:.65rem; color:var(--s-muted); font-weight:900; text-transform:uppercase; letter-spacing:.1em;">Estimates in Flow</div>
+      </div>
+      <div style="flex: 1;">
+         <div style="font-size:2rem; font-family:var(--font-display); font-weight:900; color:var(--s-ink);"><?= $pendingRequests ?? 0 ?></div>
+         <div style="font-size:.65rem; color:var(--s-muted); font-weight:900; text-transform:uppercase; letter-spacing:.1em;">Pending Requests</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ── RIGHT RAIL ── -->
+  <div class="sdb-rail">
+
+    <!-- Action Center -->
+    <div class="rail-card">
+      <div class="rail-head">
+        <span class="rail-title">Action Center</span>
+        <span class="rail-badge"><?= $pendingCount ?></span>
+      </div>
+      <div class="req-list">
+        <?php if (empty($pendingApprovals)): ?>
+          <div style="padding: 2.5rem 1.5rem; text-align: center; color: var(--s-muted); font-size: .8rem;">
+            <em>All approvals clear.</em>
+          </div>
+        <?php else: foreach ($pendingApprovals as $r): ?>
+          <a href="<?= BASE_PATH ?>/projects/requests?status=pending&search=<?= urlencode($r['project_reference'] ?? $r['project_name']) ?>" class="req-item-link">
+            <div class="req-row">
+              <div class="req-avatar req-av-action"><i class="bi bi-lightning-charge"></i></div>
+              <div class="req-text">
+                <div class="req-proj"><?= htmlspecialchars($r['project_name']) ?></div>
+                <div class="req-type"><?= htmlspecialchars($r['request_type']) ?></div>
+              </div>
+              <span class="stat-tag tag-pending">View</span>
+            </div>
+          </a>
+        <?php endforeach; endif; ?>
+      </div>
+    </div>
+
+    <!-- Your Requests -->
+    <div class="rail-card">
+      <div class="rail-head">
+        <span class="rail-title">Your Requests</span>
+        <span class="rail-badge"><?= $submitCount ?></span>
+      </div>
+      <div class="req-list">
+        <?php if (empty($mySubmissions)): ?>
+          <div style="padding: 2.5rem 1.5rem; text-align: center; color: var(--s-muted); font-size: .8rem;">
+            <em>No submissions.</em>
+          </div>
+        <?php else: foreach ($mySubmissions as $r): ?>
+          <?php
+            $tagClass = match($r['request_status']) {
+              'approved' => 'tag-approved',
+              'rejected' => 'tag-rejected',
+              default    => 'tag-pending'
+            };
+            $linkStatus = match($r['request_status']) {
+                'approved' => 'approved',
+                'rejected' => 'rejected',
+                default => 'all'
+            };
+          ?>
+          <a href="<?= BASE_PATH ?>/projects/requests?status=<?= $linkStatus ?>&search=<?= urlencode($r['project_reference'] ?? $r['project_name']) ?>" class="req-item-link">
+            <div class="req-row">
+              <div class="req-avatar req-av-sub"><i class="bi bi-send"></i></div>
+              <div class="req-text">
+                <div class="req-proj"><?= htmlspecialchars($r['project_name']) ?></div>
+                <div class="req-type"><?= htmlspecialchars($r['request_type']) ?> · <?= date('M d', strtotime($r['created_at'])) ?></div>
+              </div>
+              <span class="stat-tag <?= $tagClass ?>"><?= ucfirst($r['request_status']) ?></span>
+            </div>
+          </a>
+        <?php endforeach; endif; ?>
+      </div>
+    </div>
+
+  </div>
+
+</div>

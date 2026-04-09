@@ -24,12 +24,13 @@ ob_start(); ?>
         </select>
     </div>
     <div class="col-md-12">
-        <label class="form-label small fw-bold">Select Booking Estimate <span class="text-danger">*</span></label>
-        <select name="booking_estimate_id" id="book_estimate_id" class="form-select" required>
-            <option value="">Select Estimate</option>
-        </select>
+        <label class="form-label small fw-bold">Booking Estimate</label>
+        <div id="booking_estimate_display" class="form-control bg-light">
+            <span class="text-muted">Loading estimate...</span>
+        </div>
+        <input type="hidden" name="booking_estimate_id" id="book_estimate_id">
         <div class="form-text text-info small mt-1">
-            <i class="bi bi-info-circle me-1"></i> This estimate will be locked. All others will be marked inactive.
+            <i class="bi bi-info-circle me-1"></i> This estimate will be locked as the "Booking" milestone. An "Interim" copy will be created for ongoing work.
         </div>
     </div>
     <div class="col-md-6">
@@ -50,15 +51,7 @@ ob_start(); ?>
             </div>
             <div class="col-md-6">
                 <label class="form-label small fw-bold">Lead Source <span class="text-danger">*</span></label>
-                <select name="lead_source" id="book_lead_source" class="form-select form-select-sm">
-                    <option value="">Select Source</option>
-                    <option value="Ads">Ads</option>
-                    <option value="Reference">Reference</option>
-                    <option value="Walk-in">Walk-in</option>
-                    <option value="Social Media">Social Media</option>
-                    <option value="Website">Website</option>
-                    <option value="Other">Other</option>
-                </select>
+                <input type="text" name="lead_source" id="book_lead_source" class="form-control form-control-sm" placeholder="e.g. Ads, Reference, Walk-in">
             </div>
         </div>
     </div>
@@ -116,17 +109,21 @@ ob_start(); ?>
                     });
                     dSelect.value = data.project.designer || '';
 
-                    // 2. Populate Estimates
-                    const eSelect = document.getElementById('book_estimate_id');
-                    eSelect.innerHTML = '<option value="">Select Estimate</option>';
-                    data.estimates.forEach(est => {
-                        if (['booked', 'hold'].includes(est.status.toLowerCase())) return;
-
-                        const opt = document.createElement('option');
-                        opt.value = est.id;
-                        opt.textContent = `${est.quote_reference} - ${est.status.toUpperCase()} (${indianNumberFormat(est.total_amount || 0)})`;
-                        eSelect.appendChild(opt);
-                    });
+                    // 2. Identify and Display the Target Estimate
+                    const activeEst = data.estimates.find(e => e.is_current == 1) || 
+                                     data.estimates.find(e => e.status.toLowerCase() == 'active') || 
+                                     data.estimates[0];
+                    
+                    const eDisplay = document.getElementById('booking_estimate_display');
+                    const eInput = document.getElementById('book_estimate_id');
+                    
+                    if (activeEst) {
+                        eInput.value = activeEst.id;
+                        eDisplay.innerHTML = `<strong>${activeEst.quote_reference}</strong> <span class="text-muted ms-2">(Total Value: ₹${indianNumberFormat(activeEst.total_amount || 0)})</span>`;
+                    } else {
+                        eInput.value = '';
+                        eDisplay.innerHTML = '<span class="text-danger">No valid estimate found for booking!</span>';
+                    }
 
                     // Set today as default booking date if empty
                     const today = new Date().toISOString().split('T')[0];

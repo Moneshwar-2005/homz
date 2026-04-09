@@ -197,7 +197,13 @@
     </style>
 </head>
 
-<body>
+<body class="splash-active">
+    <!-- PWA Splash Screen -->
+    <div id="pwa-splash-screen">
+        <video id="splash-video" muted playsinline autoplay>
+            <source src="<?= BASE_PATH ?>/public/assets/img/flashscreen video.mp4" type="video/mp4">
+        </video>
+    </div>
     <nav class="portal-nav d-flex justify-content-between align-items-center sticky-top">
         <div class="portal-logo d-flex align-items-center gap-2">
             <img src="<?= BASE_PATH ?>/public/assets/icons/hzi.png" alt="Logo" class="logo-img">
@@ -259,7 +265,7 @@
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('<?= BASE_PATH ?>/sw.js', { scope: '/ERP_V2/' })
+                navigator.serviceWorker.register('<?= BASE_PATH ?>/sw.js', { scope: '<?= BASE_PATH ?>/' })
                     .then(reg => {
                         console.log('Client SW Registered:', reg.scope);
 
@@ -324,6 +330,31 @@
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
+        // Splash Screen Logic
+        document.addEventListener('DOMContentLoaded', () => {
+            const splash = document.getElementById('pwa-splash-screen');
+            const video = document.getElementById('splash-video');
+            const body = document.body;
+            
+            const hideSplash = () => {
+                if (splash && !splash.classList.contains('fade-out')) {
+                    splash.classList.add('fade-out');
+                    body.classList.remove('splash-active');
+                    setTimeout(() => splash.remove(), 600);
+                }
+            };
+
+            if (video) {
+                video.addEventListener('ended', hideSplash);
+                setTimeout(hideSplash, 6000);
+                video.play().catch(e => {
+                    console.log('Splash video failed', e);
+                    hideSplash();
+                });
+            } else {
+                hideSplash();
+            }
+        });
     </script>
 </body>
 

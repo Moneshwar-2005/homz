@@ -11,8 +11,7 @@
         <div class="col-12 text-center text-muted py-4">No documents uploaded.</div>
     <?php else: ?>
         <!-- System Generated / Booking Documents -->
-
-        <?php if ($project['status'] === 'booked'): ?>
+        <?php if ($project['status'] === 'booked' && !empty($project['client_signature_path'])): ?>
             <div class="col-md-4 mb-3">
                 <div class="card h-100 border shadow-sm">
                     <div class="card-body p-3">

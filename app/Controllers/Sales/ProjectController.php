@@ -15,7 +15,7 @@ class ProjectController
         AuthMiddleware::check();
 
         $isEdit = !empty($_POST['id']);
-        $permission = $isEdit ? 'edit_project' : 'create_project';
+        $permission = $isEdit ? 'project_edit' : 'project_add';
 
         if (!PermissionMiddleware::hasAction($permission) && !$isEdit) { // Only stop if it's create and no permission. Edit is checked below.
             header('Content-Type: application/json');
@@ -50,12 +50,6 @@ class ProjectController
     {
         AuthMiddleware::check();
 
-        if (!PermissionMiddleware::hasAction('view')) {
-            header('Content-Type: application/json');
-            echo json_encode(['success' => false, 'message' => 'Permission denied']);
-            exit;
-        }
-
         $token = $_GET['token'] ?? $_GET['id'] ?? '';
         $project = $this->service->getProjectByToken($token);
         header('Content-Type: application/json');
@@ -66,11 +60,6 @@ class ProjectController
     public function viewProject($token)
     {
         AuthMiddleware::check();
-
-        if (!PermissionMiddleware::hasAction('view')) {
-            http_response_code(403);
-            die("You do not have permission to view projects.");
-        }
 
         $project = $this->service->getProjectByToken($token);
         if (!$project) {
@@ -133,9 +122,10 @@ class ProjectController
             'requests' => $requests,
             'teamHistory' => $teamHistory,
             'activeEstimates' => count(array_filter($estimates, fn($e) => $e['status'] === 'active')),
-            'isBooked' => in_array($project['status'], ['booked', 'active', 'completed']),
+            'isBooked' => in_array($project['status'], ['booked', 'completed']),
             'statusHistory' => $this->service->getStatusHistory($project['id']),
             'canEditProject' => $this->canEditProject($project['id']),
+            'qcHistory' => $this->service->getQCHistory($project['id']),
             'title' => 'Project Dashboard - ' . $project['name']
         ]), 'app');
     }
@@ -155,12 +145,6 @@ class ProjectController
     {
         AuthMiddleware::check();
 
-        if (!PermissionMiddleware::hasAction('view')) {
-            http_response_code(403);
-            echo json_encode(['success' => false, 'message' => 'Permission denied']);
-            exit;
-        }
-
         $project = $this->service->getProjectByToken($token);
         if (!$project) {
             http_response_code(404);
@@ -170,10 +154,11 @@ class ProjectController
 
         // Allowed tabs and their permission gates
         $tabMap = [
-            'estimates'  => ['file' => 'estimates.php',          'permission' => 'view'],
-            'timeline'   => ['file' => 'timeline.php',           'permission' => 'view'],
-            'financials' => ['file' => 'financial_breakdown.php', 'permission' => 'view'],
-            'documents'  => ['file' => 'documents.php',          'permission' => 'view'],
+            'estimates'  => ['file' => 'estimates.php',          'permission' => ''],
+            'timeline'   => ['file' => 'timeline.php',           'permission' => ''],
+            'financials' => ['file' => 'financial_breakdown.php', 'permission' => ''],
+            'documents'  => ['file' => 'documents.php',          'permission' => ''],
+            'qc'         => ['file' => 'qc.php',                 'permission' => ''],
         ];
 
         if (!isset($tabMap[$tab])) {
@@ -183,7 +168,7 @@ class ProjectController
         }
 
         $tabConf = $tabMap[$tab];
-        if (!PermissionMiddleware::hasAction($tabConf['permission'])) {
+        if (!empty($tabConf['permission']) && !PermissionMiddleware::hasAction($tabConf['permission'])) {
             http_response_code(403);
             echo 'Permission denied for this tab';
             exit;
@@ -200,13 +185,14 @@ class ProjectController
         $siteUpdates    = [];
         $requests       = $this->service->getProjectRequests($project['id']);
         $teamHistory    = $this->service->getProjectTeamHistory($project['id']);
+        $qcHistory      = $this->service->getQCHistory($project['id']);
 
         // Extract all variables into scope for the partial
         extract(array_merge($employees, $masterData));
         $documents      = $dashboard['documents'] ?? [];
         $receipts       = $dashboard['receipts'] ?? [];
         $activeEstimates = count(array_filter($estimates, fn($e) => $e['status'] === 'active'));
-        $isBooked       = in_array($project['status'], ['booked', 'active', 'completed']);
+        $isBooked       = in_array($project['status'], ['booked', 'completed']);
         $canEditProject = $this->canEditProject($project['id']);
 
         // Render and return just the partial HTML
@@ -224,7 +210,7 @@ class ProjectController
     {
         AuthMiddleware::check();
 
-        if (!PermissionMiddleware::hasAction('create_timeline')) {
+        if (!PermissionMiddleware::hasAction('project_booking_manage')) {
             header('Content-Type: application/json');
             echo json_encode(['success' => false, 'message' => 'Permission denied']);
             exit;
@@ -361,7 +347,7 @@ class ProjectController
     {
         AuthMiddleware::check();
 
-        if (!PermissionMiddleware::hasAction('upload_receipts')) {
+        if (!PermissionMiddleware::hasAction('estimate_upload')) {
             header('Content-Type: application/json');
             echo json_encode(['success' => false, 'message' => 'Permission denied']);
             exit;
@@ -377,7 +363,7 @@ class ProjectController
     {
         AuthMiddleware::check();
 
-        if (!PermissionMiddleware::hasAction('upload_documents')) {
+        if (!PermissionMiddleware::hasAction('estimate_upload')) {
             header('Content-Type: application/json');
             echo json_encode(['success' => false, 'message' => 'Permission denied']);
             exit;
@@ -440,7 +426,7 @@ class ProjectController
     {
         AuthMiddleware::check();
 
-        if (!PermissionMiddleware::hasAction('edit')) {
+        if (!PermissionMiddleware::hasAction('project_edit')) {
             header('Content-Type: application/json');
             echo json_encode(['success' => false, 'message' => 'Permission denied']);
             exit;
@@ -463,12 +449,6 @@ class ProjectController
     public function getBookingInfo()
     {
         AuthMiddleware::check();
-
-        if (!PermissionMiddleware::hasAction('view')) {
-            header('Content-Type: application/json');
-            echo json_encode(['success' => false, 'message' => 'Permission denied']);
-            exit;
-        }
 
         $token = $_GET['token'] ?? '';
         $res = $this->service->getBookingInfo($token);
@@ -570,7 +550,8 @@ class ProjectController
     {
         AuthMiddleware::check();
 
-        if (!PermissionMiddleware::hasAction('mark_current')) {
+        // This action is now automated in EstimateService, but if still called, we should check project_edit or admin
+        if (!PermissionMiddleware::hasAction('project_edit') && !PermissionMiddleware::hasAction('admin')) {
             header('Content-Type: application/json');
             echo json_encode(['success' => false, 'message' => 'Permission denied']);
             exit;
@@ -710,20 +691,35 @@ class ProjectController
 
     private function canEditProject($projectTokenOrId)
     {
-        if (PermissionMiddleware::hasAction('admin') || PermissionMiddleware::hasAction('edit_project')) {
-            return true;
-        }
-
         $currentUser = $_SESSION['user_employee_id'] ?? null;
-        if (!$currentUser)
-            return false;
+        if (!$currentUser) return false;
 
         $project = is_numeric($projectTokenOrId)
             ? $this->service->getProjectById($projectTokenOrId)
             : $this->service->getProjectByToken($projectTokenOrId);
 
-        if (!$project)
+        if (!$project) return false;
+
+        // 1. Check if it's in a QC Review phase
+        $inQCReview = in_array($project['qc_status'], ['sent_to_qc', 'qc_assigned', 'qc_head_review_pending']);
+        
+        if ($inQCReview) {
+            // During QC, users with project_team_assign or qc_verify, OR the assigned QC member can edit
+            $hasQCAccess = PermissionMiddleware::hasAction('project_team_assign') || PermissionMiddleware::hasAction('qc_verify');
+            $isQCAssignee = ($currentUser === $project['qc_assigned_to']);
+            
+            if ($hasQCAccess || $isQCAssignee) {
+                return true;
+            }
+            
+            // Designer/Team are locked out during QC review
             return false;
+        }
+
+        // 2. If not in QC (or rejected/approved), check standard team permissions
+        if (PermissionMiddleware::hasAction('admin') || PermissionMiddleware::hasAction('project_edit')) {
+            return true;
+        }
 
         $team = $project['team'] ?? [];
         $teamMemberIds = array_column($team, 'employee_id');

@@ -384,6 +384,22 @@ class EstimateAjaxController
             exit;
         }
 
+        // Permission mapping for discount types
+        $permissionMap = [
+            'additional_discount' => 'discount_additional_edit',
+            'special_discount'    => 'discount_special_edit',
+            'branch_additional_discount' => 'discount_branch_edit',
+            'rm_additional_discount'     => 'discount_rm_edit',
+            'festive_discount'           => 'discount_festive_edit'
+        ];
+
+        $permission = $permissionMap[$discountType] ?? 'admin';
+        if (!PermissionMiddleware::hasAction($permission) && !PermissionMiddleware::hasAction('admin')) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'Permission denied for this discount type']);
+            exit;
+        }
+
         $oldValue = $estimate[$discountType] ?? 0;
         $oldTotalValue = (float) ($estimate['project_cost'] ?? 0);
 
@@ -443,6 +459,12 @@ class EstimateAjaxController
             exit;
         }
 
+        if (!PermissionMiddleware::hasAction('discount_complimentary_edit') && !PermissionMiddleware::hasAction('admin')) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'error' => 'Permission denied to edit complimentaries']);
+            exit;
+        }
+
         $oldComplimentaries = $this->projectService->getProjectComplimentaries($customerId);
 
         // Format the data with cash discount flags
@@ -497,20 +519,65 @@ class EstimateAjaxController
     {
         AuthMiddleware::check();
         $estimateId = $_POST['estimate_id'] ?? null;
-        $type = $_POST['type'] ?? ''; // 'discount' or 'complimentary'
+        $type = $_POST['type'] ?? ''; 
         $locked = (int) ($_POST['locked'] ?? 0);
 
-        if (!$estimateId || !in_array($type, ['discount', 'complimentary'])) {
+        $map = [
+            'discount' => 'is_discount_locked',
+            'complimentary' => 'is_complimentary_locked',
+            'additional_discount' => 'is_additional_discount_locked',
+            'special_discount' => 'is_special_discount_locked',
+            'festive_discount' => 'is_festive_discount_locked'
+        ];
+
+        if (!$estimateId || !isset($map[$type])) {
             header('Content-Type: application/json');
             echo json_encode(['success' => false, 'message' => 'Invalid input']);
             exit;
         }
 
-        $field = ($type === 'discount') ? 'is_discount_locked' : 'is_complimentary_locked';
+        // Permission check for locking
+        $permMap = [
+            'discount' => 'admin',
+            'complimentary' => 'discount_complimentary_edit',
+            'additional_discount' => 'discount_additional_edit',
+            'special_discount' => 'discount_special_edit',
+            'festive_discount' => 'discount_festive_edit'
+        ];
+        $perm = $permMap[$type] ?? 'admin';
+        if (!PermissionMiddleware::hasAction($perm) && !PermissionMiddleware::hasAction('admin')) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'Permission denied to lock/unlock this field']);
+            exit;
+        }
+
+        $field = $map[$type];
         $result = $this->service->saveEstimate(['id' => $estimateId, $field => $locked]);
 
         header('Content-Type: application/json');
         echo json_encode(['success' => (bool) $result, 'estimate' => $this->service->getEstimateById($estimateId)]);
+        exit;
+    }
+
+    public function toggleComplimentaryLock()
+    {
+        AuthMiddleware::check();
+        $estimateId = $_POST['estimate_id'] ?? null;
+        $complimentaryId = $_POST['complimentary_id'] ?? null;
+        $locked = (int) ($_POST['locked'] ?? 0);
+
+        if (!$estimateId || !$complimentaryId) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'Invalid input']);
+            exit;
+        }
+
+        $db = Database::connect();
+        $stmt = $db->prepare("UPDATE project_complimentaries SET is_locked = ? WHERE estimate_id = ? AND complimentary_id = ?");
+        $result = $stmt->execute([$locked, $estimateId, $complimentaryId]);
+
+        header('Content-Type: application/json');
+        echo json_encode(['success' => (bool) $result]);
         exit;
     }
 
@@ -617,5 +684,22 @@ class EstimateAjaxController
         if ($total >= 600000)
             return 1;  // Slab 1: 6L-10L
         return 0; // Slab 0: Below 6L
+    }
+    public function toggleHold()
+    {
+        AuthMiddleware::check();
+        $estimateId = $_POST['estimate_id'] ?? null;
+        $isHold = (int) ($_POST['hold'] ?? 0);
+
+        if (!$estimateId) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'Estimate ID missing']);
+            exit;
+        }
+
+        $res = $this->service->toggleHold($estimateId, (bool) $isHold);
+        header('Content-Type: application/json');
+        echo json_encode(['success' => (bool) $res]);
+        exit;
     }
 }

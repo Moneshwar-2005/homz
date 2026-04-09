@@ -16,13 +16,25 @@
     const tokenField = document.getElementById("assign_project_token");
     if (tokenField) tokenField.value = token;
 
-    const dropdowns = ["assign_rm", "assign_project_manager", "assign_zonal_manager", "assign_crm", "assign_qc"];
+    const dropdowns = [
+      "assign_rm", 
+      "assign_branch_head", 
+      "assign_city_head", 
+      "assign_qc_head", 
+      "assign_qc_member", 
+      "assign_project_manager", 
+      "assign_zonal_manager", 
+      "assign_crm"
+    ];
     const roleMap = {
       assign_rm: "Relationship Manager",
+      assign_branch_head: "Branch Head",
+      assign_city_head: "City Head",
+      assign_qc_head: "QC Head",
+      assign_qc_member: "QC Member",
       assign_project_manager: "Project Manager",
       assign_zonal_manager: "Zonal Manager",
-      assign_crm: "CRM",
-      assign_qc: "QC Team Member"
+      assign_crm: "CRM"
     };
 
     if (Object.keys(allOptions).length === 0) {
@@ -71,21 +83,26 @@
 
           allOptions[id].slice(1).forEach((opt) => {
             if (!opt) return;
-            const optCity = opt.dataset.cityId;
-            const optBranch = opt.dataset.branchId;
-            let show = true;
-
-            if (id !== 'assign_qc') {
-              if (cityId && optCity && optCity != cityId) show = false;
-              if (branchId && optBranch && optBranch != branchId) show = false;
-            }
-
-            if (show) el.appendChild(opt.cloneNode(true));
+            // Removed location filtering for roles as requested global visibility,
+            // but we can re-add if needed.
+            el.appendChild(opt.cloneNode(true));
           });
 
           const role = roleMap[id];
           const current = (data.team || []).find(m => m.role === role);
-          el.value = current ? current.employee_id : "";
+          
+          if (current) {
+            el.value = current.employee_id;
+          } else {
+            // Auto-assign login for Branch Head and City Head
+            if (id === 'assign_branch_head' && data.master_branch_head_id) {
+              el.value = data.master_branch_head_id;
+            } else if (id === 'assign_city_head' && data.master_city_head_id) {
+              el.value = data.master_city_head_id;
+            } else {
+              el.value = "";
+            }
+          }
         });
 
         // 2. Handle Designer & Other Lists

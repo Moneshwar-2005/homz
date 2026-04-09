@@ -19,8 +19,8 @@ class WebPushSender
         $payload = json_encode([
             'title' => $title,
             'body' => $body,
-            'icon' => '/ERP_V2/public/assets/icons/icon-192x192.png',
-            'badge' => '/ERP_V2/public/assets/icons/icon-192x192.png',
+            'icon' => '/CRM/public/assets/icons/icon-192x192.png',
+            'badge' => '/CRM/public/assets/icons/icon-192x192.png',
             'url' => $url,
             'tag' => 'hzi-notification',
             'renotify' => true,

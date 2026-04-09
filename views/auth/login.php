@@ -150,7 +150,7 @@
 
     <div class="login-card text-center">
         <img src="<?= BASE_PATH ?>/public/assets/icons/hzi.png" alt="Homzinterio" class="brand-logo">
-        <h5 class="mb-4">Staff Login</h5>
+        <h5 class="mb-4">Login</h5>
 
         <?php if (!empty($error)): ?>
             <div class="alert mb-4">

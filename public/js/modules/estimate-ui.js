@@ -641,12 +641,12 @@ function generateEstimateSummary() {
                     </div>
                 </div>
 
-                <div class="d-flex gap-3 mb-4">
-                    <button class="btn btn-dark rounded-pill py-2 px-4 shadow-sm" onclick="openDiscountModal()">
+                <div class="d-flex gap-2 mb-4">
+                    <button class="btn btn-dark rounded-pill py-2 px-4 shadow-sm" onclick="openDiscountModal()" ${est.is_discount_locked ? 'disabled' : ''}>
                         <i class="bi bi-percent me-2"></i> Manage Discounts
                     </button>
-                    ${isAdmin ? `<button class="btn btn-outline-dark rounded-pill py-2 px-4" onclick="toggleLock('discount', ${est.is_discount_locked ? 0 : 1})">
-                        <i class="bi bi-${est.is_discount_locked ? 'lock-fill' : 'unlock'} me-2"></i> ${est.is_discount_locked ? 'Unlock Discounts' : 'Lock Discounts'}
+                    ${isAdmin ? `<button class="btn ${est.is_discount_locked ? 'btn-danger' : 'btn-outline-dark'} rounded-pill py-2 px-4 shadow-sm" onclick="toggleLock('discount', ${est.is_discount_locked ? 0 : 1})">
+                        <i class="bi bi-${est.is_discount_locked ? 'lock-fill' : 'unlock'} me-2"></i> ${est.is_discount_locked ? 'Unlock' : 'Lock'}
                     </button>` : ''}
                 </div>
             </div>
@@ -671,10 +671,15 @@ function generateEstimateSummary() {
 
                 <div class="card border-0 shadow-sm rounded-4 mb-4">
                     <div class="card-header bg-white py-3 border-light d-flex justify-content-between align-items-center">
-                        <h6 class="m-0 fw-bold text-uppercase small text-muted">Complimentary Program</h6>
+                        <div>
+                            <h6 class="m-0 fw-bold text-uppercase small text-muted d-inline-block">Complimentaries</h6>
+                            ${est.is_complimentary_locked ? '<i class="bi bi-lock-fill text-danger ms-1" title="Locked"></i>' : ''}
+                        </div>
                         <div class="d-flex gap-2">
-                            ${isAdmin ? `<button class="btn btn-sm ${est.is_complimentary_locked ? 'btn-danger' : 'btn-outline-secondary'} rounded-pill p-1 x-small" style="width:24px;height:24px;display:flex;align-items:center;justify-content:center;" onclick="toggleLock('complimentary', ${est.is_complimentary_locked ? 0 : 1})" title="${est.is_complimentary_locked ? 'Unlock' : 'Lock'} Complimentaries"><i class="bi bi-${est.is_complimentary_locked ? 'lock-fill' : 'unlock'}"></i></button>` : ''}
-                            ${isAdmin ? `<button class="btn btn-sm btn-outline-dark rounded-pill px-3 x-small fw-bold" onclick="openAdminComplimentaryModal()">Edit</button>` : ''}
+                            ${isAdmin ? `<button class="btn btn-sm ${est.is_complimentary_locked ? 'btn-danger' : 'btn-outline-dark'} rounded-pill px-3 x-small fw-bold" onclick="toggleLock('complimentary', ${est.is_complimentary_locked ? 0 : 1})">
+                                <i class="bi bi-${est.is_complimentary_locked ? 'lock-fill' : 'unlock'} me-1"></i> ${est.is_complimentary_locked ? 'Unlock' : 'Lock'}
+                            </button>` : ''}
+                            ${isAdmin ? `<button class="btn btn-sm btn-outline-dark rounded-pill px-3 x-small fw-bold" onclick="openAdminComplimentaryModal()" ${est.is_complimentary_locked ? 'disabled' : ''}>Edit</button>` : ''}
                         </div>
                     </div>
                     <div class="card-body p-4 bg-light bg-opacity-25">${complimentaryContent}</div>
@@ -920,17 +925,7 @@ window.saveAdminComplimentaries = function() {
     .finally(() => { if(btn) btn.innerHTML = 'Save Changes'; });
 };
 
-window.handleFinalSubmit = function(isDraft) {
-  const fd = new FormData();
-  fd.append('estimate_id', document.getElementById('estimateIdInput')?.value || '');
-  fd.append('is_draft', isDraft ? '1' : '0');
-  const b = document.querySelector('.btn-primary');
-  if(b) b.innerHTML = 'Submitting...';
-  fetch(window.BASE_URL + '/estimates/submit-estimate', { method: 'POST', body: fd })
-  .then(r => r.json()).then(res => { if(res.success) { window.location.reload(); } else { alert(res.error || 'Failed.'); } })
-  .catch(e => { console.error(e); alert('Network error.'); })
-  .finally(() => { if(b) b.innerHTML = 'Submit Estimate'; });
-};
+
 
 window.openRaiseRequestModal = function() {
   const est = window.ESTIMATE_DATA || {};

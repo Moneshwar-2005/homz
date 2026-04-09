@@ -63,8 +63,13 @@ class EstimateRepository extends BaseRepository
             $where[] = "DATE_FORMAT(p.booking_date, '%Y-%m') = ?";
             $params[] = $p['booking_month'];
         }
+        if (!empty($p['qc_status'])) {
+            $where[] = "p.qc_status = ?";
+            $params[] = $p['qc_status'];
+        }
 
-        if (PermissionService::hasAction('admin')) {
+        $isAdminRole = in_array(strtolower($_SESSION['user_role'] ?? ''), ['admin', 'superadmin']);
+        if ($isAdminRole || PermissionService::hasAction('admin')) {
             // No extra filter
         } elseif (!empty($p['user_branches'])) {
             $where[] = "p.branch_id IN (" . implode(',', array_map(fn($b) => (int) $b['branch_id'], $p['user_branches'])) . ")";
@@ -129,7 +134,28 @@ class EstimateRepository extends BaseRepository
 
     public function getEstimateById($id)
     {
-        return $this->find('estimates', $id);
+        $stmt = $this->db->prepare("SELECT e.*, p.name as client_name, p.project_name
+                                    FROM estimates e 
+                                    JOIN projects p ON e.customer_id = p.id
+                                    WHERE e.id = ?");
+        $stmt->execute([$id]);
+        return $stmt->fetch(PDO::FETCH_ASSOC);
+    }
+
+    public function searchEstimates($query)
+    {
+        $q = "%$query%";
+        // Search by project name, customer name, or estimate label/ref
+        $sql = "SELECT e.id, e.estimate_label, e.quote_reference, e.project_cost, e.gst_percentage, e.created_at,
+                       p.project_name, p.name as client_name
+                FROM estimates e
+                JOIN projects p ON e.customer_id = p.id
+                WHERE (p.project_name LIKE ? OR p.name LIKE ? OR e.estimate_label LIKE ? OR e.quote_reference LIKE ?)
+                ORDER BY e.created_at DESC
+                LIMIT 20";
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute([$q, $q, $q, $q]);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
     public function getProjectEstimates($customer_id)
     {
@@ -175,6 +201,9 @@ class EstimateRepository extends BaseRepository
         unset($data['group_id']);
         unset($data['name']);
         unset($data['is_final']);
+        unset($data['client_name']);
+        unset($data['project_name']);
+        unset($data['customer_name']);
 
         if ($id) {
             $this->update('estimates', $data, $id);
@@ -202,7 +231,8 @@ class EstimateRepository extends BaseRepository
                 }
                 
                 $ref = $prefix . $nextNum;
-                $this->update('estimates', ['quote_reference' => $ref], $newId);
+                $label = "Estimate-" . $newId;
+                $this->update('estimates', ['quote_reference' => $ref, 'estimate_label' => $label], $newId);
                 return $newId;
             }
             return false;
@@ -220,9 +250,19 @@ class EstimateRepository extends BaseRepository
     {
         try {
             $this->db->beginTransaction();
-            $this->update('estimates', ['status' => 'booked'], $estimateId);
-            $stmt = $this->db->prepare("UPDATE estimates SET status = 'inactive' WHERE customer_id = ? AND id != ?");
-            $stmt->execute([$projectId, $estimateId]);
+            
+            // 1. Mark this one as Booked and Lock it under Booking Milestone
+            $this->update('estimates', [
+                'status' => 'booked',
+                'is_locked' => 1,
+                'estimate_type' => 'Booking',
+                'estimate_label' => 'Booking',
+                'updated_at' => date('Y-m-d H:i:s')
+            ], $estimateId);
+
+            // 2. Note: Requirement changed - do NOT mark other estimates as inactive anymore.
+            // Keeping them available in the working list per user request.
+
             $this->db->commit();
             return true;
         } catch (Exception $e) {

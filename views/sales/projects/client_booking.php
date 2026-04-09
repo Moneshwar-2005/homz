@@ -66,8 +66,8 @@
     <div class="card mb-4">
         <div class="card-body p-4">
             <h5 class="fw-bold mb-4 border-bottom pb-2">Proposal Summary</h5>
-            <div class="table-responsive">
-                <table class="table align-middle">
+    <div class="table-responsive erp-booking-scroller" style="overflow-x: auto; border: 1px solid #dee2e6; border-radius: 8px;">
+        <table class="table align-middle">
                     <thead class="table-light">
                         <tr>
                             <th>Area / Room</th>
@@ -339,3 +339,6 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
 <script src="<?= BASE_PATH ?>/public/assets/js/sales/projects/client-booking.js"></script>
 </div>
+
+
+

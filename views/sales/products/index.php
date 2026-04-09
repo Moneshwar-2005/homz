@@ -1060,26 +1060,7 @@ include __DIR__ . '/../../components/breadcrumb.php';
                     </button>
                 </div>
 
-                <hr class="my-3 border-light">
-
-                <h6 class="text-muted text-uppercase fw-bold mb-3 ms-2"
-                    style="font-size: 0.75rem; letter-spacing: 0.5px;">Status</h6>
-                <div class="d-flex flex-column gap-1">
-                    <button
-                        class="btn text-start rounded-3 px-3 py-2 fw-semibold status-btn <?= ($filters['status'] ?? '') == 'inactive' ? 'btn-warning text-dark' : 'btn-light bg-transparent text-secondary hover-bg-light' ?>"
-                        onclick="filterStatus('inactive')" data-status="inactive">
-                        <i
-                            class="bi bi-eye-slash-fill me-2 <?= ($filters['status'] ?? '') == 'inactive' ? 'text-dark' : 'opacity-50' ?>"></i>
-                        Inactive
-                    </button>
-                    <button
-                        class="btn text-start rounded-3 px-3 py-2 fw-semibold status-btn <?= (!isset($filters['status']) || $filters['status'] == 'active') ? 'btn-success text-white' : 'btn-light bg-transparent text-secondary hover-bg-light' ?>"
-                        onclick="filterStatus('active')" data-status="active">
-                        <i
-                            class="bi bi-check-circle-fill me-2 <?= (!isset($filters['status']) || $filters['status'] == 'active') ? 'text-white' : 'opacity-50' ?>"></i>
-                        Active Only
-                    </button>
-                </div>
+                
             </div>
         </div>
     </div>

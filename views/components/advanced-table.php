@@ -104,6 +104,7 @@ foreach ($tableConfig['columns'] as $key => $val) {
         border-color: #cbd5e1;
         color: #1e293b;
     }
+
 </style>
 <div class="advanced-table-container">
     <div class="card mb-4 border-0">
@@ -237,8 +238,7 @@ foreach ($tableConfig['columns'] as $key => $val) {
                             </div>
                         </div>
                     </div>
-                <?php endforeach; ?>
-
+                <?php endforeach; ?>                              
                 <!-- Any ungrouped filters -->
                 <?php 
                 $groupedKeys = [];
@@ -279,7 +279,7 @@ foreach ($tableConfig['columns'] as $key => $val) {
 
 
         <div class="card-body p-0">
-            <div class="table-responsive bg-white" style="min-height: 400px; overflow: visible !important;">
+            <div class="table-responsive bg-white erp-table-scroller" style="min-height: 400px; overflow-x: auto !important;">
                 <table class="table table-hover mb-0" id="<?= $tableConfig['id'] ?>">
                     <thead>
                         <tr>

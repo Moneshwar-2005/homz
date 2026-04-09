@@ -2,8 +2,8 @@
     "name": "Homzinterio ERP",
     "short_name": "HZ ERP",
     "description": "Premium Interior Design Management System by Homzinterio",
-    "start_url": "/ERP_V2/",
-    "scope": "/ERP_V2/",
+    "start_url": "/CRM/",
+    "scope": "/CRM/",
     "display": "standalone",
     "orientation": "any",
     "background_color": "#f1f5f9",
@@ -11,18 +11,18 @@
     "lang": "en",
     "icons": [
         {
-            "src": "/ERP_V2/public/assets/icons/hzi.png",
+            "src": "/CRM/public/assets/icons/hzi.png",
             "sizes": "100x100",
             "type": "image/png"
         },
         {
-            "src": "/ERP_V2/public/assets/icons/icon-192x192.png",
+            "src": "/CRM/public/assets/icons/icon-192x192.png",
             "sizes": "192x192",
             "type": "image/png",
             "purpose": "any"
         },
         {
-            "src": "/ERP_V2/public/assets/icons/icon-512x512.png",
+            "src": "/CRM/public/assets/icons/icon-512x512.png",
             "sizes": "512x512",
             "type": "image/png",
             "purpose": "any maskable"
@@ -33,10 +33,10 @@
             "name": "Dashboard",
             "short_name": "Home",
             "description": "Go to the main dashboard",
-            "url": "/ERP_V2/dashboard",
+            "url": "/CRM/dashboard",
             "icons": [
                 {
-                    "src": "/ERP_V2/public/assets/icons/icon-192x192.png",
+                    "src": "/CRM/public/assets/icons/icon-192x192.png",
                     "sizes": "192x192"
                 }
             ]
@@ -45,10 +45,10 @@
             "name": "Client Portal",
             "short_name": "Client",
             "description": "Go to the client portal",
-            "url": "/ERP_V2/client/dashboard",
+            "url": "/CRM/client/dashboard",
             "icons": [
                 {
-                    "src": "/ERP_V2/public/assets/icons/icon-192x192.png",
+                    "src": "/CRM/public/assets/icons/icon-192x192.png",
                     "sizes": "192x192"
                 }
             ]

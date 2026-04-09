@@ -22,12 +22,18 @@ foreach (($project['team'] ?? []) as $member) {
         break;
     }
 }
-$canEditProject = ($isTeamMember || PermissionMiddleware::hasAction('admin') || PermissionMiddleware::hasAction('edit_project')) && ($project['status'] !== 'hold');
+$canEditProject = ($isTeamMember || PermissionMiddleware::hasAction('admin') || PermissionMiddleware::hasAction('project_edit')) && ($project['status'] !== 'hold');
 ?>
 
 <?php
 $buttons = [];
 if ($canEditProject) {
+    $buttons[] = [
+        'label' => 'Add Estimate',
+        'icon' => 'bi bi-plus-lg',
+        'link' => BASE_PATH . '/estimates/add?project=' . $project['token'],
+        'class' => 'btn-action btn-outline-primary'
+    ];
     $buttons[] = [
         'label' => 'Edit Project',
         'icon' => 'bi bi-pencil',
@@ -91,14 +97,35 @@ include __DIR__ . '/../../components/breadcrumb.php';
                         </div>
 
 
-                        <div class="mb-3">
+                        <div class="mb-3 d-flex flex-wrap gap-2">
                             <span
                                 class="badge bg-<?= $project['status'] === 'active' ? 'success' : ($project['status'] === 'booked' ? 'primary' : ($project['status'] === 'completed' ? 'success' : 'secondary')) ?> rounded-pill px-3 py-1">
                                 <?= ucfirst($project['status']) ?>
                             </span>
+                            
+                            <?php if (($project['qc_status'] ?? 'pending') !== 'pending'): 
+                                $qcColor = match($project['qc_status']) {
+                                    'sent_to_qc' => 'warning text-dark',
+                                    'qc_assigned' => 'info text-white',
+                                    'qc_head_review_pending' => 'primary text-white',
+                                    'approved' => 'success text-white',
+                                    'rejected' => 'danger text-white',
+                                    default => 'secondary text-white'
+                                };
+                                $qcLabel = match($project['qc_status']) {
+                                    'sent_to_qc' => 'Awaiting QC',
+                                    'qc_assigned' => 'In QC',
+                                    'qc_head_review_pending' => 'QC Review',
+                                    'approved' => 'QC Approved',
+                                    'rejected' => 'QC Rejected',
+                                    default => ucfirst($project['qc_status'])
+                                };
+                            ?>
+                                <span class="badge bg-<?= $qcColor ?> rounded-pill px-3 py-1 border shadow-sm">
+                                    <i class="bi bi-shield-check me-1"></i> <?= $qcLabel ?>
+                                </span>
+                            <?php endif; ?>
                         </div>
-
-                        <?php /* QC Status section removed */ ?>
 
                         <?php if ($project['status'] === 'completed'): ?>
                             <div
@@ -160,6 +187,13 @@ include __DIR__ . '/../../components/breadcrumb.php';
                                 <span class="badge bg-primary rounded-pill"><?= $activeEstimates ?></span>
                             <?php endif; ?>
                         </button>
+                        <button class="nav-link d-flex justify-content-between align-items-center text-start px-3 py-2"
+                            data-bs-toggle="pill" data-bs-target="#qc" type="button" role="tab" id="tab-qc">
+                            <span><i class="bi bi-shield-check me-2"></i> Quality Control</span>
+                            <?php if (($project['qc_status'] ?? '') !== 'pending' && ($project['qc_status'] ?? '') !== 'approved'): ?>
+                                <span class="badge bg-warning rounded-pill">!</span>
+                            <?php endif; ?>
+                        </button>
                         <?php if ($isBooked): ?>
                             <button class="nav-link d-flex justify-content-between align-items-center text-start px-3 py-2"
                                 data-bs-toggle="pill" data-bs-target="#timeline" type="button" role="tab">
@@ -175,29 +209,23 @@ include __DIR__ . '/../../components/breadcrumb.php';
                                 id="tab-documents">
                                 <span><i class="bi bi-folder2-open me-2"></i> Documents</span>
                             </button>
-                            <?php if (PermissionMiddleware::hasAction('project_boq_view')): ?>
                             <button class="nav-link d-flex justify-content-between align-items-center text-start px-3 py-2"
                                 data-bs-toggle="pill" data-bs-target="#boq" type="button" role="tab"
                                 id="tab-boq">
                                 <span><i class="bi bi-list-check me-2"></i> BOQ</span>
                             </button>
-                            <?php endif; ?>
 
-                            <?php if (PermissionMiddleware::hasAction('project_purchase_view')): ?>
                             <button class="nav-link d-flex justify-content-between align-items-center text-start px-3 py-2"
                                 data-bs-toggle="pill" data-bs-target="#purchase" type="button" role="tab"
                                 id="tab-purchase">
                                 <span><i class="bi bi-cart-check me-2"></i> Purchasing</span>
                             </button>
-                            <?php endif; ?>
 
-                            <?php if (PermissionMiddleware::hasAction('project_site_updates_view')): ?>
                             <button class="nav-link d-flex justify-content-between align-items-center text-start px-3 py-2"
                                 data-bs-toggle="pill" data-bs-target="#site-updates" type="button" role="tab"
                                 id="tab-site-updates">
                                 <span><i class="bi bi-camera me-2"></i> Site Logs</span>
                             </button>
-                            <?php endif; ?>
                         <?php endif; ?>
                     </div>
 
@@ -409,22 +437,16 @@ include __DIR__ . '/../../components/breadcrumb.php';
                             <?php include __DIR__ . '/partials/estimates.php'; ?>
                         </div>
 
+                        <!-- QC Tab -->
+                        <div class="tab-pane fade" id="qc" data-tab-key="qc"></div>
+
                         <?php if ($isBooked): ?>
                             <div class="tab-pane fade" id="timeline"     data-tab-key="timeline"></div>
                             <div class="tab-pane fade" id="financials"   data-tab-key="financials"></div>
                             <div class="tab-pane fade" id="documents"    data-tab-key="documents"></div>
-
-                            <?php if (PermissionMiddleware::hasAction('project_boq_view')): ?>
                             <div class="tab-pane fade" id="boq"          data-tab-key="boq"></div>
-                            <?php endif; ?>
-
-                            <?php if (PermissionMiddleware::hasAction('project_purchase_view')): ?>
                             <div class="tab-pane fade" id="purchase"     data-tab-key="purchase"></div>
-                            <?php endif; ?>
-
-                            <?php if (PermissionMiddleware::hasAction('project_site_updates_view')): ?>
                             <div class="tab-pane fade" id="site-updates" data-tab-key="site-updates"></div>
-                            <?php endif; ?>
                         <?php endif; ?>
 
                     </div>
@@ -503,10 +525,14 @@ include __DIR__ . '/../../components/breadcrumb.php';
             .then(html => {
                 paneEl.innerHTML = html;
                 paneEl.dataset.tabLoaded = '1';
-                // Re-run any inline scripts in the newly injected HTML
+                // Re-run any scripts in the newly injected HTML
                 paneEl.querySelectorAll('script').forEach(oldScript => {
                     const newScript = document.createElement('script');
-                    newScript.textContent = oldScript.textContent;
+                    if (oldScript.src) {
+                        newScript.src = oldScript.src;
+                    } else {
+                        newScript.textContent = oldScript.textContent;
+                    }
                     oldScript.replaceWith(newScript);
                 });
             })
@@ -533,11 +559,18 @@ include __DIR__ . '/../../components/breadcrumb.php';
             });
         });
 
-        // Handle #hash in URL — activate the right tab on load
+        // Handle tab switching via URL (either ?tab= or #hash)
+        const urlParams = new URLSearchParams(window.location.search);
+        const tabParam = urlParams.get('tab');
         const hash = window.location.hash.replace('#', '');
-        if (hash) {
-            const btn = document.querySelector(`[data-bs-target="#${hash}"]`);
-            if (btn) { new bootstrap.Tab(btn).show(); }
+        const targetTab = tabParam || hash;
+        
+        if (targetTab) {
+            const btn = document.querySelector(`[data-bs-target="#${targetTab}"]`);
+            if (btn) { 
+                const tabInstance = new bootstrap.Tab(btn);
+                tabInstance.show(); 
+            }
         }
     });
 </script>

@@ -60,10 +60,13 @@ route('GET', '/client/login', 'Auth/AuthController@clientLoginForm');
 route('POST', '/client/login', 'Auth/AuthController@clientLogin');
 route('GET', '/logout', 'Auth/AuthController@logout');
 route('GET', '/dashboard', 'Shared/DashboardController@index');
+route('GET', '/guide', 'Shared/HelpController@index');
 route('GET', '/dashboard/analytics', 'Shared/DashboardController@projectAnalytics');
 route('GET', '/notifications/read', 'Shared/NotificationController@read');
+route('GET', '/notifications/mark-all-read', 'Shared/NotificationController@markAllRead');
 route('POST', '/api/push/subscribe', 'Shared/PushSubscriptionController@subscribe');
 route('POST', '/api/push/unsubscribe', 'Shared/PushSubscriptionController@unsubscribe');
+route('GET', '/api/search/smart', 'Shared/SearchController@smartSearch');
 
 route('GET', '/forgot-password', 'Auth/AuthController@forgotForm');
 route('POST', '/forgot-password', 'Auth/AuthController@sendResetLink');
@@ -145,23 +148,17 @@ route('GET', '/estimates/products/search', 'Sales/ProductController@apiSearch');
 route('POST', '/estimates/update-discount', 'Sales/EstimateAjaxController@updateDiscount');
 route( 'POST', '/estimates/update-complimentaries', 'Sales/EstimateAjaxController@updateComplimentaries' );
 route( 'POST', '/estimates/toggle-lock', 'Sales/EstimateAjaxController@toggleEstimateLock' );
+route( 'POST', '/estimates/toggle-complimentary-lock', 'Sales/EstimateAjaxController@toggleComplimentaryLock' );
 route('GET', '/api/estimates/activity-log', 'Sales/EstimateController@getActivityLog');
+route('GET', '/api/estimates/search', 'Sales/EstimateController@apiSearch');
+route('POST', '/api/estimates/import', 'Sales/EstimateController@apiImport');
 
-// QC Workflow Routes
-// route('GET', '/sales/qc', 'Sales/QCController@dashboard');
-// route('GET', '/sales/qc/queue', 'Sales/QCController@queue');
-// route('GET', '/sales/qc/evaluations', 'Sales/QCController@evaluations');
-// route('GET', '/sales/qc/head-review', 'Sales/QCController@headReview');
-// route('GET', '/sales/qc/completed', 'Sales/QCController@completed');
-// route('GET', '/api/qc/pending-estimates', 'Sales/QCController@getPendingEstimates');
-// route('POST', '/api/estimate/send-to-qc', 'Sales/EstimateController@sendToQC');
-// route('POST', '/api/qc/submit-project', 'Sales/QCController@submitProject');
-// route('POST', '/api/qc/assign', 'Sales/QCController@assignQC');
-// route('POST', '/api/qc/reassign', 'Sales/QCController@reassignQC');
-// route('POST', '/api/qc/approve', 'Sales/QCController@approveEstimate');
-// route('POST', '/api/qc/reject', 'Sales/QCController@rejectEstimate');
-// route('POST', '/api/qc/submit-head', 'Sales/QCController@submitToHead');
-// route('GET', '/api/qc/activity-log', 'Sales/QCController@viewActivityLog');
+route('POST', '/api/estimate/toggle-hold', 'Sales/EstimateAjaxController@toggleHold');
+route('POST', '/api/project/send-to-qc', 'Sales/QCController@sendToQC');
+route('POST', '/api/project/qc-assign', 'Sales/QCController@assignQC');
+route('POST', '/api/project/qc-submit-head', 'Sales/QCController@submitToHead');
+route('POST', '/api/project/qc-verify', 'Sales/QCController@verifyProject');
+route('POST', '/api/project/qc-send-back', 'Sales/QCController@sendBackToDesigner');
 
 
 
@@ -204,6 +201,9 @@ route('GET', '/hr/holidays', 'HR/HolidayController@index');
 route('POST', '/hr/holidays/store', 'HR/HolidayController@store');
 route('POST', '/hr/holidays/delete', 'HR/HolidayController@delete');
 route('GET', '/api/holidays', 'HR/HolidayController@apiGetHolidays');
+
+route('GET', '/admin/settings', 'Admin/SettingsController@index');
+route('POST', '/admin/settings/update', 'Admin/SettingsController@update');
 
 http_response_code(404);
 echo "404 - Page Not Found";

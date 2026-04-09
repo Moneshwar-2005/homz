@@ -113,7 +113,7 @@
                 </div>
                 <div class="modal-footer bg-light">
                     <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-dark">Update</button>
+                    <button type="submit" class="btn btn-dark" id="btnUpdateReq">Update</button>
                 </div>
             </div>
         </form>
@@ -255,8 +255,18 @@
      * REQUEST ACTIONS
      */
     function editRequest(req) {
-        document.getElementById('request_id').value = req.id;
-        document.getElementById('request_reason').value = req.reason;
+        document.getElementById('request_id').value = req.id || '';
+        document.getElementById('request_reason').value = req.reason || '';
+        
+        const isPending = (req.request_status || 'pending').toLowerCase() === 'pending';
+        const submitBtn = document.getElementById('btnUpdateReq');
+        const reasonInput = document.getElementById('request_reason');
+        const modalTitle = document.querySelector('#editRequestModal .modal-title');
+
+        if (submitBtn) submitBtn.style.display = isPending ? 'block' : 'none';
+        if (reasonInput) reasonInput.readOnly = !isPending;
+        if (modalTitle) modalTitle.textContent = isPending ? 'Edit Request' : 'View Request';
+
         const modal = new bootstrap.Modal(document.getElementById('editRequestModal'));
         modal.show();
     }

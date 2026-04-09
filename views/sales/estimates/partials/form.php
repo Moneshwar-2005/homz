@@ -692,13 +692,7 @@ $isEdit = !empty($estimate_id);
                             <div class="p-3 rounded-4 bg-light border border-dark border-opacity-10 mb-3 shadow-sm">
                                 <h6 class="text-uppercase text-muted extra-small fw-bold mb-3 letter-spacing-1">Action
                                     Center</h6>
-
                                 <div class="d-grid gap-2">
-                                    <a href="<?= BASE_PATH ?>/estimates/view/<?= $estimate['token'] ?? '' ?>"
-                                        class="btn btn-outline-dark w-100 py-2 fw-bold rounded-3 transition-all hover-lift">
-                                        <i class="bi bi-eye me-2"></i> View Mode
-                                    </a>
-                                    
                                     <button type="button"
                                         class="btn btn-outline-danger w-100 py-2 fw-bold rounded-3 transition-all hover-lift"
                                         onclick="window.open('<?= BASE_PATH ?>/estimates/download/<?= $estimate['token'] ?? '' ?>', '_blank')">
@@ -778,6 +772,8 @@ $isEdit = !empty($estimate_id);
                                 value="<?= $estimate['gst_percentage'] ?? 18 ?>">
                             <input type="hidden" id="actual_total_val" value="<?= $estimate['actual_cost'] ?? 0 ?>">
                             <input type="hidden" id="applied_cash_discount" value="<?= $total_cash_discount ?? 0 ?>">
+                            <input type="hidden" name="is_discount_locked" id="is_discount_locked" value="<?= $estimate['is_discount_locked'] ?? 0 ?>">
+                            <input type="hidden" name="is_complimentary_locked" id="is_complimentary_locked" value="<?= $estimate['is_complimentary_locked'] ?? 0 ?>">
 
 
 

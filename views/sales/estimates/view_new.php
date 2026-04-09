@@ -9,6 +9,7 @@ $fmt = new NumberFormatter('en_IN', NumberFormatter::DECIMAL);
 $fmt->setAttribute(NumberFormatter::FRACTION_DIGITS, 2);
 
 // --- Data Preparation Logic ---
+$hasAdminAccess = ($_SESSION['user_role'] ?? '') === 'Superadmin' || (class_exists('PermissionService') && PermissionService::hasAction('admin'));
 $groupedByFloor = [];
 $summaryByFloorRoom = [];
 $showFloor = ($project['floors'] ?? 1) > 1;
@@ -85,6 +86,7 @@ if (!empty($projectComplimentariesDetails)) {
         }
     }
 }
+$hasAdminAccess = (class_exists('PermissionMiddleware') && PermissionMiddleware::hasAction('admin')) || in_array($_SESSION['user_role'] ?? '', ['Superadmin', 'Admin']);
 ?>
 
 <style>
@@ -184,8 +186,8 @@ if (!empty($projectComplimentariesDetails)) {
 
     /* Summary Box */
     .summary-box {
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        color: white;
+        background: #f8f9fa;
+        color: #2c3e50;
         border-radius: 16px;
         padding: 24px;
         margin-bottom: 24px;
@@ -195,13 +197,14 @@ if (!empty($projectComplimentariesDetails)) {
         font-size: 1.2rem;
         margin-bottom: 16px;
         font-weight: 700;
+        color: #2c3e50;
     }
 
     .summary-item {
         display: flex;
         justify-content: space-between;
         padding: 12px 0;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+        border-bottom: 1px solid rgba(0, 0, 0, 0.08);
     }
 
     .summary-item:last-child {
@@ -209,7 +212,7 @@ if (!empty($projectComplimentariesDetails)) {
         font-size: 1.3rem;
         font-weight: 700;
         padding-top: 16px;
-        border-top: 2px solid rgba(255, 255, 255, 0.3);
+        border-top: 2px solid rgba(0, 0, 0, 0.15);
     }
 
     /* Table Enhancements */
@@ -334,46 +337,7 @@ if (!empty($projectComplimentariesDetails)) {
         font-size: 0.85rem;
     }
 
-    /* Quick Stats */
-    .quick-stats {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-        gap: 16px;
-        margin-bottom: 24px;
-    }
 
-    .stat-card {
-        background: white;
-        border-radius: 12px;
-        padding: 20px;
-        text-align: center;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-        transition: all 0.2s;
-    }
-
-    .stat-card:hover {
-        transform: translateY(-4px);
-        box-shadow: 0 8px 16px rgba(0, 0, 0, 0.12);
-    }
-
-    .stat-icon {
-        font-size: 2rem;
-        margin-bottom: 8px;
-    }
-
-    .stat-value {
-        font-size: 1.8rem;
-        font-weight: 800;
-        color: #2c3e50;
-        margin-bottom: 4px;
-    }
-
-    .stat-label {
-        font-size: 0.85rem;
-        color: #95a5a6;
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
-    }
 
     /* Timeline Styles */
     .timeline-v2 { position: relative; }
@@ -389,33 +353,32 @@ if (empty($qcStatus))
 
 $statusBadges = [
     'pending' => '<span class="status-badge bg-secondary ms-2 small" style="font-size: 0.8rem;"><i class="bi bi-clock"></i> Not Sent to QC</span>',
-    'sent_to_qc' => '<span class="status-badge bg-warning text-dark ms-2 small" style="font-size: 0.8rem;"><i class="bi bi-hourglass-split"></i> Pending QC</span>',
-    'qc_in_progress' => '<span class="status-badge bg-info ms-2 small" style="font-size: 0.8rem;"><i class="bi bi-gear-fill"></i> QC In Progress</span>',
-    'qc_approved' => '<span class="status-badge bg-success ms-2 small" style="font-size: 0.8rem;"><i class="bi bi-check-circle-fill"></i> QC Approved</span>',
-    'qc_rejected' => '<span class="status-badge bg-danger ms-2 small" style="font-size: 0.8rem;"><i class="bi bi-x-circle-fill"></i> QC Rejected</span>'
+    'sent_to_qc' => '<span class="status-badge bg-warning text-dark ms-2 small" style="font-size: 0.8rem;"><i class="bi bi-send-fill"></i> Sent to QC</span>',
+    'assigned' => '<span class="status-badge bg-info text-dark ms-2 small" style="font-size: 0.8rem;"><i class="bi bi-person-fill"></i> QC Assigned</span>',
+    'submitted_to_head' => '<span class="status-badge bg-primary ms-2 small" style="font-size: 0.8rem;"><i class="bi bi-shield-check"></i> In Review (Head)</span>',
+    'verified' => '<span class="status-badge bg-success ms-2 small" style="font-size: 0.8rem;"><i class="bi bi-check-circle-fill"></i> QC Verified</span>',
+    'sent_back' => '<span class="status-badge bg-danger ms-2 small" style="font-size: 0.8rem;"><i class="bi bi-arrow-left-circle-fill"></i> Sent Back</span>'
 ];
 
 $buttons = [];
 
-if ($qcStatus === 'pending' && ($estimate['status'] ?? '') !== 'booked') {
+// QC Workflow logic restored for BOOKED projects
+if ($project['status'] === 'booked' && in_array(($estimate['qc_status'] ?? 'pending'), ['pending', 'sent_back', 'rejected'])) {
     $buttons[] = [
         'label' => 'Send to QC',
-        'icon' => 'bi bi-send',
-        'onclick' => 'sendToQC(' . (int) $estimate['id'] . ')',
-        'class' => 'btn-action btn-warning-action'
+        'icon' => 'bi bi-send-check-fill',
+        'onclick' => "sendToQC('{$estimate['token']}')",
+        'class' => 'btn-action btn-success-action'
     ];
 }
 
-$canDownload = in_array($qcStatus, ['pending', 'qc_approved']);
-$buttons[] = [
-    'label' => 'Download PDF',
-    'icon' => 'bi bi-file-earmark-pdf',
-    'link' => BASE_PATH . '/estimates/download/' . $estimate['token'],
-    'target' => '_blank',
-    'class' => 'btn-action' . (!$canDownload ? ' disabled' : ''),
-    'onclick' => !$canDownload ? "alert('Download blocked: QC approval required'); return false;" : ''
-];
-
+                // Download button - ensured active
+                $buttons[] = [
+                    'label' => 'Download',
+                    'icon' => 'bi bi-download',
+                    'onclick' => "window.location.href='".BASE_PATH."/estimates/download/{$estimate['token']}'",
+                    'class' => 'btn-action btn-primary-action'
+                ];
 if (($estimate['status'] ?? '') !== 'booked') {
     $canEdit = !in_array($qcStatus, ['sent_to_qc', 'qc_in_progress']);
     $buttons[] = [
@@ -447,29 +410,7 @@ $breadcrumb = [
 include __DIR__ . '/../../components/breadcrumb.php';
 ?>
 
-<!-- Quick Stats -->
-<div class="quick-stats">
-    <div class="stat-card">
-        <div class="stat-icon">💰</div>
-        <div class="stat-value">₹<?= $fmt->format($totalProjectCost) ?></div>
-        <div class="stat-label">Total Project Cost</div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-icon">📊</div>
-        <div class="stat-value">₹<?= $fmt->format($finalCost) ?></div>
-        <div class="stat-label">Final Cost (Before GST)</div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-icon">🎁</div>
-        <div class="stat-value"><?= count($project_complimentaries) ?></div>
-        <div class="stat-label">Complimentaries</div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-icon">📅</div>
-        <div class="stat-value"><?= $customer['proposal_date'] ?></div>
-        <div class="stat-label">Proposal Date</div>
-    </div>
-</div>
+
 
 <!-- Main Content with Tabs -->
 <ul class="nav nav-tabs" id="estimateTabs" role="tablist">
@@ -513,7 +454,7 @@ include __DIR__ . '/../../components/breadcrumb.php';
                             <div class="info-card-title">Project</div>
                             <div class="info-card-value"><?= htmlspecialchars($customer['project_name'] ?? 'N/A') ?>
                             </div>
-                            <div class="info-card-subtitle"><?= htmlspecialchars($customer['bhk_type'] ?? '') ?> •
+                            <div class="info-card-subtitle"><?= htmlspecialchars($customer['bhk_type'] ?? '') ?> ?
                                 <?= htmlspecialchars($customer['city'] ?? '') ?>
                             </div>
                         </div>
@@ -541,9 +482,15 @@ include __DIR__ . '/../../components/breadcrumb.php';
                 <!-- Complimentaries -->
                 <div class="card">
                     <div class="card-header bg-white">
-                        <i class="bi bi-gift me-2"></i>Complimentaries
-                        <?php if ($canEditComplimentaries && $addeditable && $editable && $estimate['status'] !== 'booked'): ?>
-                            <button class="btn btn-sm btn-warning float-end" data-bs-toggle="modal"
+                        <i class="bi bi-gift me-2 text-primary"></i>Complimentaries
+                        <?php if (!empty($estimate['is_complimentary_locked'])): ?>
+                            <i class="bi bi-lock-fill text-danger small ms-1" title="Complimentaries Locked"></i>
+                        <?php endif; ?>
+
+
+
+                        <?php if ($canEditComplimentaries && $addeditable && $editable && $estimate['status'] !== 'booked' && empty($estimate['is_complimentary_locked'])): ?>
+                            <button class="btn btn-sm btn-outline-warning float-end" data-bs-toggle="modal"
                                 data-bs-target="#complimentaryModal">
                                 <i class="bi bi-pencil"></i>
                             </button>
@@ -551,18 +498,35 @@ include __DIR__ . '/../../components/breadcrumb.php';
                     </div>
                     <div class="card-body">
                         <?php if (!empty($project_complimentaries)): ?>
-                            <?php foreach ($project_complimentaries as $comp): ?>
-                                <div class="d-flex justify-content-between align-items-center mb-2 p-2 bg-light rounded">
-                                    <span><?= htmlspecialchars($comp['name']) ?></span>
-                                    <?php if ($comp['apply_cash_discount'] == 1 && !empty($comp['cash_discount'])): ?>
-                                        <span class="badge bg-success">
-                                            <i class="bi bi-cash-coin"></i> ₹<?= number_format($comp['cash_discount'], 0) ?>
-                                        </span>
-                                    <?php endif; ?>
-                                </div>
-                            <?php endforeach; ?>
+                            <div class="list-group list-group-flush">
+                                <?php foreach ($project_complimentaries as $comp): ?>
+                                    <div class="list-group-item px-0 py-3">
+                                        <div class="d-flex justify-content-between align-items-start">
+                                            <div>
+                                                <h6 class="mb-1 fw-bold">
+                                                    <?php if (!empty($comp['is_locked'])): ?>
+                                                        <i class="bi bi-shield-lock-fill text-danger me-1" title="Locked"></i>
+                                                    <?php endif; ?>
+                                                    <?= htmlspecialchars($comp['name']) ?>
+                                                </h6>
+                                                <?php if (!empty($comp['description'])): ?>
+                                                    <p class="small text-muted mb-0"><?= htmlspecialchars($comp['description']) ?></p>
+                                                <?php endif; ?>
+                                            </div>
+                                            <?php if ($comp['apply_cash_discount'] == 1 && !empty($comp['cash_discount'])): ?>
+                                                <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill">
+                                                    <i class="bi bi-cash-coin"></i> ₹<?= number_format($comp['cash_discount'], 0) ?>
+                                                </span>
+                                            <?php endif; ?>
+                                        </div>
+                                    </div>
+                                <?php endforeach; ?>
+                            </div>
                         <?php else: ?>
-                            <p class="text-muted text-center py-3">No complimentaries selected</p>
+                            <div class="text-center py-4">
+                                <i class="bi bi-gift text-light display-4 mb-2"></i>
+                                <p class="text-muted mb-0">No complimentaries selected for this project.</p>
+                            </div>
                         <?php endif; ?>
                     </div>
                 </div>
@@ -570,57 +534,17 @@ include __DIR__ . '/../../components/breadcrumb.php';
 
             <!-- Right Column: Summary & Breakdown -->
             <div class="col-md-8">
-                <!-- Financial Summary -->
-                <div class="summary-box">
-                    <h3><i class="bi bi-calculator me-2"></i>Financial Summary</h3>
-                    <div class="summary-item">
-                        <span>Base Total</span>
-                        <span>₹<?= $fmt->format($totalFinalPrice) ?></span>
-                    </div>
-                    <?php if ($totalAddDis > 0): ?>
-                        <div class="summary-item">
-                            <span>Additional Discounts (<?= $totalAddDis ?>%)</span>
-                            <span>- ₹<?= $fmt->format($additionalDiscountAmount) ?></span>
-                        </div>
-                    <?php endif; ?>
-                    <?php if ($specialDisc > 0): ?>
-                        <div class="summary-item">
-                            <span>Special Discount (<?= $specialDisc ?>%)</span>
-                            <span>- ₹<?= $fmt->format($specialDiscountAmount) ?></span>
-                        </div>
-                    <?php endif; ?>
-                    <?php if ($totalCashDiscount > 0): ?>
-                        <?php foreach ($project_complimentaries as $comp): ?>
-                            <?php if ($comp['apply_cash_discount'] == 1 && !empty($comp['cash_discount'])): ?>
-                                <div class="summary-item">
-                                    <span><i class="bi bi-cash-coin"></i> <?= htmlspecialchars($comp['name']) ?></span>
-                                    <span>- ₹<?= $fmt->format($comp['cash_discount']) ?></span>
-                                </div>
-                            <?php endif; ?>
-                        <?php endforeach; ?>
-                    <?php endif; ?>
-                    <div class="summary-item">
-                        <span>Final Cost</span>
-                        <span>₹<?= $fmt->format($finalCost) ?></span>
-                    </div>
-                    <div class="summary-item">
-                        <span>GST (<?= $gstPercent ?>%)</span>
-                        <span>+ ₹<?= $fmt->format($gstAmount) ?></span>
-                    </div>
-                    <div class="summary-item">
-                        <span>TOTAL PROJECT COST</span>
-                        <span>₹<?= $fmt->format($totalProjectCost) ?></span>
-                    </div>
-                </div>
+                <!-- Consolidated Summary Section -->
+                <div class="card mb-4 shadow-sm border-0 rounded-4 overflow-hidden">
+                    <div class="card-header bg-white py-3 border-bottom-0 d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0 fw-bold"><i class="bi bi-bar-chart-fill me-2 text-primary"></i>Summary</h5>
+                        
 
-                <!-- Room-wise Summary Table -->
-                <div class="card">
-                    <div class="card-header bg-white">
-                        <i class="bi bi-house me-2"></i>Room-wise Summary
                     </div>
+                    
                     <div class="card-body p-0">
                         <div class="table-responsive">
-                            <table class="table table-hover mb-0">
+                            <table class="table table-hover mb-0 border-top">
                                 <thead>
                                     <tr>
                                         <th><?= $showFloor ? 'FLOOR / ROOM' : 'ROOM' ?></th>
@@ -650,6 +574,102 @@ include __DIR__ . '/../../components/breadcrumb.php';
                                     <?php endforeach; ?>
                                 </tbody>
                             </table>
+                        </div>
+                        
+                        <div class="summary-box m-0" style="border-top-left-radius: 0; border-top-right-radius: 0;">
+                            <div class="summary-item">
+                                <span class="fw-bold">Gross Total (MRP)</span>
+                                <span>₹<?= $fmt->format($totalPrice) ?></span>
+                            </div>
+                            
+                            <?php 
+                            $lineItemDiscount = $totalPrice - $totalFinalPrice;
+                            if ($lineItemDiscount > 0): ?>
+                                <div class="summary-item text-success">
+                                    <span>Item-wise Savings</span>
+                                    <span>- ₹<?= $fmt->format($lineItemDiscount) ?></span>
+                                </div>
+                            <?php endif; ?>
+
+                            <div class="summary-item" style="border-top: 1px dashed #ccc; margin-top: 5px; padding-top: 10px;">
+                                <span class="fw-bold">Base Total</span>
+                                <span>₹<?= $fmt->format($totalFinalPrice) ?></span>
+                            </div>
+
+                            <?php 
+                            $defaultDisc = ($estimate['additional_discount'] ?? 0);
+                            $branchDisc = ($estimate['branch_additional_discount'] ?? 0);
+                            $rmDisc = ($estimate['rm_additional_discount'] ?? 0);
+                            
+                            if ($defaultDisc > 0): ?>
+                                <div class="summary-item">
+                                    <span class="ps-3"><i class="bi bi-chevron-right small"></i> Personal Discount (<?= $defaultDisc ?>%)</span>
+                                    <span>- ₹<?= $fmt->format($totalFinalPrice * ($defaultDisc / 100)) ?></span>
+                                </div>
+                            <?php endif; ?>
+
+                            <?php if ($branchDisc > 0): ?>
+                                <div class="summary-item">
+                                    <span class="ps-3"><i class="bi bi-chevron-right small"></i> Branch Discount (<?= $branchDisc ?>%)</span>
+                                    <span>- ₹<?= $fmt->format($totalFinalPrice * ($branchDisc / 100)) ?></span>
+                                </div>
+                            <?php endif; ?>
+
+                            <?php if ($rmDisc > 0): ?>
+                                <div class="summary-item">
+                                    <span class="ps-3"><i class="bi bi-chevron-right small"></i> RM Discount (<?= $rmDisc ?>%)</span>
+                                    <span>- ₹<?= $fmt->format($totalFinalPrice * ($rmDisc / 100)) ?></span>
+                                </div>
+                            <?php endif; ?>
+
+                            <?php if ($specialDisc > 0 ): ?>
+                                <div class="summary-item text-primary">
+                                    <span>Special Discount (<?= $specialDisc ?>%)</span>
+                                    <span>- ₹<?= $fmt->format($specialDiscountAmount) ?></span>
+                                </div>
+                            <?php endif; ?>
+
+                            <?php if ($festiveDisc > 0 ): ?>
+                                <div class="summary-item text-primary">
+                                    <span><?= htmlspecialchars($estimate['festive_discount_name'] ?: 'Festive Discount') ?> (<?= $festiveDisc ?>%)</span>
+                                    <span>- ₹<?= $fmt->format($festiveDiscountAmount) ?></span>
+                                </div>
+                            <?php endif; ?>
+
+                            <?php if ($totalCashDiscount > 0): ?>
+                                <?php foreach ($project_complimentaries as $comp): ?>
+                                    <?php if ($comp['apply_cash_discount'] == 1 && !empty($comp['cash_discount'])): ?>
+                                        <div class="summary-item text-success">
+                                            <span><i class="bi bi-cash-coin"></i> <?= htmlspecialchars($comp['name']) ?> (Cash Off)</span>
+                                            <span>- ₹<?= $fmt->format($comp['cash_discount']) ?></span>
+                                        </div>
+                                    <?php endif; ?>
+                                <?php endforeach; ?>
+                            <?php endif; ?>
+
+                            <div class="summary-item" style="border-top: 1px solid #ddd; margin-top: 10px; padding-top: 15px;">
+                                <span class="fw-bold">Final Net Cost</span>
+                                <span>₹<?= $fmt->format($finalCost) ?></span>
+                            </div>
+
+                            <div class="summary-item">
+                                <span>GST (<?= $gstPercent ?>%)</span>
+                                <span>+ ₹<?= $fmt->format($gstAmount) ?></span>
+                            </div>
+
+                            <div class="summary-item mt-3 pt-3 border-top border-dark">
+                                <span class="h4 mb-0 fw-bold text-dark">TOTAL PROJECT COST</span>
+                                <span class="h3 mb-0 fw-bolder text-primary">₹<?= $fmt->format($totalProjectCost) ?></span>
+                            </div>
+                            
+                            <?php 
+                            $totalSavings = ($totalPrice - $totalProjectCost + $gstAmount); 
+                            if ($totalSavings > 0): ?>
+                                <div class="text-center mt-3 p-2 bg-success-subtle text-success rounded-3 border border-success-subtle">
+                                    <i class="bi bi-balloon-heart-fill me-2"></i>
+                                    <strong>Total Benefits Applied: ₹<?= $fmt->format($totalSavings) ?></strong>
+                                </div>
+                            <?php endif; ?>
                         </div>
                     </div>
                 </div>
@@ -764,10 +784,17 @@ include __DIR__ . '/../../components/breadcrumb.php';
                                         <td><span class="badge <?= $statusClass ?>"><?= strtoupper($req['request_status'] ?? 'Pending') ?></span></td>
                                         <td class="text-center small"><?= !empty($req['created_at']) ? date('d M, Y', strtotime($req['created_at'])) : '-' ?></td>
                                         <td class="pe-4 text-end">
-                                            <button class="btn btn-sm btn-outline-primary rounded-pill px-3" 
-                                                    onclick='editRequest(<?= json_encode($req) ?>)'>
-                                                <i class="bi bi-eye"></i> View
-                                            </button>
+                                            <?php if ($reqStatus === 'pending'): ?>
+                                                <button class="btn btn-sm btn-outline-primary rounded-pill px-3" 
+                                                        onclick='editRequest(<?= json_encode($req) ?>)'>
+                                                    <i class="bi bi-pencil-square"></i> Edit
+                                                </button>
+                                            <?php else: ?>
+                                                <button class="btn btn-sm btn-outline-secondary rounded-pill px-3" 
+                                                        onclick='editRequest(<?= json_encode($req) ?>)'>
+                                                    <i class="bi bi-eye"></i> View
+                                                </button>
+                                            <?php endif; ?>
                                         </td>
                                     </tr>
                                 <?php endforeach; ?>
@@ -793,7 +820,7 @@ include __DIR__ . '/../../components/breadcrumb.php';
     window.BASE_URL = "<?= BASE_PATH ?>";
     window.ESTIMATE_DATA = <?= json_encode($estimate) ?>;
     window.PROJECT_COMPLIMENTARIES_DETAILS = <?= json_encode($projectComplimentariesDetails ?? []) ?>;
-    window.HAS_ADMIN_ACCESS = <?= $canEditSpecialDiscount ? 'true' : 'false' ?>;
+    window.HAS_ADMIN_ACCESS = <?= $hasAdminAccess ? 'true' : 'false' ?>;
 
     window.openRaiseRequestModal = function() {
         const est = window.ESTIMATE_DATA || {};
@@ -830,5 +857,72 @@ include __DIR__ . '/../../components/breadcrumb.php';
                 alert('An error occurred');
             });
     }
+
+    function toggleCompLock(compId, locked) {
+        const btn = event.currentTarget;
+        const container = btn.closest('.d-flex.justify-content-between');
+        const icon = btn.querySelector('i.bi');
+        const originalHtml = btn.innerHTML;
+        
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+        
+        $.ajax({
+            url: BASE_PATH + '/estimates/toggle-complimentary-lock',
+            type: 'POST',
+            data: {
+                estimate_id: '<?= $estimate['id'] ?>',
+                complimentary_id: compId,
+                locked: locked
+            },
+            success: function(response) {
+                btn.disabled = false;
+                btn.innerHTML = originalHtml;
+                
+                if (response.success) {
+                    const isLocked = locked == 1;
+                    
+                    // Update Row Styling
+                    if (container) {
+                        container.className = `d-flex justify-content-between align-items-center mb-2 p-2 bg-light rounded border-start border-4 ${isLocked ? 'border-danger' : 'border-primary'}`;
+                        const label = container.querySelector('span:not(.badge)');
+                        if (label) label.className = isLocked ? 'fw-bold' : '';
+                        
+                        // Add/Remove local lock icon
+                        let lockIcon = container.querySelector('.bi-lock-fill.text-danger.me-2');
+                        if (isLocked && !lockIcon) {
+                           const wrapper = container.querySelector('.d-flex.align-items-center');
+                           if (wrapper) wrapper.insertAdjacentHTML('afterbegin', '<i class="bi bi-lock-fill text-danger me-2" title="Locked"></i>');
+                        } else if (!isLocked && lockIcon) {
+                           lockIcon.remove();
+                        }
+                    }
+                    
+                    // Update Button
+                    if (icon) icon.className = `bi bi-${isLocked ? 'lock-fill text-danger' : 'unlock'}`;
+                    btn.setAttribute('onclick', `toggleCompLock(${compId}, ${isLocked ? 0 : 1})`);
+                    btn.setAttribute('title', isLocked ? 'Unlock this complimentary' : 'Lock this complimentary');
+                    
+                    if (typeof showToast === 'function') showToast('Success', 'Complimentary ' + (isLocked ? 'locked' : 'unlocked') + ' successfully', 'success');
+                } else {
+                    showToast('Error', response.message || 'Failed to update lock', 'error');
+                }
+            },
+            error: function() {
+                btn.disabled = false;
+                btn.innerHTML = originalHtml;
+                showToast('Error', 'Network error occurred', 'error');
+            }
+        });
+    }
 </script>
 <script src="<?= BASE_PATH ?>/public/js/estimate-view.js?v=<?= time() ?>"></script>
+
+
+
+
+
+
+
+
+

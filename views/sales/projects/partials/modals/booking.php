@@ -15,13 +15,18 @@
                     <div class="row g-3">
                         <div class="col-md-6">
                             <label class="form-label">Booking Estimate</label>
-                            <select name="booking_estimate_id" class="form-select" required>
-                                <?php foreach ($estimates as $e): ?>
-                                    <option value="<?= $e['id'] ?>" <?= $e['status'] == 'active' ? 'selected' : '' ?>>
-                                        <?= $e['label'] ?> - ₹<?= number_format($e['project_cost']) ?> (<?= $e['status'] ?>)
-                                    </option>
-                                <?php endforeach; ?>
-                            </select>
+                            <?php 
+                                $activeEst = current(array_filter($estimates, fn($e) => $e['status'] == 'active' || !empty($e['is_current']))) ?: ($estimates[0] ?? null);
+                            ?>
+                            <div class="form-control bg-light">
+                                <?php if ($activeEst): ?>
+                                    <input type="hidden" name="booking_estimate_id" value="<?= $activeEst['id'] ?>">
+                                    <strong><?= htmlspecialchars($activeEst['label'] ?? $activeEst['quote_reference']) ?></strong>
+                                    <span class="text-muted small ms-1"> (₹<?= number_format($activeEst['project_cost'] * (1 + ($activeEst['gst_percentage'] ?? 18)/100)) ?>)</span>
+                                <?php else: ?>
+                                    <span class="text-danger">No active estimate found!</span>
+                                <?php endif; ?>
+                            </div>
                         </div>
                         <div class="col-md-6">
                             <label class="form-label">Booking Date</label>
@@ -57,21 +62,14 @@
                         <?php if (empty($project['lead_source'])): ?>
                         <div class="col-md-6">
                             <label class="form-label">Lead Source <span class="text-danger">*</span></label>
-                            <select name="lead_source" class="form-select" required>
-                                <option value="">Select Source</option>
-                                <option value="Ads">Ads</option>
-                                <option value="Reference">Reference</option>
-                                <option value="Walk-in">Walk-in</option>
-                                <option value="Social Media">Social Media</option>
-                                <option value="Website">Website</option>
-                            </select>
+                            <input type="text" name="lead_source" class="form-control" required placeholder="Describe the source...">
                         </div>
                         <?php endif; ?>
                     </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-success">Confirm Booking & Generate Timeline</button>
+                    <button type="submit" class="btn btn-success">Confirm Booking</button>
                 </div>
             </form>
         </div>
@@ -93,12 +91,14 @@ document.getElementById('bookingForm').addEventListener('submit', function(e) {
     .then(res => res.json())
     .then(data => {
         if (data.success) {
-            Swal.fire('Success', 'Project booked and timeline generated!', 'success')
-                .then(() => location.reload());
+            Swal.fire('Success', 'Project booked successfully! Redirecting to timeline...', 'success')
+                .then(() => {
+                    window.location.href = window.BASE_PATH + '/projects/view/' + data.token + '?tab=timeline';
+                });
         } else {
             Swal.fire('Error', data.error || 'Failed to book project', 'error');
             btn.disabled = false;
-            btn.innerHTML = 'Confirm Booking & Generate Timeline';
+            btn.innerHTML = 'Confirm Booking';
         }
     });
 });

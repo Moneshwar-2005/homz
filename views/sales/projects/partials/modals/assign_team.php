@@ -244,10 +244,43 @@ ob_start(); ?>
 <input type="hidden" name="id" id="assign_project_id">
 
 <div class="row g-4">
-    <!-- Left Column: Primary Core Roles -->
-    <div class="col-lg-6">
+    <!-- Left Column: Operations & Design -->
+    <div class="col-lg-4">
+        <!-- Design Section -->
+        <div class="assign-team-section">
+            <div class="section-header">
+                <div class="role-icon bg-success bg-opacity-10 text-success">
+                    <i class="bi bi-palette"></i>
+                </div>
+                <div>
+                    <h6 class="mb-0 fw-bold">Primary Designer</h6>
+                    <small class="text-muted">Main project contributor</small>
+                </div>
+            </div>
+            <div class="search-wrapper">
+                <i class="bi bi-search"></i>
+                <input type="text" id="designerSearch" class="form-control search-input" placeholder="Search designers...">
+            </div>
+            <div class="designer-list-container" id="designer_list">
+                <?php foreach ($employees as $emp):
+                    $pos = strtolower($emp['job_position'] ?? '');
+                    if (strpos($pos, 'interior') === false) continue;
+                    $w = $emp['workload']; ?>
+                    <label class="designer-item" data-id="<?= $emp['employee_id'] ?>" data-name="<?= strtolower($emp['full_name']) ?>" data-position="<?= strtolower($emp['job_position'] ?? '') ?>">
+                        <input type="radio" name="designer[]" value="<?= $emp['employee_id'] ?>" class="form-check-input me-3 designer-radio">
+                        <div class="d-flex flex-column">
+                            <span class="fw-bold text-dark" style="font-size: 0.9rem;"><?= htmlspecialchars($emp['full_name']) ?></span>
+                            <small class="text-muted" style="font-size: 0.75rem;"><i class="bi bi-geo-alt me-1"></i><?= htmlspecialchars($emp['branch_name'] ?? 'N/A') ?></small>
+                        </div>
+                        <div class="workload-pills ms-auto">
+                            <span class="workload-pill pill-active"><?= $w['active'] ?? 0 ?></span>
+                        </div>
+                    </label>
+                <?php endforeach; ?>
+            </div>
+        </div>
 
-        <!-- RM Section (Required) -->
+        <!-- Sales Section -->
         <div class="assign-team-section">
             <div class="section-header">
                 <div class="role-icon bg-primary bg-opacity-10 text-primary">
@@ -261,201 +294,154 @@ ob_start(); ?>
             <select name="relationship_manager" id="assign_rm" class="form-select at-select">
                 <option value="">Select Relationship Manager</option>
                 <?php foreach ($employees as $emp): 
-                    $pos = strtolower($emp['job_position'] ?? '');
-                    if (strpos($pos, 'relationship manager') !== false):
-                ?>
-                    <option value="<?= $emp['employee_id'] ?>" 
-                            data-city-id="<?= $emp['city_id'] ?? '' ?>"
-                            data-branch-id="<?= $emp['branch_id'] ?? '' ?>">
-                        <?= htmlspecialchars($emp['full_name']) ?>
-                    </option>
+                    if (stripos($emp['job_position'] ?? '', 'relationship manager') !== false): ?>
+                    <option value="<?= $emp['employee_id'] ?>"><?= htmlspecialchars($emp['full_name']) ?></option>
                 <?php endif; endforeach; ?>
             </select>
         </div>
+    </div>
 
-
-
-        <!-- Designers Section (Multi) -->
-        <div class="assign-team-section mb-lg-0">
+    <!-- Middle Column: Leadership & QC -->
+    <div class="col-lg-4">
+        <!-- QC Section -->
+        <div class="assign-team-section">
             <div class="section-header">
-                <div class="role-icon bg-success bg-opacity-10 text-success">
-                    <i class="bi bi-palette"></i>
+                <div class="role-icon bg-danger bg-opacity-10 text-danger">
+                    <i class="bi bi-shield-check"></i>
                 </div>
                 <div>
-                    <h6 class="mb-0 fw-bold">Primary Designer</h6>
-                    <small class="text-muted">Select the main project contributor</small>
+                    <h6 class="mb-0 fw-bold">Quality Control</h6>
+                    <small class="text-muted">Inspection & standards</small>
                 </div>
             </div>
-
-            <div class="search-wrapper">
-                <i class="bi bi-search"></i>
-                <input type="text" id="designerSearch" class="form-control search-input"
-                    placeholder="Search designers...">
+            <div class="mb-3">
+                <label class="form-label x-small fw-bold text-muted text-uppercase">QC Head</label>
+                <select name="qc_head_id" id="assign_qc_head" class="form-select at-select">
+                    <option value="">Select QC Head</option>
+                    <?php foreach ($employees as $emp): 
+                        if (stripos($emp['job_position'] ?? '', 'qc') !== false): ?>
+                        <option value="<?= $emp['employee_id'] ?>"><?= htmlspecialchars($emp['full_name']) ?></option>
+                    <?php endif; endforeach; ?>
+                </select>
             </div>
+            <div>
+                <label class="form-label x-small fw-bold text-muted text-uppercase">QC Member</label>
+                <select name="qc_member_id" id="assign_qc_member" class="form-select at-select">
+                    <option value="">Select QC Member</option>
+                    <?php foreach ($employees as $emp): 
+                        if (stripos($emp['job_position'] ?? '', 'qc') !== false): ?>
+                        <option value="<?= $emp['employee_id'] ?>"><?= htmlspecialchars($emp['full_name']) ?></option>
+                    <?php endif; endforeach; ?>
+                </select>
+            </div>
+        </div>
 
-            <div class="designer-list-container" id="designer_list">
-                <?php foreach ($employees as $emp):
-                    $pos = strtolower($emp['job_position'] ?? '');
-                    if (strpos($pos, 'interior') === false)
-                        continue;
-                    $w = $emp['workload']; ?>
-                    <label class="designer-item" data-id="<?= $emp['employee_id'] ?>" data-city-id="<?= $emp['city_id'] ?>"
-                        data-branch-id="<?= $emp['branch_id'] ?>" data-name="<?= strtolower($emp['full_name']) ?>"
-                        data-position="<?= strtolower($emp['job_position'] ?? '') ?>">
-                        <input type="radio" name="designer[]" value="<?= $emp['employee_id'] ?>"
-                            class="form-check-input me-3 designer-radio">
-                        <div class="d-flex flex-column">
-                            <span class="fw-bold text-dark"
-                                style="font-size: 0.9rem;"><?= htmlspecialchars($emp['full_name']) ?></span>
-                            <small class="text-muted" style="font-size: 0.75rem;">
-                                <?= htmlspecialchars($emp['job_position'] ?? 'No Position') ?>
-                            </small>
-                        </div>
-                        <div class="workload-pills ms-auto">
-                            <span class="workload-pill pill-active" title="Active Projects"><?= $w['active'] ?></span>
-                            <span class="workload-pill pill-hold" title="On Hold"><?= $w['hold'] ?></span>
-                            <span class="workload-pill pill-booked" title="Booked"><?= $w['booked'] ?></span>
-                        </div>
-                    </label>
-                <?php endforeach; ?>
-                <div class="no-results" id="designerNoResults">
-                    <i class="bi bi-search d-block mb-2 fs-4 opacity-50"></i>
-                    No designers found matching your search
+        <!-- Support Section -->
+        <div class="assign-team-section">
+            <div class="section-header">
+                <div class="role-icon bg-info bg-opacity-10 text-info">
+                    <i class="bi bi-people"></i>
+                </div>
+                <div>
+                    <h6 class="mb-0 fw-bold">Customer & Site Support</h6>
+                    <small class="text-muted">Execution & Support</small>
                 </div>
             </div>
-            <div class="d-flex justify-content-between align-items-center mt-3 pt-2 border-top">
-                <small class="text-muted"><i class="bi bi-geo-alt me-1"></i> Location filtered</small>
-                <span id="designerCount" class="badge bg-light text-dark fw-bold" style="font-size: 0.7rem;"></span>
+            <div class="mb-3">
+                <label class="form-label x-small fw-bold text-muted text-uppercase">CRM</label>
+                <select name="crm" id="assign_crm" class="form-select at-select">
+                    <option value="">Select CRM</option>
+                    <?php foreach ($employees as $emp): 
+                        if (stripos($emp['job_position'] ?? '', 'crm') !== false || stripos($emp['job_position'] ?? '', 'customer relations') !== false): ?>
+                        <option value="<?= $emp['employee_id'] ?>"><?= htmlspecialchars($emp['full_name']) ?></option>
+                    <?php endif; endforeach; ?>
+                </select>
+            </div>
+            <div>
+                <label class="form-label x-small fw-bold text-muted text-uppercase">Project Manager</label>
+                <select name="project_manager" id="assign_project_manager" class="form-select at-select">
+                    <option value="">Select Project Manager</option>
+                    <?php foreach ($employees as $emp): 
+                        if (stripos($emp['job_position'] ?? '', 'project manager') !== false || stripos($emp['job_position'] ?? '', 'pm') !== false): ?>
+                        <option value="<?= $emp['employee_id'] ?>"><?= htmlspecialchars($emp['full_name']) ?></option>
+                    <?php endif; endforeach; ?>
+                </select>
             </div>
         </div>
     </div>
 
-    <!-- Right Column: Support & Other Roles -->
-    <div class="col-lg-6">
-
-        <!-- Leadership Section (Optional) -->
+    <!-- Right Column: Regional Management -->
+    <div class="col-lg-4">
+        <!-- Regional Section -->
         <div class="assign-team-section">
             <div class="section-header">
-                <div class="role-icon bg-info bg-opacity-10 text-info">
+                <div class="role-icon bg-warning bg-opacity-10 text-warning">
                     <i class="bi bi-diagram-3"></i>
                 </div>
                 <div>
-                    <h6 class="mb-0 fw-bold">Support & Management<span class="optional-badge">Optional</span></h6>
-                    <small class="text-muted">Additional oversight roles</small>
+                    <h6 class="mb-0 fw-bold">Regional Management</h6>
+                    <small class="text-muted">Auto-assigned based on location</small>
                 </div>
             </div>
-
-            <div class="row g-4">
-                <div class="col-md-6">
-                    <label class="form-label x-small fw-bold text-muted text-uppercase mb-2">Project Manager</label>
-                    <select name="project_manager" id="assign_project_manager" class="form-select at-select">
-                        <option value="">None</option>
-                        <?php foreach ($employees as $emp): 
-                            $pos = strtolower($emp['job_position'] ?? '');
-                            if (strpos($pos, 'project manager') !== false):
-                        ?>
-                            <option value="<?= $emp['employee_id'] ?>" 
-                                    data-city-id="<?= $emp['city_id'] ?? '' ?>"
-                                    data-branch-id="<?= $emp['branch_id'] ?? '' ?>">
-                                <?= htmlspecialchars($emp['full_name']) ?>
-                            </option>
-                        <?php endif; endforeach; ?>
-                    </select>
-                </div>
-                <div class="col-md-6">
-                    <label class="form-label x-small fw-bold text-muted text-uppercase mb-2">Zonal Manager</label>
-                    <select name="zonal_manager" id="assign_zonal_manager" class="form-select at-select">
-                        <option value="">None</option>
-                        <?php foreach ($employees as $emp): 
-                            $pos = strtolower($emp['job_position'] ?? '');
-                            if (strpos($pos, 'zonal manager') !== false):
-                        ?>
-                            <option value="<?= $emp['employee_id'] ?>" 
-                                    data-city-id="<?= $emp['city_id'] ?? '' ?>"
-                                    data-branch-id="<?= $emp['branch_id'] ?? '' ?>">
-                                <?= htmlspecialchars($emp['full_name']) ?>
-                            </option>
-                        <?php endif; endforeach; ?>
-                    </select>
-                </div>
-                <div class="col-md-12">
-                    <label class="form-label x-small fw-bold text-muted text-uppercase mb-2">CRM Contact</label>
-                    <select name="crm" id="assign_crm" class="form-select at-select">
-                        <option value="">None</option>
-                        <?php foreach ($employees as $emp): 
-                            $pos = strtolower($emp['job_position'] ?? '');
-                            if (strpos($pos, 'crm') !== false):
-                        ?>
-                            <option value="<?= $emp['employee_id'] ?>" data-city-id="<?= $emp['city_id'] ?>"
-                                data-branch-id="<?= $emp['branch_id'] ?>">
-                                <?= htmlspecialchars($emp['full_name']) ?>
-                            </option>
-                        <?php endif; endforeach; ?>
-                    </select>
-                </div>
-                <div class="col-md-12">
-                    <label class="form-label x-small fw-bold text-muted text-uppercase mb-2">QC Team Member</label>
-                    <select name="qc_team_member_id" id="assign_qc" class="form-select at-select">
-                        <option value="">None</option>
-                        <?php foreach ($employees as $emp): 
-                            $pos = strtolower($emp['job_position'] ?? '');
-                            if (strpos($pos, 'qc') !== false):
-                        ?>
-                            <option value="<?= $emp['employee_id'] ?>" 
-                                    data-city-id="<?= $emp['city_id'] ?? '' ?>"
-                                    data-branch-id="<?= $emp['branch_id'] ?? '' ?>">
-                                <?= htmlspecialchars($emp['full_name']) ?> (QC)
-                            </option>
-                        <?php endif; endforeach; ?>
-                    </select>
-                </div>
+            <div class="mb-3">
+                <label class="form-label x-small fw-bold text-muted text-uppercase">Branch Head</label>
+                <select name="branch_head_id" id="assign_branch_head" class="form-select at-select">
+                    <option value="">Select Branch Head</option>
+                    <?php foreach ($employees as $emp): 
+                        if (stripos($emp['job_position'] ?? '', 'branch head') !== false): ?>
+                        <option value="<?= $emp['employee_id'] ?>"><?= htmlspecialchars($emp['full_name']) ?></option>
+                    <?php endif; endforeach; ?>
+                </select>
+            </div>
+            <div class="mb-3">
+                <label class="form-label x-small fw-bold text-muted text-uppercase">City Head</label>
+                <select name="city_head_id" id="assign_city_head" class="form-select at-select">
+                    <option value="">Select City Head</option>
+                    <?php foreach ($employees as $emp): 
+                        if (stripos($emp['job_position'] ?? '', 'director') !== false || stripos($emp['job_position'] ?? '', 'president') !== false): ?>
+                        <option value="<?= $emp['employee_id'] ?>"><?= htmlspecialchars($emp['full_name']) ?></option>
+                    <?php endif; endforeach; ?>
+                </select>
+            </div>
+            <div>
+                <label class="form-label x-small fw-bold text-muted text-uppercase">Zonal Manager</label>
+                <select name="zonal_manager" id="assign_zonal_manager" class="form-select at-select">
+                    <option value="">Select Zonal Manager</option>
+                    <?php foreach ($employees as $emp): 
+                        if (stripos($emp['job_position'] ?? '', 'zonal manager') !== false): ?>
+                        <option value="<?= $emp['employee_id'] ?>"><?= htmlspecialchars($emp['full_name']) ?></option>
+                    <?php endif; endforeach; ?>
+                </select>
             </div>
         </div>
 
-        <!-- Other Stakeholders Section (Optional) -->
+        <!-- Others Section -->
         <div class="assign-team-section mb-0">
             <div class="section-header">
                 <div class="role-icon bg-secondary bg-opacity-10 text-secondary">
-                    <i class="bi bi-people"></i>
+                    <i class="bi bi-plus-circle"></i>
                 </div>
                 <div>
-                    <h6 class="mb-0 fw-bold">Other Stakeholders<span class="optional-badge">Optional</span></h6>
-                    <small class="text-muted">Additional contributors & observers</small>
+                    <h6 class="mb-0 fw-bold">Other Stakeholders</h6>
+                    <small class="text-muted">Observers & contributors</small>
                 </div>
             </div>
-
             <div class="search-wrapper">
                 <i class="bi bi-search"></i>
-                <input type="text" id="otherSearch" class="form-control search-input" placeholder="Search others...">
+                <input type="text" id="otherSearch" class="form-control search-input" placeholder="Search anyone else...">
             </div>
-
             <div class="designer-list-container" id="other_list">
                 <?php foreach ($employees as $emp): ?>
-                    <label class="designer-item other-item" data-id="<?= $emp['employee_id'] ?>"
-                        data-city-id="<?= $emp['city_id'] ?>" data-branch-id="<?= $emp['branch_id'] ?>"
-                        data-name="<?= strtolower($emp['full_name']) ?>"
-                        data-position="<?= strtolower($emp['job_position'] ?? '') ?>">
-                        <input type="checkbox" name="other_members[]" value="<?= $emp['employee_id'] ?>"
-                            class="form-check-input me-3 other-checkbox">
+                    <label class="designer-item other-item" data-id="<?= $emp['employee_id'] ?>" data-name="<?= strtolower($emp['full_name']) ?>">
+                        <input type="checkbox" name="other_members[]" value="<?= $emp['employee_id'] ?>" class="form-check-input me-3 other-checkbox">
                         <div class="d-flex flex-column">
-                            <span class="fw-bold text-dark"
-                                style="font-size: 0.9rem;"><?= htmlspecialchars($emp['full_name']) ?></span>
-                            <small class="text-muted" style="font-size: 0.75rem;">
-                                <?= htmlspecialchars($emp['job_position'] ?? 'No Position') ?>
-                            </small>
+                            <span class="fw-bold text-dark" style="font-size: 0.9rem;"><?= htmlspecialchars($emp['full_name']) ?></span>
+                            <small class="text-muted" style="font-size: 0.75rem;"><?= htmlspecialchars($emp['job_position'] ?? '') ?></small>
                         </div>
                     </label>
                 <?php endforeach; ?>
-                <div class="no-results" id="otherNoResults">
-                    <i class="bi bi-search d-block mb-2 fs-4 opacity-50"></i>
-                    No one found matching your search
-                </div>
-            </div>
-            <div class="d-flex justify-content-between align-items-center mt-3 pt-2 border-top">
-                <span id="otherCount" class="badge bg-light text-dark fw-bold" style="font-size: 0.7rem;"></span>
             </div>
         </div>
-
     </div>
 </div>
 

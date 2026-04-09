@@ -117,15 +117,40 @@ window.erpTable = {
 
   clearFilters(id) {
     if (this.state[id]) {
-      this.state[id].filters = {};
-      this.state[id].page = 1;
-      // Also reset search
-      this.state[id].search = "";
+      const s = this.state[id];
+      const container = document.getElementById(`active_filters_${id}`);
+      const dataExtra = container ? container.getAttribute('data-excluded-tags') : null;
+      let excludedKeys = [];
+      if (dataExtra) {
+        try {
+          const parsed = JSON.parse(dataExtra);
+          if (Array.isArray(parsed)) excludedKeys = parsed;
+        } catch (e) { }
+      }
+
+      // Preserve only excluded filters (like 'tab')
+      const newFilters = {};
+      excludedKeys.forEach(key => {
+        if (s.filters[key] !== undefined) {
+          newFilters[key] = s.filters[key];
+        }
+      });
+
+      s.filters = newFilters;
+      s.page = 1;
+      s.search = "";
+
       const searchBox = document.getElementById(`search_${id}`);
       if (searchBox) searchBox.value = "";
 
-      // Reset all filter inputs in the UI
-      document.querySelectorAll(`#filter_section_${id} select`).forEach(s => s.value = "");
+      // Reset all filter inputs in the UI except protected ones
+      document.querySelectorAll(`#filter_section_${id} select`).forEach(select => {
+        const key = select.id.replace('filter_', '');
+        if (!excludedKeys.includes(key)) {
+          select.value = "";
+        }
+      });
+
       this.load(id);
       this.refreshFilterTags(id);
     }

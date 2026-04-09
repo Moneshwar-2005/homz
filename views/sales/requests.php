@@ -375,14 +375,14 @@ $activeList = ($viewType === 'received') ? $received : $raisedByMe;
                     <div class="req-item-row p-4" onclick="<?= $status === 'pending' && $viewType === 'received' ? 'openAdvancedApproval('.htmlspecialchars(json_encode($r)).')' : '' ?>">
                         <div class="row align-items-center g-4">
                             <!-- Project & Identity -->
-                            <div class="col-md-4">
-                                <div class="d-flex align-items-center gap-4">
-                                    <div class="hzi-avatar shadow-sm"><?= strtoupper(substr($r['customer_name'] ?? 'U', 0, 1)) ?></div>
-                                    <div>
-                                        <div class="fw-black text-dark fs-5 mb-1"><?= htmlspecialchars($r['customer_name'] ?? 'Unknown Customer') ?></div>
+                            <div class="col-md-3">
+                                <div class="d-flex align-items-center gap-3">
+                                    <div class="hzi-avatar shadow-sm" style="width: 40px; height: 40px; font-size: 0.9rem; flex-shrink: 0;"><?= strtoupper(substr($r['customer_name'] ?? 'U', 0, 1)) ?></div>
+                                    <div class="overflow-hidden">
+                                        <div class="fw-black text-dark text-truncate mb-0" style="font-size: 0.95rem;"><?= htmlspecialchars($r['customer_name'] ?? 'Unknown') ?></div>
                                         <div class="d-flex align-items-center gap-2">
-                                            <span class="text-muted small fw-bold ls-sm text-uppercase" style="font-size: 10px;"><?= $r['project_reference'] ?></span>
-                                            <span class="text-muted extra-small fw-bold">#<?= $r['quote_reference'] ?></span>
+                                            <span class="text-muted small fw-bold ls-sm text-uppercase" style="font-size: 9px;"><?= $r['project_reference'] ?></span>
+                                            <span class="text-muted extra-small fw-bold" style="font-size: 9px;">#<?= $r['quote_reference'] ?></span>
                                         </div>
                                     </div>
                                 </div>
@@ -394,11 +394,23 @@ $activeList = ($viewType === 'received') ? $received : $raisedByMe;
                                 <div class="fw-black text-dark ls-sm small">₹<?= number_format($r['final_cost']) ?></div>
                             </div>
 
-                            <!-- Context / Justification -->
-                            <div class="col-md-3">
-                                <p class="text-muted m-0 small fw-bold line-clamp-2" style="font-size: 11px;">
+                            <!-- Context -->
+                            <div class="col-md-2">
+                                <p class="text-muted m-0 small fw-bold line-clamp-2" style="font-size: 11px;" title="<?= htmlspecialchars($r['reason']) ?>">
                                     "<?= htmlspecialchars($r['reason']) ?>"
                                 </p>
+                            </div>
+
+                            <!-- Requested By & Branch -->
+                            <div class="col-md-2">
+                                <div class="d-flex align-items-center gap-2">
+                                    <i class="bi bi-person-badge text-primary" style="font-size: 0.85rem;"></i>
+                                    <div class="fw-bold text-dark small text-truncate" style="font-size: 11px;"><?= htmlspecialchars($r['created_by_name'] ?? 'System') ?></div>
+                                </div>
+                                <div class="d-flex align-items-center gap-2 mt-1">
+                                    <i class="bi bi-geo-alt text-danger" style="font-size: 0.85rem;"></i>
+                                    <div class="text-muted extra-small fw-bold text-uppercase" style="font-size: 9px;"><?= htmlspecialchars($r['requested_by_branch'] ?? 'N/A') ?></div>
+                                </div>
                             </div>
 
                             <!-- Status & Action -->
@@ -500,9 +512,15 @@ $activeList = ($viewType === 'received') ? $received : $raisedByMe;
                                 <label class="form-label fw-bold small text-muted text-uppercase">Approved Special Discount (%)</label>
                                 <div class="input-group input-group-lg bg-light rounded-4 overflow-hidden border">
                                     <span class="input-group-text bg-transparent border-0"><i class="bi bi-percent text-primary"></i></span>
-                                    <input type="number" step="0.01" max="100" min="0" name="special_discount" id="am_input_special_discount" class="form-control bg-transparent border-0 shadow-none px-0" placeholder="0.00">
+                                    <select name="special_discount" id="am_input_special_discount" class="form-select bg-transparent border-0 shadow-none px-0">
+                                        <option value="1">1%</option>
+                                        <option value="2">2%</option>
+                                        <option value="3">3%</option>
+                                        <option value="4">4%</option>
+                                        <option value="5">5%</option>
+                                    </select>
                                 </div>
-                                <div class="form-text mt-2">Entering a value here will directly update the "Special Discount" field on the estimate.</div>
+                                <div class="form-text mt-2">Selecting a value here will directly update the "Special Discount" field on the estimate.</div>
                             </div>
 
                             <!-- Case: Branch Head Discount -->
@@ -510,7 +528,10 @@ $activeList = ($viewType === 'received') ? $received : $raisedByMe;
                                 <label class="form-label fw-bold small text-muted text-uppercase">Approved Branch Additional (%)</label>
                                 <div class="input-group input-group-lg bg-light rounded-4 overflow-hidden border">
                                     <span class="input-group-text bg-transparent border-0"><i class="bi bi-percent text-danger"></i></span>
-                                    <input type="number" step="0.01" max="100" min="0" name="branch_head_discount" id="am_input_bh_discount" class="form-control bg-transparent border-0 shadow-none px-0" placeholder="0.00">
+                                    <select name="branch_head_discount" id="am_input_bh_discount" class="form-select bg-transparent border-0 shadow-none px-0">
+                                        <option value="1">1%</option>
+                                        <option value="2">2%</option>
+                                    </select>
                                 </div>
                                 <div class="form-text mt-2">This overrides the existing Branch Additional Discount on the estimate.</div>
                             </div>
@@ -520,20 +541,27 @@ $activeList = ($viewType === 'received') ? $received : $raisedByMe;
                                 <label class="form-label fw-bold small text-muted text-uppercase mb-3">Modify Complimentaries</label>
                                 <div class="row g-2">
                                     <?php foreach ($complimentaries as $c): ?>
-                                        <div class="col-md-6">
-                                            <div class="p-3 border rounded-4 bg-light bg-opacity-10">
+                                        <div class="col-md-6 comp-item-wrapper d-none" id="comp_wrapper_<?= $c['id'] ?>">
+                                            <div class="p-3 border rounded-4 bg-light bg-opacity-10 h-100">
                                                 <div class="d-flex align-items-center justify-content-between mb-2">
                                                     <div class="form-check m-0">
-                                                        <input class="form-check-input" type="checkbox" name="complimentary_ids[]" value="<?= $c['id'] ?>" id="comp_idx_<?= $c['id'] ?>">
+                                                        <input class="form-check-input comp-checkbox comp-trigger" type="checkbox" name="complimentary_ids[]" value="<?= $c['id'] ?>" id="comp_idx_<?= $c['id'] ?>" onchange="updateModalSummary()">
                                                         <label class="form-check-label fw-bold small ms-2" for="comp_idx_<?= $c['id'] ?>">
                                                             <?= htmlspecialchars($c['name'] ?? 'Item') ?>
                                                         </label>
                                                     </div>
                                                 </div>
                                                 <div class="d-flex align-items-center justify-content-between border-top pt-2 mt-2">
-                                                    <span class="x-small text-muted fw-bold">Include Cashback?</span>
+                                                    <div class="d-flex flex-column">
+                                                        <span class="x-small text-muted fw-bold">Include Cashback?</span>
+                                                        <?php if (!empty($c['cash_discount'])): ?>
+                                                            <span class="text-success extra-small fw-bold">₹<?= number_format($c['cash_discount']) ?> Off</span>
+                                                        <?php else: ?>
+                                                            <span class="text-muted extra-small">No cash value</span>
+                                                        <?php endif; ?>
+                                                    </div>
                                                     <div class="form-check form-switch m-0">
-                                                        <input class="form-check-input" type="checkbox" name="complimentary_cashback[<?= $c['id'] ?>]" value="1" id="comp_cash_<?= $c['id'] ?>">
+                                                        <input class="form-check-input comp-cash-trigger" type="checkbox" name="complimentary_cashback[<?= $c['id'] ?>]" value="1" id="comp_cash_<?= $c['id'] ?>" data-amount="<?= $c['cash_discount'] ?? 0 ?>" onchange="updateModalSummary()">
                                                     </div>
                                                 </div>
                                             </div>
@@ -556,6 +584,45 @@ $activeList = ($viewType === 'received') ? $received : $raisedByMe;
 </div>
 
 <script>
+    function updateModalSummary() {
+        const cashbackAmtElement = document.getElementById('am_cashback_amt');
+        const netValElement = document.getElementById('am_net_val');
+        const gstValElement = document.getElementById('am_gst_val');
+        const totalValElement = document.getElementById('am_total_val');
+        
+        let totalCashback = 0;
+        document.querySelectorAll('.comp-trigger:checked').forEach(cb => {
+            const compId = cb.value;
+            const cashSwitch = document.getElementById('comp_cash_' + compId);
+            if (cashSwitch && cashSwitch.checked) {
+                totalCashback += parseFloat(cashSwitch.getAttribute('data-amount') || 0);
+            }
+        });
+
+        // Update cashback row
+        cashbackAmtElement.textContent = '(- ₹' + Math.round(totalCashback).toLocaleString('en-IN') + ')';
+
+        // Recalculate Totals
+        // Note: The base cost logic should ideally come from the original object 'r'
+        // But since we are in a live modal, we have to use the values parsed during 'open'
+        const baseCost = window.currentModalBaseCost || 0;
+        const gstP = window.currentModalGstP || 18;
+        const addP = window.currentModalAddP || 0;
+        const specP = parseFloat(document.getElementById('am_input_special_discount')?.value || 0); // Allow live update if user changes discount too
+        
+        const addAmt = baseCost * (addP / 100);
+        const specAmt = baseCost * (specP / 100);
+        
+        // Final Cost (Pre-GST) = Base - Additional - Special - Cashback
+        const finalNetCost = baseCost - addAmt - specAmt - totalCashback;
+        const gstV = finalNetCost * (gstP / 100);
+        const total = finalNetCost + gstV;
+
+        netValElement.textContent = '₹' + Math.round(finalNetCost).toLocaleString('en-IN');
+        gstValElement.textContent = '₹' + Math.round(gstV).toLocaleString('en-IN');
+        totalValElement.textContent = '₹' + Math.round(total).toLocaleString('en-IN');
+    }
+
     function openAdvancedApproval(r) {
         // Reset Modal
         document.querySelectorAll('.am-config-box').forEach(b => b.classList.add('d-none'));
@@ -569,23 +636,25 @@ $activeList = ($viewType === 'received') ? $received : $raisedByMe;
         const typeLabel = r.request_type.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
         document.getElementById('am_req_type_title').textContent = typeLabel;
 
-        // 2. Calculation logic
+        // 2. Calculation logic (Store in window for live updates)
         const cost = parseFloat(r.project_cost) || 0;
         const gstP = parseFloat(r.gst_percentage) || 18;
-        
         const addP = (parseFloat(r.additional_discount) || 0) + (parseFloat(r.rm_additional_discount) || 0) + (parseFloat(r.branch_additional_discount) || 0);
         const specP = parseFloat(r.special_discount) || 0;
         const totalDiscP = addP + specP + (parseFloat(r.festive_discount) || 0);
 
         // Derive base cost if cost is net
-        const baseCost = cost / (1 - (totalDiscP / 100));
+        window.currentModalBaseCost = cost / (1 - (totalDiscP / 100));
+        window.currentModalGstP = gstP;
+        window.currentModalAddP = addP;
         
+        const baseCost = window.currentModalBaseCost;
         const addAmt = baseCost * (addP / 100);
         const specAmt = baseCost * (specP / 100);
         
         // We'll calculate cashback separately if detailed data comes in, for now 0 or from r if available
         const cashbackAmt = 0; 
-
+        
         const gstV = cost * gstP / 100;
         const total = cost + gstV;
 
@@ -620,22 +689,24 @@ $activeList = ($viewType === 'received') ? $received : $raisedByMe;
 
         // Special handling for complimentaries
         if (type === 'complimentary') {
+            // SHOW ALL wrappers so approver can pick any
+            document.querySelectorAll('.comp-item-wrapper').forEach(w => w.classList.remove('d-none'));
+            
             fetch('<?= BASE_PATH ?>/api/project/get-complimentaries-detailed?customer_id=' + r.customer_id)
                 .then(res => res.json())
                 .then(data => {
                     if (data.success && data.items) {
-                        let totalCashback = 0;
                         data.items.forEach(item => {
                             const cb = document.getElementById('comp_idx_' + item.id);
                             if (cb) cb.checked = true;
+                            
                             const cash = document.getElementById('comp_cash_' + item.id);
                             if (cash) {
                                 let isCash = (parseInt(item.apply_cash_discount) === 1);
                                 cash.checked = isCash;
-                                if (isCash) totalCashback += parseFloat(item.cash_discount || 0);
                             }
                         });
-                        document.getElementById('am_cashback_amt').textContent = '(- ₹' + Math.round(totalCashback).toLocaleString('en-IN') + ')';
+                        updateModalSummary(); // Initial update after fetch
                     }
                 });
         }

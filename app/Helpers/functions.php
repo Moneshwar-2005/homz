@@ -18,7 +18,12 @@ if (!function_exists('dd')) {
 if (!function_exists('redirect')) {
     function redirect($path)
     {
-        header("Location: " . BASE_PATH . $path);
+        // If the path is a full URL or already starts with the BASE_PATH, redirect directly
+        if (strpos($path, 'http') === 0 || (defined('BASE_PATH') && strpos($path, BASE_PATH) === 0)) {
+            header("Location: " . $path);
+        } else {
+            header("Location: " . (defined('BASE_PATH') ? BASE_PATH : '') . $path);
+        }
         exit;
     }
 }
@@ -109,7 +114,8 @@ if (!function_exists('indian_number_format')) {
 if (!function_exists('send_email')) {
     function send_email($to, $subject, $body, $attachments = [])
     {
-        $mailService = new MailService();
+        $container = new Container();
+        $mailService = $container->resolve(MailService::class);
         return $mailService->sendEmail($to, $subject, $body, $attachments);
     }
 }

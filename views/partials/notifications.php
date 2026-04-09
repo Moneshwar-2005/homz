@@ -29,15 +29,15 @@ $recentNotifications = array_slice($notifications, 0, 20);
             <?php endif; ?>
         </li>
 
-        <div class="notif-scroll-area" style="max-height: 480px; overflow-y: auto;">
-            <?php if (empty($recentNotifications)): ?>
-                <div class="dropdown-item text-center py-5 opacity-50">
-                    <i class="bi bi-bell-slash display-5 mb-3 text-muted"></i>
-                    <p class="small fw-bold">No new notifications</p>
-                </div>
-            <?php else: ?>
-                <?php foreach ($recentNotifications as $n): ?>
-                    <li>
+        <li class="p-0">
+            <div class="notif-scroll-area" style="max-height: 480px; overflow-y: auto;">
+                <?php if (empty($recentNotifications)): ?>
+                    <div class="dropdown-item text-center py-5 opacity-50">
+                        <i class="bi bi-bell-slash display-5 mb-3 text-muted"></i>
+                        <p class="small fw-bold">No new notifications</p>
+                    </div>
+                <?php else: ?>
+                    <?php foreach ($recentNotifications as $n): ?>
                         <a class="dropdown-item p-3 border-bottom d-flex gap-3 hover-highlight"
                             href="<?= BASE_PATH ?>/notifications/read?id=<?= $n['id'] ?>&go=<?= urlencode($n['related_url']) ?>">
                             <div class="p-2 bg-soft-blue text-blue rounded-circle flex-shrink-0" style="width: 40px; height: 40px; display: flex; align-items: center; justify-content: center;">
@@ -51,10 +51,10 @@ $recentNotifications = array_slice($notifications, 0, 20);
                                 </small>
                             </div>
                         </a>
-                    </li>
-                <?php endforeach; ?>
-            <?php endif; ?>
-        </div>
+                    <?php endforeach; ?>
+                <?php endif; ?>
+            </div>
+        </li>
 
         <li class="p-3 bg-light text-center">
             <button class="btn btn-sm btn-dark w-100 rounded-pill fw-bold py-2 shadow-sm" type="button" 

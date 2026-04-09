@@ -242,7 +242,7 @@ function createSaveStatus() {
 
 let isSaving = false;
 
-function handleFinalSubmit(isAutoSave = false) {
+window.handleFinalSubmit = function (isAutoSave = false) {
   console.log(`[Save] ${isAutoSave ? 'AutoSave' : 'Manual Save'} initiated`);
   if (isSaving) {
     console.warn('[Save] Skip: Save already in progress');
@@ -337,7 +337,7 @@ function handleFinalSubmit(isAutoSave = false) {
           if (syncSidebar) syncSidebar.innerHTML = successHtml;
 
           setTimeout(() => {
-            window.location.href = `${BASE_URL}/estimates/edit/${res.estimate_token || ''}`;
+            window.location.href = `${BASE_URL}/estimates/view/${res.estimate_token || ''}`;
           }, 1000);
         } else {
           const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });

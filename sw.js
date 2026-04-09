@@ -1,12 +1,12 @@
 const CACHE_NAME = 'hzi-erp-v5';
 const ASSETS = [
-    '/ERP_V2/',
-    '/ERP_V2/dashboard',
-    '/ERP_V2/client/dashboard',
-    '/ERP_V2/public/assets/vendor/bootstrap/css/bootstrap.min.css',
-    '/ERP_V2/public/assets/vendor/bootstrap-icons/bootstrap-icons.css',
-    '/ERP_V2/public/assets/css/style.css',
-    '/ERP_V2/public/assets/icons/icon-192x192.png',
+    '/CRM/',
+    '/CRM/dashboard',
+    '/CRM/client/dashboard',
+    '/CRM/public/assets/vendor/bootstrap/css/bootstrap.min.css',
+    '/CRM/public/assets/vendor/bootstrap-icons/bootstrap-icons.css',
+    '/CRM/public/assets/css/style.css',
+    '/CRM/public/assets/icons/icon-192x192.png',
     'https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap'
 ];
 
@@ -56,7 +56,7 @@ self.addEventListener('fetch', (event) => {
 
                 // Fallback to home page if navigation fails and not in cache
                 if (request.mode === 'navigate') {
-                    return caches.match('/ERP_V2/');
+                    return caches.match('/CRM/');
                 }
                 console.log('[SW] Fetch failed:', err);
             }
@@ -77,13 +77,13 @@ self.addEventListener('push', (event) => {
     const title = data.title || 'Homzinterio ERP';
     const options = {
         body: data.body || 'You have a new notification.',
-        icon: data.icon || '/ERP_V2/public/assets/icons/icon-192x192.png',
-        badge: data.badge || '/ERP_V2/public/assets/icons/icon-192x192.png',
+        icon: data.icon || '/CRM/public/assets/icons/icon-192x192.png',
+        badge: data.badge || '/CRM/public/assets/icons/icon-192x192.png',
         tag: data.tag || 'hzi-notification',
         renotify: true,
         vibrate: [200, 100, 200],
         data: {
-            url: data.url || '/ERP_V2/dashboard',
+            url: data.url || '/CRM/dashboard',
         },
         actions: [
             { action: 'open', title: 'Open App' },
@@ -104,13 +104,13 @@ self.addEventListener('notificationclick', (event) => {
 
     const targetUrl = (event.notification.data && event.notification.data.url)
         ? event.notification.data.url
-        : '/ERP_V2/dashboard';
+        : '/CRM/dashboard';
 
     event.waitUntil(
         clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
             // Focus existing window if open
             for (const client of clientList) {
-                if (client.url.includes('/ERP_V2/') && 'focus' in client) {
+                if (client.url.includes('/CRM/') && 'focus' in client) {
                     client.navigate(targetUrl);
                     return client.focus();
                 }

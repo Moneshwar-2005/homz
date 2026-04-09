@@ -1,6 +1,7 @@
 <?php
 $repo = new SidebarRepository();
-$sidebarTree = $repo->getSidebarTree($_SESSION['user_employee_id']);
+$employeeId = $_SESSION['user_employee_id'] ?? null;
+$sidebarTree = $repo->getSidebarTree($employeeId);
 
 
 $module_icons = [
@@ -87,7 +88,13 @@ $currentUri = rtrim($currentUri, '/'); // Normalize trailing slash
     </ul>
 
     <!-- Bottom -->
-    <ul class="sidebar-nav">
+    <ul class="sidebar-nav mt-auto">
+        <li class="nav-item">
+            <a class="nav-link <?= ($currentUri === '/guide') ? 'active' : '' ?>" title="User Guide"
+                href="<?= BASE_PATH ?>/guide">
+                <i class="bi bi-question-circle-fill"></i>
+            </a>
+        </li>
         <li class="nav-item">
             <a class="nav-link <?= ($currentUri === '/settings') ? 'active' : '' ?>" title="Settings"
                 href="#">

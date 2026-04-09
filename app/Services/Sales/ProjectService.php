@@ -98,20 +98,34 @@ class ProjectService
                     'client_user_id' => $clientId
                 ], $project['id']);
 
-                $protocol = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on') ? 'https' : 'http';
-                $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
-                $fullBaseUrl = $protocol . "://" . $host . BASE_PATH;
-
+                // 3. Send confirmation email (with temp pass if newly created)
                 $this->mailService->sendBookingConfirmationEmail(
                     $project['email'],
                     $data['name'] ?? $project['name'],
-                    $data['project_name'] ?? $project['project_name'],
+                    $project['project_name'],
                     $project['booking_token'],
                     $bookedEstimate['id'],
-                    $fullBaseUrl,
                     $project['plan_pdf_path'],
-                    $tempPassword
+                    $tempPassword // Only non-null if newly generated
                 );
+
+                // 4. Send Booking In-App Notification
+                $notifTitle = "Project Booked Successfully";
+                $notifMsg = "Project '{$project['project_name']}' has been officially booked!";
+                $notifLink = "/projects/view/" . ($project['token'] ?? '');
+                
+                // Notify Team
+                $team = $this->repo->getProjectTeam($project['id']);
+                $teamUserIds = array_filter(array_column($team, 'user_id'));
+                if (!empty($teamUserIds)) {
+                    $this->notifService->notifyMultiple($teamUserIds, $notifTitle, $notifMsg, $notifLink, $project['id']);
+                }
+
+                // Notify Admins
+                $adminIds = $this->permRepo->getUserIdsByRole(['SuperAdmin', 'Admin']);
+                if (!empty($adminIds)) {
+                    $this->notifService->notifyMultiple($adminIds, $notifTitle, $notifMsg, $notifLink, $project['id']);
+                }
             }
         }
         return ['success' => (bool) $res];
@@ -256,7 +270,15 @@ class ProjectService
         }
 
         $designers = array_filter($allEmployees, fn($e) => stripos($e['job_position'] ?? '', 'designer') !== false);
-        return ['employees' => $allEmployees, 'designers' => array_values($designers)];
+        $qcTeam = array_filter($allEmployees, fn($e) => stripos($e['job_position'] ?? '', 'Quality Control') !== false);
+        $rms = array_filter($allEmployees, fn($e) => stripos($e['job_position'] ?? '', 'Relationship Manager') !== false);
+
+        return [
+            'employees' => $allEmployees, 
+            'designers' => array_values($designers),
+            'qc_team' => array_values($qcTeam),
+            'rms' => array_values($rms)
+        ];
     }
 
     public function getProjectDashboardData($customerId)
@@ -366,6 +388,36 @@ class ProjectService
 
             $this->repo->createTrackingEntry($customerId, $stepId, $step['planned_date'], $taskName, $index, $status, $paid, $paidAmt);
         }
+        if (count($steps) > 0) {
+            $project = $this->repo->getProjectById($customerId);
+            if ($project) {
+                // 1. Send Email to client
+                if (!empty($project['email'])) {
+                    // Fetch full timeline details to include in email
+                    $fullTimeline = $this->repo->getTrackingTimeline($customerId);
+                    $this->mailService->sendTimelineGeneratedEmail($project['email'], $project['name'], $project['project_name'], $fullTimeline);
+                }
+
+                // 2. Notify Project Team & Client
+                $notifTitle = "Timeline Generated";
+                $notifMsg = "Project '{$project['project_name']}' timeline has been generated.";
+                $notifLink = "/projects/view/" . ($project['token'] ?? '');
+
+                // Notify Team
+                $team = $this->repo->getProjectTeam($customerId);
+                $teamUserIds = array_filter(array_column($team, 'user_id'));
+                if (!empty($teamUserIds)) {
+                    $this->notifService->notifyMultiple($teamUserIds, $notifTitle, $notifMsg, $notifLink, $customerId);
+                }
+
+                // Notify Admins
+                $adminIds = $this->permRepo->getUserIdsByRole(['SuperAdmin', 'Admin']);
+                if (!empty($adminIds)) {
+                    $this->notifService->notifyMultiple($adminIds, $notifTitle, $notifMsg, $notifLink, $customerId);
+                }
+            }
+        }
+
         return true;
     }
 
@@ -759,8 +811,21 @@ class ProjectService
         if (!$project)
             return ['success' => false, 'error' => 'Project not found'];
 
-        $this->estRepo->markBookingEstimate($data['booking_estimate_id'], $project['id']);
-        $this->estService->duplicateEstimate($data['booking_estimate_id'], 'Interim');
+        // If no estimate is selected, find the 'Current' one automatically
+        $estimateId = !empty($data['booking_estimate_id']) ? $data['booking_estimate_id'] : null;
+        if (!$estimateId) {
+            $currentEst = $this->estRepo->getCurrentEstimate($project['id']);
+            if ($currentEst) {
+                $estimateId = $currentEst['id'];
+            }
+        }
+
+        if (!$estimateId) {
+            return ['success' => false, 'error' => 'No active estimate found to book. Please create an estimate first.'];
+        }
+
+        $this->estRepo->markBookingEstimate($estimateId, $project['id']);
+        $this->estService->duplicateEstimate($estimateId, 'booking-copy');
 
         $saveData = [
             'booking_date' => $data['booking_date'],
@@ -779,7 +844,7 @@ class ProjectService
         $this->repo->saveBookingData($project['id'], $saveData);
         
         // Formally generate the baseline timeline upon BH booking
-        $this->generateProjectTimeline($project['id']);
+        // $this->generateProjectTimeline($project['id']); // Removed as per request
 
         // Sync to project_team
         $currentUser = $_SESSION['user_employee_id'] ?? null;
@@ -787,11 +852,11 @@ class ProjectService
             $this->assignTeamMembers($project['id'], ['designer' => $data['designer_id']], $currentUser);
         }
 
-        $estimate = $this->estRepo->getEstimateById($data['booking_estimate_id']);
+        $estimate = $this->estRepo->getEstimateById($estimateId);
         if ($estimate) {
             $this->repo->saveReceipt(['customer_id' => $project['id'], 'amount' => $estimate['booking_amount'], 'payment_date' => $data['booking_date'], 'payment_mode' => 'System (Booking)', 'transaction_ref' => 'Initial Booking', 'remarks' => 'Auto-generated during project booking', 'payment_stage' => 1]);
 
-            $this->estService->recalculateEstimateTotal($data['booking_estimate_id']);
+            $this->estService->recalculateEstimateTotal($estimateId);
         }
         $this->mailService->sendProposalBookingLink($project['email'], $project['name'], $project['project_name'], $saveData['booking_token']);
 
@@ -804,7 +869,7 @@ class ProjectService
             );
         }
 
-        return ['success' => true, 'token' => $data['token']];
+        return ['success' => true, 'token' => $project['token']];
     }
 
     private function handleFileUpload($file, $targetDir)
@@ -917,10 +982,13 @@ class ProjectService
         // Skip team assignment entirely instead of wiping out existing members.
         if (
             !array_key_exists('relationship_manager', $data) &&
+            !array_key_exists('branch_head_id', $data) &&
+            !array_key_exists('city_head_id', $data) &&
+            !array_key_exists('qc_head_id', $data) &&
+            !array_key_exists('qc_member_id', $data) &&
             !array_key_exists('project_manager', $data) &&
             !array_key_exists('zonal_manager', $data) &&
             !array_key_exists('crm', $data) &&
-            !array_key_exists('qc_team_member_id', $data) &&
             !array_key_exists('designer', $data) &&
             !array_key_exists('other_members', $data)
         ) {
@@ -935,26 +1003,29 @@ class ProjectService
 
             $singleRoles = [
                 'Relationship Manager' => 'relationship_manager',
-                'Project Manager' => 'project_manager',
-                'Zonal Manager' => 'zonal_manager',
-                'CRM' => 'crm',
-                'QC Team Member' => 'qc_team_member_id'
+                'Branch Head'         => 'branch_head_id',
+                'City Head'           => 'city_head_id',
+                'QC Head'             => 'qc_head_id',
+                'QC Member'           => 'qc_member_id',
+                'Project Manager'     => 'project_manager',
+                'Zonal Manager'       => 'zonal_manager',
+                'CRM'                 => 'crm'
             ];
 
             foreach ($singleRoles as $roleName => $inputName) {
-                // We clear even if empty to allow removing members
+                // Clear existing record for this role (except multi-roles)
                 $this->repo->clearRoleMembers($projectId, $roleName, $assignedBy);
                 if (!empty($data[$inputName])) {
                     $this->repo->assignTeamMember($projectId, $data[$inputName], $roleName, $assignedBy);
                 }
             }
 
-            // Handle Designer (Array)
+            // Handle Designer (Multi-select support)
             $this->repo->clearRoleMembers($projectId, 'Designer', $assignedBy);
             if (!empty($data['designer'])) {
                 $designers = is_array($data['designer']) ? $data['designer'] : [$data['designer']];
                 foreach ($designers as $did) {
-                    if (!empty($did)) {
+                    if (!empty($did) && is_string($did)) {
                         $this->repo->assignTeamMember($projectId, $did, 'Designer', $assignedBy);
                     }
                 }
@@ -1044,5 +1115,10 @@ class ProjectService
     public function getCities()
     {
         return $this->masterRepo->getCities();
+    }
+
+    public function getQCHistory($projectId)
+    {
+        return $this->repo->getQCHistory($projectId);
     }
 }

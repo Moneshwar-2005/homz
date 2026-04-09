@@ -72,6 +72,12 @@ class EstimateService
     {
         return $this->repo->getEstimateById($id);
     }
+
+    public function searchEstimates($query)
+    {
+        return $this->repo->searchEstimates($query);
+    }
+
     public function getEstimateByCustomerId($customerId)
     {
         return $this->repo->getEstimateByCustomerId($customerId);
@@ -393,49 +399,59 @@ class EstimateService
         $festive = (float) ($est['festive_discount'] ?? 0);
 
         $isDiscountLocked = (bool) ($est['is_discount_locked'] ?? false);
+        $isAddLocked = (bool) ($est['is_additional_discount_locked'] ?? false);
+        $isSpecLocked = (bool) ($est['is_special_discount_locked'] ?? false);
+        $isFestLocked = (bool) ($est['is_festive_discount_locked'] ?? false);
 
         if (!$isDiscountLocked) {
             // Business Rule: Strict Discount Compliance
             if ($baseTotal < $markValue && !$isAdminOverride) {
-                $additional = 0;
-                $special = 0;
-                $branch = 0;
-                $rm = 0;
-                $festive = 0;
+                if (!$isAddLocked) {
+                    $additional = 0;
+                    $branch = 0;
+                    $rm = 0;
+                }
+                if (!$isSpecLocked) $special = 0;
+                if (!$isFestLocked) $festive = 0;
             } elseif ($baseTotal >= $markValue && !$isAdminOverride) {
                 // Apply a default of at least 5% Additional if we're at or above the mark
-                if ($additional < 5) {
-                    $additional = 5;
+                if (!$isAddLocked) {
+                    if ($additional < 5) {
+                        $additional = 5;
+                    }
+
+                    // Threshold Checks for "Other Discounts"
+                    $branch = min($branch, 2);
+                    $rm = min($rm, 3);
+                    
+                    // Combined Tactical Cap
+                    if (($additional + $branch + $rm) > 10) {
+                        $totalTactical = $additional + $branch + $rm;
+                        $factor = 10 / $totalTactical;
+                        $additional *= $factor;
+                        $branch *= $factor;
+                        $rm *= $factor;
+                    }
                 }
 
-                // Threshold Checks for "Other Discounts"
-                $special = min($special, 5);
-                $branch = min($branch, 2);
-                $rm = min($rm, 3);
-                
-                // Combined Tactical Cap (excluding Special/Festive usually, but here checking Base+BH+RM)
-                if (($additional + $branch + $rm) > 10) {
-                    // prioritize additional? or just cap the total. 
-                    // Let's cap the total additional to 10%
-                    $totalTactical = $additional + $branch + $rm;
-                    $factor = 10 / $totalTactical;
-                    $additional *= $factor;
-                    $branch *= $factor;
-                    $rm *= $factor;
+                if (!$isSpecLocked) {
+                    $special = min($special, 5);
                 }
 
-                // Re-verify: If applying THESE choices pushes the PRE-GST value below the mark, strip them all
+                // Re-verify: If applying THESE choices pushes the PRE-GST value below the mark, strip them all (unless locked)
                 $p1_check = $additional + $branch + $rm;
                 $afterP1_check = $baseTotal - ($baseTotal * ($p1_check / 100));
                 $afterSpecial_check = $afterP1_check - ($afterP1_check * ($special / 100));
                 $preGst_check = $afterSpecial_check - ($afterSpecial_check * ($festive / 100));
 
                 if ($preGst_check < $markValue) {
-                    $additional = 0;
-                    $special = 0;
-                    $branch = 0;
-                    $rm = 0;
-                    $festive = 0;
+                    if (!$isAddLocked) {
+                        $additional = 0;
+                        $branch = 0;
+                        $rm = 0;
+                    }
+                    if (!$isSpecLocked) $special = 0;
+                    if (!$isFestLocked) $festive = 0;
                 }
             }
         }
@@ -578,11 +594,16 @@ class EstimateService
         $estimate = $this->repo->getEstimateById($estimateId);
         if (!$estimate)
             return false;
+        
         $items = $this->repo->getItems($estimateId);
         unset($estimate['id']);
-        if ($newName)
-            $estimate['quote_reference'] = $newName;
+        if ($newName) {
+            $estimate['estimate_label'] = $newName;
+            $estimate['quote_reference'] = $newName; // Keep as fallback/ref
+        }
         $estimate['status'] = 'active';
+        $estimate['is_locked'] = 0; // Duplicates are unlocked by default
+        $estimate['estimate_type'] = null; // Duplicates are not milestones by default
         $estimate['token'] = bin2hex(random_bytes(16));
         $estimate['created_at'] = date('Y-m-d H:i:s');
         $estimate['updated_at'] = date('Y-m-d H:i:s');
@@ -609,6 +630,48 @@ class EstimateService
         $this->repo->getDb()->prepare("DELETE FROM project_complimentaries WHERE estimate_id = ?")->execute([$newId]);
         $this->recalculateEstimateTotal($newId);
 
+        return $newId;
+    }
+
+    public function importEstimate($sourceId, $targetProjectId, $newLabel)
+    {
+        $source = $this->repo->getEstimateById($sourceId);
+        if (!$source) return false;
+
+        $items = $this->repo->getItems($sourceId);
+        
+        // Prepare new estimate data
+        unset($source['id']);
+        $source['customer_id'] = $targetProjectId;
+        $source['estimate_label'] = $newLabel;
+        $source['quote_reference'] = 'IMP-' . date('ymd') . '-' . substr(bin2hex(random_bytes(2)), 0, 4);
+        $source['status'] = 'active';
+        $source['is_locked'] = 0;
+        $source['estimate_type'] = null;
+        $source['token'] = bin2hex(random_bytes(16));
+        $source['created_at'] = date('Y-m-d H:i:s');
+        $source['updated_at'] = date('Y-m-d H:i:s');
+
+        // Reset values to be recalculated
+        $source['special_discount'] = 0;
+        $source['rm_additional_discount'] = 0;
+        $source['branch_additional_discount'] = 0;
+        $source['festive_discount'] = 0;
+        $source['additional_discount'] = 0;
+        $source['project_cost'] = 0;
+
+        $newId = $this->repo->saveEstimate($source);
+        if (!$newId) return false;
+
+        foreach ($items as $item) {
+            unset($item['id']);
+            $item['estimate_id'] = $newId;
+            $this->repo->saveItem($item);
+        }
+
+        // Ensure we recalculate to match the target project's context if needed
+        $this->recalculateEstimateTotal($newId);
+        
         return $newId;
     }
     public function duplicateAsOption($sourceId)
@@ -653,5 +716,59 @@ class EstimateService
             return $newId;
         }
         return false;
+    }
+    public function updateQCStatus($id, $status)
+    {
+        return $this->repo->update('estimates', [
+            'qc_status' => $status,
+            'updated_at' => date('Y-m-d H:i:s')
+        ], $id);
+    }
+    /**
+     * Toggle estimate hold status.
+     * @param int|string $id Estimate ID
+     * @param bool $isHold True to put on hold, false to reactivate
+     * @return bool
+     */
+    public function toggleHold($id, $isHold)
+    {
+        $estimate = $this->repo->getEstimateById($id);
+        if (!$estimate) return false;
+
+        $userId = Auth::user()->id ?? 0;
+        $currentStatus = $estimate['status'] ?? 'active';
+
+        if ($isHold) {
+            // Put on Hold
+            if ($currentStatus === 'on_hold') return true;
+
+            $data = [
+                'id' => $id,
+                'status' => 'on_hold',
+                'previous_status' => $currentStatus,
+                'updated_at' => date('Y-m-d H:i:s')
+            ];
+            $res = $this->repo->update('estimates', $data, $id);
+            if ($res) {
+                $this->activityLog->logEstimateHold($id, $userId, $currentStatus);
+            }
+            return $res;
+        } else {
+            // Reactivate
+            if ($currentStatus !== 'on_hold') return true;
+
+            $targetStatus = $estimate['previous_status'] ?: 'active';
+            $data = [
+                'id' => $id,
+                'status' => $targetStatus,
+                'previous_status' => null,
+                'updated_at' => date('Y-m-d H:i:s')
+            ];
+            $res = $this->repo->update('estimates', $data, $id);
+            if ($res) {
+                $this->activityLog->logEstimateReactivated($id, $userId, $targetStatus);
+            }
+            return $res;
+        }
     }
 }

@@ -14,7 +14,8 @@ class NotificationService
      */
     public function getUnread($userId)
     {
-        return $this->repo->getUnread($userId);
+        $isSuperadmin = ($_SESSION['user_role'] ?? '') === 'superadmin' || ($_SESSION['user_role'] ?? '') === 'admin';
+        return $this->repo->getUnread($userId, $isSuperadmin);
     }
 
     /**
@@ -22,7 +23,8 @@ class NotificationService
      */
     public function unreadCount($userId)
     {
-        return $this->repo->unreadCount($userId);
+        $isSuperadmin = ($_SESSION['user_role'] ?? '') === 'superadmin' || ($_SESSION['user_role'] ?? '') === 'admin';
+        return $this->repo->unreadCount($userId, $isSuperadmin);
     }
 
     /**
@@ -36,15 +38,15 @@ class NotificationService
     /**
      * Send in-app notification + Web Push to a single user
      */
-    public function notify($userId, $title, $message, $relatedUrl = null)
+    public function notify($userId, $title, $message, $relatedUrl = null, $projectId = null)
     {
         // 1. Save in-app notification to DB
-        $result = $this->repo->create($userId, $title, $message, $relatedUrl);
+        $result = $this->repo->create($userId, $title, $message, $relatedUrl, $projectId);
 
         // 2. Send Web Push notification (non-blocking, best-effort)
         try {
             require_once __DIR__ . '/../../Helpers/WebPushSender.php';
-            $url = $relatedUrl ?? '/ERP_V2/dashboard';
+            $url = $relatedUrl ?? '/CRM/dashboard';
             WebPushSender::sendToUser((int) $userId, $title, $message, $url);
         } catch (Exception $e) {
             error_log('[NotificationService] Push failed: ' . $e->getMessage());
@@ -56,16 +58,17 @@ class NotificationService
     /**
      * Send notification to multiple users
      */
-    public function notifyMultiple($userIds, $title, $message, $relatedUrl = null)
+    public function notifyMultiple($userIds, $title, $message, $relatedUrl = null, $projectId = null)
     {
         foreach ($userIds as $userId) {
-            $this->notify($userId, $title, $message, $relatedUrl);
+            $this->notify($userId, $title, $message, $relatedUrl, $projectId);
         }
         return true;
     }
     public function getAllByUser($userId)
     {
-        return $this->repo->getAllByUser($userId);
+        $isSuperadmin = ($_SESSION['user_role'] ?? '') === 'superadmin' || ($_SESSION['user_role'] ?? '') === 'admin';
+        return $this->repo->getAllByUser($userId, $isSuperadmin);
     }
 
     public function markAllRead($userId)

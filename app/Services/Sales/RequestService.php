@@ -119,7 +119,8 @@ class RequestService
                     $recipientIds,
                     'New Raise Request',
                     "A new request ($typeLabels) has been raised for project: $projectName.",
-                    '/projects/requests'
+                    '/projects/requests',
+                    $customerId
                 );
             }
         }
@@ -194,14 +195,14 @@ class RequestService
 
                 // 3a. Notify Original Requester
                 if (!empty($req['user_id'])) {
-                    $this->notifService->notify($req['user_id'], $notifTitle, $notifMsg, $notifLink);
+                    $this->notifService->notify($req['user_id'], $notifTitle, $notifMsg, $notifLink, $projectId);
                 }
 
                 // 3b. Notify Project Team 
                 $team = $this->projectRepo->getProjectTeam($projectId);
                 foreach ($team as $member) {
                     if (!empty($member['user_id']) && $member['employee_id'] != $req['created_by']) { // Avoid duplicate if they are same
-                        $this->notifService->notify($member['user_id'], $notifTitle, $notifMsg, $notifLink);
+                        $this->notifService->notify($member['user_id'], $notifTitle, $notifMsg, $notifLink, $projectId);
                     }
                 }
 
@@ -209,7 +210,7 @@ class RequestService
                 $admins = $this->empRepo->getAdmins();
                 foreach ($admins as $adminId) {
                    if ($adminId != ($req['user_id'] ?? 0)) { // Avoid duplicate
-                        $this->notifService->notify($adminId, $notifTitle, $notifMsg, $notifLink);
+                        $this->notifService->notify($adminId, $notifTitle, $notifMsg, $notifLink, $projectId);
                    }
                 }
             }

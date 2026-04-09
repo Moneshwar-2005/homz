@@ -1,40 +1,47 @@
 <style>
     body {
-        background-color: #f8fafc;
+        background-color: #f1f5f9;
+        font-family: 'Inter', sans-serif;
     }
     .compare-container {
         max-width: 100%;
         margin: 0 auto;
-        padding-top: 1rem;
+        padding-top: 1.5rem;
     }
     .compare-table-wrapper {
-        max-height: calc(100vh - 160px);
+        max-height: calc(100vh - 180px);
         overflow: auto;
         background: #ffffff;
-        border-radius: 16px;
-        box-shadow: 0 10px 40px -10px rgba(0,0,0,0.08);
-        border: 1px solid rgba(0,0,0,0.04);
+        border-radius: 20px;
+        box-shadow: 0 20px 50px -15px rgba(15, 23, 42, 0.15);
+        border: 1px solid rgba(15, 23, 42, 0.05);
     }
     .compare-table {
         width: 100%;
         border-collapse: separate;
         border-spacing: 0;
-        margin-bottom: 0;
     }
     
-    /* Elegant Sticky Headings */
     .compare-table thead th {
         position: sticky;
         top: 0;
         z-index: 30;
-        background: rgba(255, 255, 255, 0.95);
+        background: rgba(255, 255, 255, 0.9);
         backdrop-filter: blur(12px);
         -webkit-backdrop-filter: blur(12px);
         border-bottom: 2px solid #0f172a;
-        padding: 1.5rem 1rem;
+        padding: 2rem 1rem;
+        transition: all 0.3s ease;
     }
     
-    /* Left Column Fixed (Sticky) */
+    /* Column Highlighting */
+    .compare-table td, .compare-table th {
+        transition: background-color 0.2s;
+    }
+    th.highlight-col, td.highlight-col {
+        background-color: #f0f7ff !important;
+    }
+
     .compare-table th:first-child,
     .compare-table td:first-child {
         position: sticky;
@@ -42,20 +49,20 @@
         z-index: 20;
         background: #ffffff;
         border-right: 1px dashed #cbd5e1;
-        width: 280px;
-        min-width: 280px;
+        width: 300px;
+        min-width: 300px;
+        padding-left: 2rem;
     }
     .compare-table thead th:first-child {
         z-index: 40;
-        background: rgba(255, 255, 255, 0.95);
+        background: #ffffff;
     }
 
-    /* Column dividers */
     .compare-table td {
         border-bottom: 1px solid #f1f5f9;
-        border-right: 1px solid #f8fafc;
+        border-right: 1px solid rgba(241, 245, 249, 0.5);
         vertical-align: top;
-        padding: 1.25rem;
+        padding: 1.5rem;
     }
     .compare-table td:last-child {
         border-right: none;
@@ -285,11 +292,11 @@
                 
                 <?php foreach ($allRooms as $room): ?>
                     <!-- Room Header & Pricing -->
-                    <tr style="background: rgba(241, 245, 249, 0.5);">
+                    <tr style="background: #f8fafc;">
                         <td class="fw-bold text-slate-900 align-middle py-4">
                             <div class="fs-5 d-flex align-items-center">
-                                <div class="bg-dark text-white rounded me-3 d-flex align-items-center justify-content-center shadow-sm" style="width: 36px; height: 36px;">
-                                    <i class="bi bi-door-open fs-6"></i>
+                                <div class="bg-primary text-white rounded-3 me-3 d-flex align-items-center justify-content-center shadow-sm" style="width: 40px; height: 40px;">
+                                    <i class="bi bi-door-open fs-5"></i>
                                 </div>
                                 <?= htmlspecialchars($room) ?>
                             </div>
@@ -307,10 +314,10 @@
                                     }
                                 ?>
                                 <?php if ($roomItemCount > 0): ?>
-                                    <div class="fw-bolder fs-4 text-slate-900 pricing-text">₹<?= number_format($roomTotal, 0) ?></div>
-                                    <div class="small fw-semibold text-slate-500 rounded-pill bg-white border d-inline-block px-2 mt-1 shadow-sm"><?= $roomItemCount ?> items</div>
+                                    <div class="fw-bold fs-4 text-primary pricing-text">₹<?= number_format($roomTotal, 0) ?></div>
+                                    <div class="small fw-semibold text-slate-500 rounded-pill bg-white border d-inline-block px-3 py-1 mt-1 shadow-sm"><?= $roomItemCount ?> items</div>
                                 <?php else: ?>
-                                    <div class="d-inline-flex align-items-center justify-content-center text-slate-300" style="height:40px; width:40px; border-radius:50%; background:#f8fafc; border:1px dashed #cbd5e1;">
+                                    <div class="d-inline-flex align-items-center justify-content-center text-slate-300" style="height:48px; width:48px; border-radius:50%; background:#ffffff; border:1px dashed #cbd5e1;">
                                         <i class="bi bi-dash fs-4"></i>
                                     </div>
                                 <?php endif; ?>
@@ -320,41 +327,38 @@
                     
                     <!-- Line Items List -->
                     <tr>
-                        <td class="align-top py-3">
-                            <i class="bi bi-arrow-return-right me-2 text-slate-300"></i><span class="small fw-bold text-slate-400 text-uppercase" style="letter-spacing: 1px;">Item Details</span>
+                        <td class="align-top py-4">
+                            <div class="ps-4">
+                               <i class="bi bi-arrow-return-right me-2 text-slate-400"></i>
+                               <span class="small fw-bold text-slate-400 text-uppercase" style="letter-spacing: 1px;">Item Details</span>
+                            </div>
                         </td>
                         <?php foreach ($compareData as $est): ?>
-                            <td class="align-top p-3" style="background:#ffffff;">
+                            <td class="align-top p-4" style="background:#ffffff;">
                                 <?php
                                 $roomItems = array_filter($est['items'] ?? [], fn($i) => trim($i['room_name'] ?? 'General') === $room);
                                 if (empty($roomItems)) {
-                                    echo '<div class="text-center text-slate-400 py-4"><i class="bi bi-wind fs-3 d-block mb-2 opacity-50"></i><small>No items</small></div>';
+                                    echo '<div class="text-center text-slate-300 py-4"><i class="bi bi-wind fs-3 d-block mb-2 opacity-25"></i><small>No items</small></div>';
                                 } else {
                                     echo '<div class="d-flex flex-column">';
                                     foreach ($roomItems as $item) {
                                         ?>
                                         <div class="line-item">
-                                            <div class="d-flex justify-content-between align-items-start mb-1">
-                                                <div class="fw-bold text-slate-800 lh-sm pe-3" style="font-size: 0.9rem;">
+                                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                                <div class="fw-bold text-slate-800 lh-sm pe-3" style="font-size: 0.95rem;">
                                                     <?= htmlspecialchars($item['product_name']) ?>
                                                 </div>
-                                                <div class="fw-bold text-slate-900 pricing-text" style="font-size: 0.95rem; white-space:nowrap;">
+                                                <div class="fw-bold text-dark pricing-text" style="font-size: 0.95rem; white-space:nowrap;">
                                                     ₹<?= number_format((float)($item['offer_price'] ?? 0), 0) ?>
                                                 </div>
                                             </div>
                                             
-                                            <?php if (!empty($item['finish'])): ?>
-                                            <div class="text-slate-500 mb-2" style="font-size: 0.75rem; line-height: 1.4;" title="<?= htmlspecialchars($item['finish']) ?>">
-                                                Finish: <span class="fw-semibold text-slate-700"><?= htmlspecialchars($item['finish']) ?></span>
-                                            </div>
-                                            <?php endif; ?>
-                                            
-                                            <div class="d-flex justify-content-between align-items-center mt-2">
-                                                <span class="badge badge-soft-secondary fw-semibold border border-light" style="font-size: 0.65rem;">
+                                            <div class="d-flex justify-content-between align-items-center">
+                                                <span class="badge badge-soft-dark fw-bold" style="font-size: 0.6rem; letter-spacing: 0.5px;">
                                                     <?= htmlspecialchars(strtoupper($item['category'] ?? 'ROOM')) ?>
                                                 </span>
-                                                <div class="small fw-medium text-slate-500" style="font-size: 0.75rem;">
-                                                    Qty/Area: <span class="text-slate-800 fw-bold"><?= htmlspecialchars($item['area'] ?? 1) ?></span>
+                                                <div class="extra-small text-muted" style="font-size: 0.7rem;">
+                                                    Qty: <span class="text-dark fw-bold"><?= htmlspecialchars($item['area'] ?? 1) ?></span>
                                                 </div>
                                             </div>
                                         </div>
@@ -371,3 +375,33 @@
         </table>
     </div>
 </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const table = document.querySelector('.compare-table');
+    if (!table) return;
+
+    table.addEventListener('mouseover', function(e) {
+        const td = e.target.closest('td, th');
+        if (!td) return;
+        
+        const colIndex = td.cellIndex;
+        if (colIndex === 0) return; // Don't highlight param column
+        
+        const allCells = table.querySelectorAll('tr');
+        allCells.forEach(tr => {
+            const cell = tr.cells[colIndex];
+            if (cell) cell.classList.add('highlight-col');
+        });
+    });
+
+    table.addEventListener('mouseout', function(e) {
+        const td = e.target.closest('td, th');
+        if (!td) return;
+        
+        table.querySelectorAll('.highlight-col').forEach(cell => {
+            cell.classList.remove('highlight-col');
+        });
+    });
+});
+</script>

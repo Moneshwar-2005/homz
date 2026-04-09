@@ -1,6 +1,7 @@
 <div class="d-flex justify-content-between align-items-center mb-3">
     <div class="dropdown">
-        <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown">
+        <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" 
+            data-bs-toggle="dropdown" data-bs-display="static">
             <i class="bi bi-columns-gap me-1"></i> Columns
         </button>
         <ul class="dropdown-menu p-2 shadow-sm border-0">
@@ -24,30 +25,59 @@
                         onchange="erpTable.toggleColumn('estimatesTable', 'team')" id="toggle_team"><label
                         class="form-check-label" for="toggle_team">Team</label></div>
             </li>
-            <li>
-                <div class="form-check small"><input class="form-check-input" type="checkbox" checked
-                        onchange="erpTable.toggleColumn('estimatesTable', 'status')" id="toggle_status"><label
-                        class="form-check-label" for="toggle_status">Status</label></div>
-            </li>
+
         </ul>
     </div>
     <div>
-        <button id="btnCompareSelected" class="btn btn-sm btn-primary me-2" disabled
+        <button id="btnCompareSelected" class="btn btn-sm btn-outline-primary me-2 shadow-sm border-0" disabled
             onclick="compareSelectedEstimates()">
-            <i class="bi bi-layout-split"></i> Compare Selected
+            <i class="bi bi-layout-split me-1"></i> Compare Selected
         </button>
-        <a href="<?= BASE_PATH ?>/estimates/add?project=<?= $project['token'] ?>" class="btn btn-sm btn-dark">
-            <i class="bi bi-plus-lg"></i> New Estimate
-        </a>
+        <?php if ($canEditProject): ?>
+            <?php if (empty($estimates) && ($project['status'] ?? '') !== 'booked'): ?>
+            <button type="button" class="btn btn-sm btn-outline-dark me-2 shadow-sm border-0" data-bs-toggle="modal" data-bs-target="#importEstimateModal">
+                <i class="bi bi-download me-1"></i> Import Estimate
+            </button>
+            <?php endif; ?>
+            <?php if (($project['status'] ?? '') !== 'booked' || empty($estimates)): ?>
+            <a href="<?= BASE_PATH ?>/estimates/add?project=<?= $project['token'] ?>" class="btn btn-sm btn-dark shadow-sm">
+                <i class="bi bi-plus-lg me-1"></i> New Estimate
+            </a>
+            <?php endif; ?>
+        <?php endif; ?>
     </div>
 </div>
+
+<?php 
+// Show prominent import option ONLY if no estimates exist AND the project is NOT booked
+if (empty($estimates) && ($project['status'] ?? '') !== 'booked'): ?>
+    <div class="card border-0 shadow-sm bg-light mb-4">
+        <div class="card-body p-5 text-center">
+            <div class="mb-4">
+                <div class="avatar-lg bg-white shadow-sm rounded-circle d-flex align-items-center justify-content-center mx-auto mb-3" style="width: 80px; height: 80px;">
+                    <i class="bi bi-file-earmark-plus fs-1 text-primary"></i>
+                </div>
+                <h5 class="fw-bold">No estimates found for this project</h5>
+                <p class="text-muted">Start by creating a new estimate or import an existing one from another project.</p>
+            </div>
+            <div class="d-flex justify-content-center gap-3">
+                <a href="<?= BASE_PATH ?>/estimates/add?project=<?= $project['token'] ?>" class="btn btn-primary px-4 py-2 rounded-pill">
+                    <i class="bi bi-plus-lg me-1"></i> Create New Estimate
+                </a>
+                <button type="button" class="btn btn-outline-primary px-4 py-2 rounded-pill" data-bs-toggle="modal" data-bs-target="#importEstimateModal">
+                    <i class="bi bi-download me-1"></i> Import from Other Project
+                </button>
+            </div>
+        </div>
+    </div>
+<?php endif; ?>
 
 <div class="d-flex flex-column gap-4">
 
     <!-- Helper Array setup so logic doesn't disappear -->
     <?php
     $workingDrafts = [];
-    $lockedMilestones = [];
+    $lockedEstimates = [];
     $historicalEstimates = [];
 
     foreach ($estimates as $e) {
@@ -56,116 +86,155 @@
 
         $status = strtolower($e['status'] ?? '');
 
-        if (empty($e['is_locked'])) {
+        if (!empty($e['is_locked'])) {
+            $lockedEstimates[] = $e;
+        } else {
             if (in_array($status, ['lost', 'inactive'])) {
                 $historicalEstimates[] = $e;
             } else {
                 $workingDrafts[] = $e;
-            }
-        } else {
-            if (!empty($e['estimate_type']) && in_array($e['estimate_type'], ['Booking', 'Interim', 'Contract Draft', 'Contract'])) {
-                $lockedMilestones[] = $e;
-            } else if (stripos($e['linked_step_names'] ?? '', 'Contract') !== false) {
-                $lockedMilestones[] = $e;
-            } else {
-                $historicalEstimates[] = $e;
             }
         }
     }
     $hasHistory = !empty($historicalEstimates);
     ?>
 
-    <!-- Milestone Estimates Section -->
+    <!-- Finalized & Milestone Estimates Section -->
+    <?php if (($project['status'] ?? '') === 'booked'): ?>
     <div>
-        <h6 class="text-uppercase fw-bold text-muted small ps-1 mb-2 letter-spacing-1">
-            <i class="bi bi-pin-angle-fill me-2" style="color: #000;"></i>Permanent Milestone Estimates
-        </h6>
-        <?php if (empty($lockedMilestones)): ?>
-            <div class="bg-white border rounded p-5 text-center text-muted small fst-italic shadow-sm">
-                <i class="bi bi-shield-lock text-muted fs-3 d-block mb-3 opacity-50"></i>
-                No permanent locked milestones yet. <br> These are automatically created when project stages advance.
-            </div>
-        <?php else: ?>
-            <div class="row g-3">
-                <?php foreach ($lockedMilestones as $e): ?>
-                    <?php
-                    $baseCost = (float) ($e['project_cost'] ?? 0);
-                    $gstP = (float) ($e['gst_percentage'] ?? 18);
-                    $totalWithGst = $baseCost * (1 + $gstP / 100);
-                    $stageName = !empty($e['estimate_type']) ? strtoupper(htmlspecialchars($e['estimate_type'])) : 'LOCKED MILESTONE';
-                    $stageIcon = 'bi-shield-check';
-                    $stageColor = '#4f46e5';
-                    if (strpos(strtolower($stageName), 'booking') !== false) { $stageIcon = 'bi-book'; $stageColor = '#000000'; }
-                    elseif (strpos(strtolower($stageName), 'interim') !== false) { $stageIcon = 'bi-hourglass-split'; $stageColor = '#000000'; }
-                    elseif (strpos(strtolower($stageName), 'draft') !== false) { $stageIcon = 'bi-file-earmark-text'; $stageColor = '#000000'; }
-                    elseif (strpos(strtolower($stageName), 'contract') !== false) { $stageIcon = 'bi-patch-check-fill'; $stageColor = '#000000'; }
-                    ?>
-                    <div class="col-md-6 col-lg-3">
-                        <div class="card h-100 border-0 shadow-sm rounded-4 position-relative overflow-hidden transition-all hover-lift"
-                             style="cursor: pointer; transition: transform 0.2s, box-shadow 0.2s;"
-                             onmouseover="this.style.transform='translateY(-3px)'; this.style.boxShadow='0 10px 20px rgba(0,0,0,0.1)'"
-                             onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 0.125rem 0.25rem rgba(0,0,0,0.075)'"
-                             onclick="if(!event.target.closest('.dropdown, a, button')) window.location.href='<?= BASE_PATH ?>/estimates/view/<?= $e['token'] ?>'">
-                            
-                            <!-- Top Accent Bar -->
-                            <div class="position-absolute top-0 start-0 w-100" style="height: 4px; background-color: <?= $stageColor ?>;"></div>
+        <div class="d-flex align-items-center mb-3">
+            <h6 class="text-uppercase fw-bold text-dark small ps-1 mb-0 letter-spacing-1">
+                <i class="bi bi-shield-lock-fill me-2 text-primary"></i>Finalized & Milestone Estimates
+            </h6>
+            <div class="ms-3 flex-grow-1 border-top border-dark border-opacity-10"></div>
+        </div>
+
+        <div class="row g-4 mb-4">
+            <?php
+            $milestoneSlots = [
+                'booking' => ['label' => 'Booking', 'icon' => 'bi-award', 'color' => '#0d6efd'],
+                'interim' => ['label' => 'Interim', 'icon' => 'bi-hourglass-split', 'color' => '#fd7e14'],
+                'draft' => ['label' => 'Contract Draft', 'icon' => 'bi-file-earmark-diff', 'color' => '#6c757d'],
+                'contract' => ['label' => 'Contract', 'icon' => 'bi-patch-check', 'color' => '#198754']
+            ];
+
+            // Map locked estimates to slots
+            $mappedMilestones = [];
+            
+            // Prioritize Locked Milestones
+            foreach ($lockedEstimates as $e) {
+                $type = strtolower($e['estimate_type'] ?? '');
+                $label = strtolower($e['estimate_label'] ?? '');
+                if (strpos($type, 'booking') !== false || strpos($label, 'booking') !== false) $mappedMilestones['booking'] = $e;
+                elseif (strpos($type, 'interim') !== false || strpos($label, 'interim') !== false || strpos($label, 'booking-copy') !== false) $mappedMilestones['interim'] = $e;
+                elseif (strpos($type, 'draft') !== false || strpos($label, 'draft') !== false) $mappedMilestones['draft'] = $e;
+                elseif (strpos($type, 'contract') !== false || strpos($label, 'contract') !== false) $mappedMilestones['contract'] = $e;
+            }
+
+            // Fallback for Interim: If not locked, find the working 'Interim'
+            if (!isset($mappedMilestones['interim'])) {
+                foreach ($workingDrafts as $e) {
+                    $label = strtolower($e['estimate_label'] ?? '');
+                    if (strpos($label, 'interim') !== false || strpos($label, 'booking-copy') !== false) {
+                        $mappedMilestones['interim'] = $e;
+                        break;
+                    }
+                }
+            }
+
+            foreach ($milestoneSlots as $key => $slot): 
+                $e = $mappedMilestones[$key] ?? null;
+                $isLocked = !empty($e);
+            ?>
+                <div class="col-md-6 col-lg-3">
+                    <?php if ($e): ?>
+                        <?php
+                        $isLocked = !empty($e['is_locked']);
+                        $baseCost = (float) ($e['project_cost'] ?? 0);
+                        $gstP = (float) ($e['gst_percentage'] ?? 18);
+                        $totalWithGst = $baseCost * (1 + $gstP / 100);
+                        ?>
+                        <div class="card h-100 border-0 shadow-sm rounded-4 overflow-hidden locked-estimate-card transition-all"
+                             onclick="window.location.href='<?= BASE_PATH ?>/estimates/view/<?= $e['token'] ?>'"
+                             style="cursor: pointer; border: 1px solid <?= $isLocked ? 'rgba(0,0,0,0.05)' : $slot['color'] . '40' ?> !important;">
                             
                             <div class="card-body p-4 d-flex flex-column">
                                 <div class="d-flex justify-content-between align-items-start mb-3">
-                                    <div class="d-flex align-items-center mb-1">
-                                        <div class="bg-light rounded p-2 me-2 d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
-                                            <i class="bi <?= $stageIcon ?>" style="color: <?= $stageColor ?>;"></i>
-                                        </div>
-                                        <span class="badge text-white" style="font-size: 0.65rem; background-color: <?= $stageColor ?>; letter-spacing: 0.5px;">
-                                            <?= $stageName ?>
+                                    <div class="rounded-3 d-flex align-items-center justify-content-center shadow-sm" 
+                                         style="width: 40px; height: 40px; background: <?= $slot['color'] ?>15; color: <?= $slot['color'] ?>;">
+                                        <i class="bi <?= $slot['icon'] ?><?= $isLocked ? '-fill' : '' ?> fs-5"></i>
+                                    </div>
+                                    <div class="text-end d-flex flex-column align-items-end gap-2">
+                                        <input type="checkbox" class="form-check-input estimate-compare-cb m-0" 
+                                               value="<?= $e['token'] ?>" onchange="updateCompareBtn()"
+                                               onclick="event.stopPropagation();"
+                                               style="width: 1.2rem; height: 1.2rem; cursor: pointer;">
+                                        <span class="badge rounded-pill fw-bold text-uppercase" 
+                                              style="font-size: 0.55rem; background: <?= $isLocked ? $slot['color'] : '#f8fafc' ?>; color: <?= $isLocked ? 'white' : $slot['color'] ?>; border: <?= $isLocked ? 'none' : '1px solid ' . $slot['color'] ?>; padding: 4px 8px;">
+                                            <?= $slot['label'] ?> <?= $isLocked ? '' : '<i class="bi bi-pencil-fill ms-1"></i>' ?>
                                         </span>
                                     </div>
-                                    <div class="dropdown z-3">
-                                        <button class="btn btn-sm btn-link text-muted p-0 border-0 text-decoration-none" type="button" data-bs-toggle="dropdown">
-                                            <i class="bi bi-three-dots-vertical"></i>
-                                        </button>
-                                        <ul class="dropdown-menu dropdown-menu-end shadow border-0" style="z-index: 1050;">
-                                            <li><a class="dropdown-item py-2" href="#" onclick="renameEstimate(<?= $e['id'] ?>, '<?= addslashes($e['estimate_label'] ?? '') ?>'); return false;"><i class="bi bi-tag me-2"></i> Rename</a></li>
-                                            <li><a class="dropdown-item py-2" href="<?= BASE_PATH ?>/estimates/view/<?= $e['token'] ?>"><i class="bi bi-eye me-2 text-primary"></i>View Estimate</a></li>
-                                            <li><span class="dropdown-item text-muted"><i class="bi bi-lock-fill me-2 text-danger"></i>Edit (Locked)</span></li>
-                                            <li><a class="dropdown-item py-2" href="<?= BASE_PATH ?>/estimates/download/<?= $e['token'] ?>"><i class="bi bi-file-pdf me-2 text-danger"></i>Download PDF</a></li>
-                                        </ul>
-                                    </div>
                                 </div>
                                 
-                                <h6 class="fw-bold text-dark mb-1 text-truncate" title="<?= !empty($e['estimate_label']) ? htmlspecialchars($e['estimate_label']) : 'Unnamed Estimate' ?>">
-                                    <?= !empty($e['estimate_label']) ? htmlspecialchars($e['estimate_label']) : '<span class="text-muted fst-italic fw-normal">Unnamed Estimate</span>' ?>
+                                <h6 class="fw-bold text-dark mb-1 text-truncate small" title="<?= htmlspecialchars($e['estimate_label'] ?? 'Estimate') ?>">
+                                    <?= !empty($e['estimate_label']) ? htmlspecialchars($e['estimate_label']) : 'Milestone Entry' ?>
                                 </h6>
-                                <div class="small text-muted mb-3 font-monospace" style="font-size: 0.75rem;">
-                                    <i class="bi bi-hash"></i><?= htmlspecialchars($e['quote_reference']) ?>
+                                <div class="extra-small text-muted mb-3 font-monospace opacity-75">
+                                    #<?= htmlspecialchars($e['quote_reference']) ?>
                                 </div>
                                 
-                                <div class="mt-auto pt-3 border-top">
-                                    <div class="d-flex justify-content-between align-items-end">
-                                        <div>
-                                            <div class="text-muted" style="font-size: 0.65rem; text-transform: uppercase; font-weight: 700; letter-spacing: 0.5px;">Date</div>
-                                            <div class="small fw-medium text-dark"><?= date('d M Y', strtotime($e['proposal_date'])) ?></div>
-                                        </div>
-                                        <div class="text-end">
-                                            <div class="text-muted" style="font-size: 0.65rem; text-transform: uppercase; font-weight: 700; letter-spacing: 0.5px;">Total Value</div>
-                                            <div class="fw-bold text-dark">₹<?= number_format($totalWithGst, 0) ?></div>
-                                        </div>
+                                <div class="mt-auto pt-3 border-top border-dark border-opacity-10 d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <div class="extra-small text-muted fw-bold text-uppercase opacity-50" style="font-size: 0.55rem;"><?= $isLocked ? 'Final Value' : 'Current Value' ?></div>
+                                        <div class="fw-bold text-dark mb-0" style="font-size: 0.95rem;">₹<?= number_format($totalWithGst, 0) ?></div>
                                     </div>
+                                    <i class="bi <?= $isLocked ? 'bi-lock-fill text-muted opacity-25' : 'bi-arrow-right text-primary' ?>"></i>
                                 </div>
                             </div>
                         </div>
-                    </div>
-                <?php endforeach; ?>
-            </div>
-        <?php endif; ?>
+                    <?php else: ?>
+                        <div class="card h-100 rounded-4 border-dashed d-flex align-items-center justify-content-center p-4 bg-light bg-opacity-50" 
+                             style="min-height: 160px; border-color: #cbd5e1 !important;">
+                            <div class="text-center">
+                                <div class="rounded-circle d-inline-flex align-items-center justify-content-center mb-2" 
+                                     style="width: 36px; height: 36px; background: #f1f5f9; color: #94a3b8;">
+                                    <i class="bi <?= $slot['icon'] ?> opacity-50"></i>
+                                </div>
+                                <div class="fw-bold text-muted small letter-spacing-1 text-uppercase opacity-50" style="font-size: 0.65rem;">
+                                    <?= $slot['label'] ?>
+                                </div>
+                                <div class="extra-small text-muted opacity-40">Pending Milestone</div>
+                            </div>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            <?php endforeach; ?>
+        </div>
     </div>
+    <?php endif; ?>
+
+    <style>
+        .locked-estimate-card {
+            transition: all 0.3s cubic-bezier(0.165, 0.84, 0.44, 1);
+        }
+        .locked-estimate-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 30px rgba(0,0,0,0.1) !important;
+            border-color: rgba(0,0,0,0.1) !important;
+        }
+        .border-dashed {
+            border-style: dashed !important;
+            border-width: 2px !important;
+        }
+        .extra-small { font-size: 0.65rem; }
+    </style>
 
     <!-- Working Estimates Section -->
     <div>
         <h6 class="text-uppercase fw-bold text-muted small ps-1 mt-3 mb-2 letter-spacing-1">
             <i class="bi bi-pencil-square me-2 text-success"></i>Working Estimates
         </h6>
-        <div class="table-responsive overflow-visible bg-white border rounded">
+        <div class="bg-white border rounded overflow-visible">
             <table class="table table-hover align-middle mb-0" id="estimatesTable">
                 <thead class="bg-light">
                     <tr>
@@ -174,14 +243,14 @@
                         <th class="col-date">Date</th>
                         <th class="col-value">Value</th>
                         <th class="col-team">Team</th>
-                        <th class="col-status">Status</th>
+
                         <th class="text-end pe-3" style="width: 100px;">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
                     <?php if (empty($workingDrafts) && empty($historicalEstimates)): ?>
                         <tr>
-                            <td colspan="7" class="text-center text-muted py-5 small fst-italic">
+                            <td colspan="6" class="text-center text-muted py-5 small fst-italic">
                                 <i class="bi bi-journal-x text-muted fs-4 d-block mb-2 opacity-50"></i>
                                 No active working estimates found.
                             </td>
@@ -214,24 +283,30 @@
                                         <i class="bi bi-people me-1"></i> <?= $project['team_summary'] ?: 'Unassigned' ?>
                                     </div>
                                 </td>
-                                <td class="col-status">
-                                    <?php
-                                    $s = $e['status'];
-                                    $cls = match ($s) { 'active' => 'success', 'booked' => 'primary', 'lost' => 'danger', 'inactive' => 'warning', 'on_hold' => 'warning', default => 'secondary'};
-                                    ?>
-                                    <span class="badge bg-<?= $cls ?> rounded-pill px-2"><?= ucfirst($s) ?></span>
-                                </td>
-                                <td class="text-end pe-3">
-                                    <div class="dropdown">
-                                        <button class="btn btn-sm btn-light border dropdown-toggle" type="button" data-bs-toggle="dropdown"><i class="bi bi-three-dots-vertical"></i></button>
-                                        <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0">
-                                            <li><a class="dropdown-item py-2" href="#" onclick="renameEstimate(<?= $e['id'] ?>, '<?= addslashes($e['estimate_label'] ?? '') ?>'); return false;"><i class="bi bi-tag me-2"></i> Rename Estimate</a></li>
-                                            <li><a class="dropdown-item py-2" href="<?= BASE_PATH ?>/estimates/view/<?= $e['token'] ?>"><i class="bi bi-eye me-2 text-primary"></i> View Estimate</a></li>
-                                            <li><a class="dropdown-item" href="<?= BASE_PATH ?>/estimates/edit/<?= $e['token'] ?>"><i class="bi bi-pencil me-2 text-success"></i>Edit</a></li>
-                                            <li><a class="dropdown-item" href="<?= BASE_PATH ?>/estimates/download/<?= $e['token'] ?>"><i class="bi bi-file-pdf me-2 text-danger"></i>Download PDF</a></li>
-                                            <li><a class="dropdown-item py-2" href="#" onclick='raiseRequestModal(<?= htmlspecialchars(json_encode($e), ENT_QUOTES, "UTF-8") ?>); return false;'><i class="bi bi-megaphone me-2"></i> Raise Request</a></li>
-                                            <li><a class="dropdown-item py-2" href="#" onclick="duplicateAsOption('<?= $e['token'] ?>'); return false;"><i class="bi bi-diagram-3 me-2 text-primary"></i> Duplicate as Option</a></li>
-                                        </ul>
+
+                                 <td class="text-end pe-3">
+                                     <div class="dropdown">
+                                         <button class="btn btn-sm btn-light border dropdown-toggle" type="button" 
+                                             data-bs-toggle="dropdown" data-bs-display="static">
+                                             <i class="bi bi-three-dots-vertical"></i>
+                                         </button>
+                                         <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0">
+                                             <li><a class="dropdown-item py-2" href="<?= BASE_PATH ?>/estimates/view/<?= $e['token'] ?>"><i class="bi bi-eye me-2 text-primary"></i> View Estimate</a></li>
+                                             <li><a class="dropdown-item" href="<?= BASE_PATH ?>/estimates/download/<?= $e['token'] ?>"><i class="bi bi-file-pdf me-2 text-danger"></i>Download PDF</a></li>
+                                             
+                                             <?php if ($canEditProject): ?>
+                                                 <li><hr class="dropdown-divider"></li>
+                                                 <li><a class="dropdown-item py-2" href="#" onclick="renameEstimate(<?= $e['id'] ?>, '<?= addslashes($e['estimate_label'] ?? '') ?>'); return false;"><i class="bi bi-tag me-2 text-dark"></i> Rename Estimate</a></li>
+                                                 <li><a class="dropdown-item" href="<?= BASE_PATH ?>/estimates/edit/<?= $e['token'] ?>"><i class="bi bi-pencil me-2 text-success"></i>Edit</a></li>
+                                                 <li><a class="dropdown-item py-2" href="#" onclick='raiseRequestModal(<?= htmlspecialchars(json_encode($e), ENT_QUOTES, "UTF-8") ?>); return false;'><i class="bi bi-megaphone me-2"></i> Raise Request</a></li>
+                                                 
+                                                 <?php if (($project['status'] ?? '') === 'booked'): ?>
+                                                     <li><a class="dropdown-item py-2" href="#" onclick="duplicateAsOption('<?= $e['token'] ?>'); return false;"><i class="bi bi-diagram-3 me-2 text-primary"></i> Duplicate as Option</a></li>
+                                                 <?php endif; ?>
+                                                 
+
+                                             <?php endif; ?>
+                                         </ul>
                                     </div>
                                 </td>
                             </tr>
@@ -240,7 +315,7 @@
                         <!-- Historical Toggle -->
                         <?php if ($hasHistory): ?>
                             <tr class="bg-light">
-                                <td colspan="7" class="text-center py-2 border-top">
+                                <td colspan="6" class="text-center py-2 border-top">
                                     <button class="btn btn-sm btn-link text-decoration-none text-muted" type="button" data-bs-toggle="collapse" data-bs-target=".historical-rows">
                                         <i class="bi bi-clock-history me-1"></i> Show <?= count($historicalEstimates) ?> Lost / Inactive Snapshots
                                     </button>
@@ -274,9 +349,7 @@
                                         ₹<?= number_format($hTotal, 0) ?>
                                     </td>
                                     <td class="col-team opacity-50"><div class="x-small">-</div></td>
-                                    <td class="col-status opacity-75">
-                                        <span class="badge bg-secondary bg-opacity-25 text-secondary rounded-pill px-2">Inactive</span>
-                                    </td>
+
                                     <td class="text-end pe-3 opacity-75">
                                         <a href="<?= BASE_PATH ?>/estimates/view/<?= $e['token'] ?>" class="btn btn-xs btn-outline-secondary" title="View Snapshot"><i class="bi bi-eye"></i></a>
                                         <a href="<?= BASE_PATH ?>/estimates/download/<?= $e['token'] ?>" class="btn btn-xs btn-outline-secondary ms-1" title="Download PDF"><i class="bi bi-file-pdf"></i></a>
@@ -355,6 +428,7 @@
     }
 
     /* sendEstimateToQC removed */
+
     function duplicateAsOption(token) {
         if (!confirm('Are you sure you want to duplicate this estimate as a new option? Other active estimates will be marked as registered.')) {
             return;
@@ -410,7 +484,10 @@
 </script>
 
 <?php
+$employees = $employees ?? [];
+$masterData = $masterData ?? [];
 include 'modals/discount_summary.php';
 include_once 'modals/assign_team.php';
 include 'modals/raise_request.php';
+include 'modals/import_estimate.php';
 ?>

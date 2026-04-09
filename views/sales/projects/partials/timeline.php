@@ -12,7 +12,7 @@
     <div class="col-12">
         <div id="timeline-display-area">
             <?php if (empty($timeline)): ?>
-                <?php if (PermissionMiddleware::hasAction('create_timeline')): ?>
+                <?php if (PermissionMiddleware::hasAction('project_booking_manage')): ?>
                     <div class="d-flex justify-content-end mb-3">
                         <button class="btn btn-sm btn-dark" onclick="generateTimelinePreview()">
                             <i class="bi bi-calendar-plus me-1"></i> Create Timeline
@@ -131,7 +131,7 @@
                     </div>
 
                     <div class="card-body p-4 bg-white">
-                        <?php if (PermissionMiddleware::hasAction('edit_timeline')): ?>
+                        <?php if (PermissionMiddleware::hasAction('project_booking_manage')): ?>
                             <form id="timelineUpdateForm" method="POST" enctype="multipart/form-data"
                                 onsubmit="return handleTimelineUpdate(this)">
                                 <input type="hidden" name="id" id="form_step_id" value="<?= $nextPendingStep['id'] ?>">

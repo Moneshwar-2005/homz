@@ -244,8 +244,12 @@ class PermissionRepository extends BaseRepository
     public function updatePage(array $data): void
     {
         $id = $data['id'];
-        unset($data['id']);
-        $this->update('pages', $data, $id);
+        $this->update('pages', [
+            'name' => $data['page_name'] ?? $data['name'],
+            'link' => $data['page_url'] ?? $data['link'],
+            'module' => $data['module'],
+            'icon' => $data['icon'] ?? null
+        ], $id);
     }
 
     public function deletePage(int $id): void
@@ -267,10 +271,13 @@ class PermissionRepository extends BaseRepository
     public function updateSubPermission(array $data): void
     {
         $id = $data['id'];
-        unset($data['id']);
-        $data['requires_city_scope'] = isset($data['requires_city_scope']) ? 1 : 0;
-        $data['requires_branch_scope'] = isset($data['requires_branch_scope']) ? 1 : 0;
-        $this->update('sub_permissions', $data, $id);
+        $this->update('sub_permissions', [
+            'page_id' => $data['page_id'],
+            'permission_name' => $data['permission_name'],
+            'slug' => $data['slug'],
+            'requires_city_scope' => isset($data['requires_city_scope']) ? 1 : 0,
+            'requires_branch_scope' => isset($data['requires_branch_scope']) ? 1 : 0
+        ], $id);
     }
 
     public function deleteSubPermission(int $id): void

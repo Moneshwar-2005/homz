@@ -23,7 +23,7 @@ $breadcrumb['buttons'][] = [
     'class' => 'btn-action btn-outline-success ms-2'
 ];
 
-if (PermissionMiddleware::hasAction('create_project')) {
+if (PermissionMiddleware::hasAction('project_add')) {
     $breadcrumb['buttons'][] = [
         'label' => 'Add Project',
         'icon' => 'bi bi-plus-lg',
@@ -64,6 +64,7 @@ $tableConfig = [
         'branch_name' => ['label' => 'Branch', 'visible' => true, 'sortable' => true],
         'city_name' => ['label' => 'City', 'visible' => true, 'sortable' => true],
         'team_summary' => ['label' => 'Team', 'visible' => true, 'sortable' => false],
+        'qc_status' => ['label' => 'QC Status', 'visible' => true, 'sortable' => true],
         'status' => ['label' => 'Status', 'visible' => true, 'sortable' => true]
     ],
 
@@ -140,6 +141,17 @@ $tableConfig = [
                 'value' => date('Y-m', strtotime("-$i months")),
                 'label' => date('M Y', strtotime("-$i months"))
             ], range(0, 12))
+        ],
+        [
+            'key' => 'qc_status',
+            'label' => 'QC Status',
+            'options' => [
+                ['value' => 'sent_to_qc', 'label' => 'Awaiting Assignment'],
+                ['value' => 'qc_assigned', 'label' => 'Under Review'],
+                ['value' => 'qc_head_review_pending', 'label' => 'Pending Head Approval'],
+                ['value' => 'approved', 'label' => 'Verified & Approved'],
+                ['value' => 'rejected', 'label' => 'Sent Back'],
+            ]
         ]
     ],
 
@@ -158,8 +170,38 @@ include __DIR__ . '/partials/modals/booking_details.php';
 
 ?>
 <script>
+    // Default visible columns per tab. Keys listed here will be HIDDEN by default.
+    const tabHiddenColumns = {
+        booked:     ['email', 'contact_no', 'team_summary', 'status'],
+        registered: ['email', 'contact_no', 'team_summary', 'status'],
+        hold:       ['email', 'contact_no', 'team_summary', 'status']
+    };
+
     function switchTab(tab) {
         erpTable.filter('salesTable', 'tab', tab);
+
+        // Apply per-tab default column visibility
+        const hiddenForTab = tabHiddenColumns[tab] || [];
+        const s = erpTable.state['salesTable'];
+
+        // Get all column keys from the checkboxes
+        const allColKeys = Array.from(
+            document.querySelectorAll('[id^="col_toggle_"]')
+        ).map(el => el.id.replace('col_toggle_', ''));
+
+        // Reset: show all non-locked columns, then hide only the tab defaults
+        // (but preserve any user explicitly unchecked columns that are not in tab defaults)
+        // Strategy: set hiddenColumns to exactly the tab defaults on tab switch
+        s.hiddenColumns = [...hiddenForTab];
+
+        // Sync checkboxes to reflect new visibility state
+        allColKeys.forEach(key => {
+            const cb = document.getElementById('col_toggle_' + key);
+            if (!cb || cb.disabled) return;
+            cb.checked = !hiddenForTab.includes(key);
+        });
+
+        erpTable.renderStyles('salesTable');
 
         // Update UI
         document.querySelectorAll('#salesTabs .nav-link').forEach(btn => btn.classList.remove('active'));
@@ -247,6 +289,12 @@ include __DIR__ . '/partials/modals/booking_details.php';
             if (typeof filterStaff === 'function') filterStaff();
         };
 
+        // Apply column visibility for the initial tab on page load
+        // (erpTable.init runs before this, so state is ready)
+        const initialTab = (erpTable.state['salesTable']?.filters?.tab) || 'registered';
+        // Defer to let erpTable finish initializing
+        setTimeout(() => switchTab(initialTab), 0);
+
         // Handle direct action from dashboard (Auto-open Create Project)
         const urlParams = new URLSearchParams(window.location.search);
         if (urlParams.get('action') === 'create') {
@@ -287,6 +335,36 @@ include __DIR__ . '/partials/modals/booking_details.php';
         box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
     }
 
+    /* ── Column Width Constraints ───────────────────────── */
+    #salesTable { table-layout: fixed; width: 100%; }
+
+    #salesTable .col-sno            { width: 52px;  min-width: 52px; }
+    #salesTable .col-project_reference { width: 155px; min-width: 140px; }
+    #salesTable .col-name           { width: 220px; min-width: 180px; }
+    #salesTable .col-email          { width: 190px; min-width: 160px; }
+    #salesTable .col-project_name   { width: 160px; min-width: 120px; }
+    #salesTable .col-contact_no     { width: 130px; min-width: 110px; }
+    #salesTable .col-branch_name    { width: 100px; min-width: 80px;  }
+    #salesTable .col-city_name      { width: 100px; min-width: 80px;  }
+    #salesTable .col-team_summary   { width: 180px; min-width: 150px; }
+    #salesTable .col-qc_status      { width: 130px; min-width: 110px; }
+    #salesTable .col-status         { width: 100px; min-width: 90px;  }
+    /* Actions column — always last */
+    #salesTable thead th:last-child,
+    #salesTable tbody td:last-child { width: 60px;  min-width: 60px; text-align: center; }
+
+    /* Truncate long text in fixed cells */
+    #salesTable tbody td { overflow: hidden; text-overflow: ellipsis; }
+    /* Name cell: avatar + text block side by side, text wraps naturally */
+    #salesTable .col-name > div            { align-items: flex-start !important; flex-wrap: nowrap; }
+    #salesTable .col-name .customer-name-text {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        display: block;
+        font-size: 0.875rem;
+    }
+
     /* Table Redesign Styles */
     #salesTable tbody tr {
         transition: background-color 0.2s ease, box-shadow 0.2s ease;
@@ -319,14 +397,15 @@ include __DIR__ . '/partials/modals/booking_details.php';
     }
 
     .customer-avatar {
-        width: 40px;
-        height: 40px;
-        border-radius: 12px;
+        width: 34px;
+        height: 34px;
+        min-width: 34px;
+        border-radius: 10px;
         display: flex;
         align-items: center;
         justify-content: center;
         font-weight: 700;
-        font-size: 0.85rem;
+        font-size: 0.78rem;
         letter-spacing: -0.02em;
     }
 

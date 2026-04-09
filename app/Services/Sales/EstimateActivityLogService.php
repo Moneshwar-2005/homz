@@ -116,6 +116,57 @@ class EstimateActivityLogService
     }
 
     /**
+     * Log QC assigned
+     */
+    public function logQCAssigned(int $estimateId, int $userId, string $assigneeName): bool
+    {
+        return $this->logRepository->logActivity(
+            $estimateId,
+            $userId,
+            'qc_assigned',
+            "Estimate assigned to QC member: {$assigneeName}",
+            null,
+            ['assignee' => $assigneeName],
+            $_SERVER['REMOTE_ADDR'] ?? null,
+            $_SERVER['HTTP_USER_AGENT'] ?? null
+        );
+    }
+
+    /**
+     * Log submitted to head
+     */
+    public function logSubmittedToHead(int $estimateId, int $userId, ?string $remarks = null): bool
+    {
+        return $this->logRepository->logActivity(
+            $estimateId,
+            $userId,
+            'submitted_to_head',
+            'Estimate submitted for final QC review' . ($remarks ? ": {$remarks}" : ''),
+            null,
+            $remarks ? ['remarks' => $remarks] : null,
+            $_SERVER['REMOTE_ADDR'] ?? null,
+            $_SERVER['HTTP_USER_AGENT'] ?? null
+        );
+    }
+
+    /**
+     * Log sent back to designer
+     */
+    public function logQCSentBack(int $estimateId, int $userId, string $remarks): bool
+    {
+        return $this->logRepository->logActivity(
+            $estimateId,
+            $userId,
+            'qc_sent_back',
+            "Estimate sent back to designer for corrections: {$remarks}",
+            null,
+            ['remarks' => $remarks],
+            $_SERVER['REMOTE_ADDR'] ?? null,
+            $_SERVER['HTTP_USER_AGENT'] ?? null
+        );
+    }
+
+    /**
      * Log PDF download
      */
     public function logDownloaded(int $estimateId, int $userId): bool
@@ -208,13 +259,18 @@ class EstimateActivityLogService
             'updated' => 'Updated',
             'status_changed' => 'Status Changed',
             'sent_to_qc' => 'Sent to QC',
-            'qc_approved' => 'QC Approved',
-            'qc_rejected' => 'QC Rejected',
+            'qc_assigned' => 'QC Assigned',
+            'submitted_to_head' => 'Submitted to Head',
+            'qc_approved' => 'Verified & Approved',
+            'qc_rejected' => 'Rejected',
+            'qc_sent_back' => 'Sent Back to Designer',
             'downloaded' => 'Downloaded',
             'discount_changed' => 'Discount Changed',
             'complimentaries_updated' => 'Complimentaries Updated',
             'deleted' => 'Deleted',
             'added' => 'Added',
+            'hold' => 'Put on Hold',
+            'reactivated' => 'Reactivated',
         ];
 
         return $map[$actionType] ?? ucwords(str_replace('_', ' ', $actionType));
@@ -230,13 +286,18 @@ class EstimateActivityLogService
             'updated' => 'bi-pencil-square',
             'status_changed' => 'bi-arrow-left-right',
             'sent_to_qc' => 'bi-send',
-            'qc_approved' => 'bi-check-circle',
+            'qc_assigned' => 'bi-person-check',
+            'submitted_to_head' => 'bi-shield-shaded',
+            'qc_approved' => 'bi-check-all',
             'qc_rejected' => 'bi-x-circle',
+            'qc_sent_back' => 'bi-arrow-left-circle',
             'downloaded' => 'bi-download',
             'discount_changed' => 'bi-percent',
             'complimentaries_updated' => 'bi-gift',
             'deleted' => 'bi-trash-fill',
             'added' => 'bi-plus-circle-fill',
+            'hold' => 'bi-pause-circle',
+            'reactivated' => 'bi-play-circle',
         ];
 
         return $map[$actionType] ?? 'bi-info-circle';
@@ -252,15 +313,53 @@ class EstimateActivityLogService
             'updated' => 'primary',
             'status_changed' => 'info',
             'sent_to_qc' => 'warning',
+            'qc_assigned' => 'info',
+            'submitted_to_head' => 'primary',
             'qc_approved' => 'success',
             'qc_rejected' => 'danger',
+            'qc_sent_back' => 'danger',
             'downloaded' => 'secondary',
             'discount_changed' => 'warning',
             'complimentaries_updated' => 'info',
             'deleted' => 'danger',
             'added' => 'success',
+            'hold' => 'warning',
+            'reactivated' => 'success',
         ];
 
         return $map[$actionType] ?? 'secondary';
+    }
+    /**
+     * Log estimate on hold
+     */
+    public function logEstimateHold(int $estimateId, int $userId, string $oldStatus): bool
+    {
+        return $this->logRepository->logActivity(
+            $estimateId,
+            $userId,
+            'hold',
+            "Estimate put on hold (Previous status: {$oldStatus})",
+            ['status' => $oldStatus],
+            ['status' => 'on_hold'],
+            $_SERVER['REMOTE_ADDR'] ?? null,
+            $_SERVER['HTTP_USER_AGENT'] ?? null
+        );
+    }
+
+    /**
+     * Log estimate reactivated
+     */
+    public function logEstimateReactivated(int $estimateId, int $userId, string $newStatus): bool
+    {
+        return $this->logRepository->logActivity(
+            $estimateId,
+            $userId,
+            'reactivated',
+            "Estimate reactivated to {$newStatus}",
+            ['status' => 'on_hold'],
+            ['status' => $newStatus],
+            $_SERVER['REMOTE_ADDR'] ?? null,
+            $_SERVER['HTTP_USER_AGENT'] ?? null
+        );
     }
 }

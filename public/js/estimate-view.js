@@ -7,8 +7,7 @@ function openDiscountModal(label, currentValue, fieldKey, customerId) {
   if (!modalEl) return;
 
   const modal = new bootstrap.Modal(modalEl);
-  document.getElementById("editDiscountModalLabel").textContent =
-    "Edit " + label;
+  document.getElementById("editDiscountModalLabel").textContent = "Edit " + label;
   document.getElementById("discountLabel").textContent = label;
   document.getElementById("discountType").value = fieldKey;
   document.getElementById("customerId").value = customerId;
@@ -26,7 +25,7 @@ function openDiscountModal(label, currentValue, fieldKey, customerId) {
   } else if (fieldKey === "rm_additional_discount") {
     maxValue = 3;
   } else if (fieldKey === "additional_discount") {
-    maxValue = 5; // Default discount
+    maxValue = 5;
   }
 
   for (let i = 0; i <= maxValue; i++) {
@@ -91,33 +90,12 @@ document.addEventListener("DOMContentLoaded", () => {
       e.preventDefault();
       const formData = new FormData(this);
 
-      // Debug logging
-      console.log("=== COMPLIMENTARY FORM SUBMISSION ===");
-      console.log("Complimentary IDs:", formData.getAll("complimentary_ids[]"));
-
-      // Log all apply_cash_discount values
-      const cashDiscounts = {};
-      for (let [key, value] of formData.entries()) {
-        if (key.startsWith("apply_cash_discount")) {
-          cashDiscounts[key] = value;
-        }
-      }
-      console.log("Cash Discounts:", cashDiscounts);
-
-      // Show alert with data
-      const compIds = formData.getAll("complimentary_ids[]");
-      const cashKeys = Object.keys(cashDiscounts);
-      alert(
-        `Sending:\nComplimentaries: ${compIds.join(", ")}\nCash Discounts: ${cashKeys.length > 0 ? cashKeys.join(", ") : "None"}`,
-      );
-
       fetch(`${window.BASE_PATH}/estimates/update-complimentaries`, {
         method: "POST",
         body: formData,
       })
         .then((r) => r.json())
         .then((data) => {
-          console.log("Response:", data);
           if (data.success) {
             location.reload();
           } else {
@@ -155,8 +133,6 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 // ACTIVITY LOG HANDLING
-// ---------------------------------------------------------
-
 window.openActivityLog = function () {
   const offcanvasEl = document.getElementById('activityLogOffcanvas');
   if (!offcanvasEl) return;
@@ -228,4 +204,53 @@ function renderActivityLog(logs) {
   });
   html += '</div>';
   content.innerHTML = html;
+}
+
+function toggleLock(type, locked) {
+    const estimateId = window.ESTIMATE_DATA?.id;
+    if (!estimateId) return;
+
+    // Show loading state on the button
+    const btn = event.currentTarget;
+    const originalHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>';
+
+    const fd = new FormData();
+    fd.append('estimate_id', estimateId);
+    fd.append('type', type);
+    fd.append('locked', locked);
+
+    fetch(window.BASE_PATH + '/estimates/toggle-lock', {
+        method: 'POST',
+        body: fd
+    })
+    .then(r => r.json())
+    .then(res => {
+        btn.disabled = false;
+        btn.innerHTML = originalHtml;
+        
+        if (res.success) {
+            const isLocked = locked == 1;
+            if (type === 'discount') {
+                btn.className = `btn btn-sm ${isLocked ? 'btn-danger' : 'btn-outline-dark'} rounded-pill px-3 x-small`;
+                btn.innerHTML = `<i class="bi bi-${isLocked ? 'lock-fill' : 'unlock'} me-1"></i> ${isLocked ? 'Unlock Discounts' : 'Lock Discounts'}`;
+                btn.setAttribute('onclick', `toggleLock('discount', ${isLocked ? 0 : 1})`);
+            } else {
+                const icon = btn.querySelector('i.bi');
+                if (icon) icon.className = `bi bi-${isLocked ? 'lock-fill' : 'unlock'}`;
+                btn.className = `btn btn-link btn-sm p-0 ms-2 text-${isLocked ? 'danger' : 'muted'} align-baseline`;
+                btn.setAttribute('onclick', `toggleLock('${type}', ${isLocked ? 0 : 1})`);
+                btn.setAttribute('title', isLocked ? 'Unlock' : 'Lock');
+            }
+            if (typeof showToast === 'function') showToast('Success', 'Lock status updated', 'success');
+        } else {
+            alert(res.message || 'Error toggling lock');
+        }
+    })
+    .catch(err => {
+        btn.disabled = false;
+        btn.innerHTML = originalHtml;
+        console.error(err);
+    });
 }

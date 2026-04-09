@@ -25,12 +25,17 @@ class RequestController
 
         $cityIds = [];
         $employeeId = Auth::user()->employee_id;
-        $isSuperadmin = PermissionService::hasAction('admin');
+        $isSuperadmin = PermissionService::hasAction('admin') || strtolower(Auth::role() ?? '') === 'superadmin';
+        $hasApproveAll = PermissionService::hasAction('special_requests_approve');
+        $hasBHOnly     = PermissionService::hasAction('special_requests_bh_view');
 
         if (!$isSuperadmin) {
-            $userCities = $this->service->getUserCities('special_requests_approve');
-            if (!empty($userCities)) {
-                $cityIds = array_column($userCities, 'city_id');
+            $permissionToUse = $hasApproveAll ? 'special_requests_approve' : ($hasBHOnly ? 'special_requests_bh_view' : null);
+            if ($permissionToUse) {
+                $userCities = $this->service->getUserCities($permissionToUse);
+                if (!empty($userCities)) {
+                    $cityIds = array_column($userCities, 'city_id');
+                }
             }
         }
 
@@ -39,6 +44,11 @@ class RequestController
             'branch_id' => $_GET['branch_id'] ?? '',
             'city_id' => $_GET['city_id'] ?? ''
         ];
+
+        // Apply BH Only constraint if they don't have approve-all power
+        if (!$isSuperadmin && !$hasApproveAll && $hasBHOnly) {
+            $filters['request_type'] = 'branch_additional_discount';
+        }
 
         $requests = $this->service->getRequests($status, $cityIds, $employeeId, $isSuperadmin, $filters);
         $complimentaries = $this->service->getComplimentaries();
@@ -75,7 +85,7 @@ class RequestController
         $approvedBy = Auth::user()->employee_id;
 
         $permission = ($status === 'approved') ? 'special_requests_approve' : 'special_requests_reject';
-        if (!PermissionMiddleware::hasAction($permission)) {
+        if (!PermissionMiddleware::hasAction($permission) && strtolower(Auth::role() ?? '') !== 'superadmin') {
             header('Content-Type: application/json');
             echo json_encode(['success' => false, 'message' => "You do not have permission to $status requests"]);
             exit;

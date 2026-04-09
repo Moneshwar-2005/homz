@@ -42,25 +42,37 @@
   <script src="https://code.jquery.com/ui/1.13.2/jquery-ui.min.js"></script>
 </head>
 
-<body class="gradient-body">
+<body class="gradient-body splash-active">
+  
+  <!-- PWA Splash Screen -->
+  <div id="pwa-splash-screen">
+      <video id="splash-video" muted playsinline autoplay>
+          <source src="<?= BASE_PATH ?>/public/assets/img/flashscreen video.mp4" type="video/mp4">
+      </video>
+  </div>
 
 
+  <!-- Main Layout -->
   <?php include __DIR__ . '/sidebar.php'; ?>
   <?php include __DIR__ . '/header.php'; ?>
 
   <main id="main" class="main">
     <?php include $view; ?>
   </main>
+
+  <!-- Modals & Utilities -->
+  <?php include __DIR__ . '/search.php'; ?>
   <?php include __DIR__ . '/footer.php'; ?>
 
-  <!-- Custom Alerts JS -->
+  <!-- Custom Scripts -->
   <script src="<?= BASE_PATH ?>/public/assets/js/custom-alerts.js"></script>
+
 
   <script>
     // PWA Service Worker Registration
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('<?= BASE_PATH ?>/sw.js', { scope: '/ERP_V2/' })
+        navigator.serviceWorker.register('<?= BASE_PATH ?>/sw.js', { scope: '<?= BASE_PATH ?>/' })
           .then(reg => {
             console.log('ERP SW Registered:', reg.scope);
 
@@ -212,6 +224,35 @@
         toggleIcon.classList.toggle("bi-eye-slash");
       });
     }
+
+    // Splash Screen Logic
+    document.addEventListener('DOMContentLoaded', () => {
+      const splash = document.getElementById('pwa-splash-screen');
+      const video = document.getElementById('splash-video');
+      const body = document.body;
+      
+      const hideSplash = () => {
+        if (splash && !splash.classList.contains('fade-out')) {
+          splash.classList.add('fade-out');
+          body.classList.remove('splash-active');
+          setTimeout(() => splash.remove(), 600);
+        }
+      };
+
+      if (video) {
+        video.addEventListener('ended', hideSplash);
+        // Fallback: If video fails or takes too long, hide splash after 5s
+        setTimeout(hideSplash, 6000);
+        
+        // Ensure video starts playing (some browsers need interaction but muted should work)
+        video.play().catch(e => {
+            console.log('Splash video play failed, hiding...', e);
+            hideSplash();
+        });
+      } else {
+        hideSplash();
+      }
+    });
   </script>
 </body>
 

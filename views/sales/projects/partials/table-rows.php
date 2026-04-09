@@ -1,6 +1,7 @@
 <?php
 $currentUser = $_SESSION['user_employee_id'] ?? '';
-$hasEditLevel = PermissionMiddleware::hasAction('admin') || PermissionMiddleware::hasAction('edit_project') || ($_SESSION['user_role'] ?? '') === 'superadmin';
+$hasEditLevel = PermissionMiddleware::hasAction('admin') || PermissionMiddleware::hasAction('project_edit') || ($_SESSION['user_role'] ?? '') === 'superadmin';
+$canAssignTeam = PermissionMiddleware::hasAction('project_team_assign');
 
 $userProjectIds = [];
 if (!$hasEditLevel && $currentUser) {
@@ -36,11 +37,18 @@ foreach ($rows as $pc):
         </td>
 
         <td class='col-name'>
-            <div class="d-flex align-items-center">
-                <div class="customer-avatar me-3 bg-<?= $statusColor ?> bg-opacity-10 text-<?= $statusColor ?>">
+            <div class="d-flex align-items-center gap-2">
+                <div class="customer-avatar me-1 bg-<?= $statusColor ?> bg-opacity-10 text-<?= $statusColor ?>">
                     <?= $initials ?>
                 </div>
-                <div class="fw-bold text-dark mb-0 fs-6"><?= htmlspecialchars($pc['name']) ?></div>
+                <div class="fw-semibold text-dark mb-0" style="min-width:0;">
+                    <span class="customer-name-text"><?= htmlspecialchars($pc['name']) ?></span>
+                    <?php if ($pc['status'] === 'booked' && empty($pc['client_signature_path'])): ?>
+                        <span class="badge bg-warning text-dark rounded-pill mt-1" style="font-size: 0.58rem; display:inline-block;" title="Booking form not yet filled by client">
+                            <i class="bi bi-exclamation-triangle"></i> Pending Form
+                        </span>
+                    <?php endif; ?>
+                </div>
             </div>
         </td>
 
@@ -94,9 +102,39 @@ foreach ($rows as $pc):
             </span>
         </td>
 
+        <td class='col-qc_status'>
+            <?php 
+            $qcStatus = $pc['qc_status'] ?? 'pending';
+            $qcBadgeClass = match($qcStatus) {
+                'sent_to_qc' => 'bg-warning text-dark',
+                'qc_assigned' => 'bg-info text-white',
+                'qc_head_review_pending' => 'bg-primary text-white',
+                'approved' => 'bg-success text-white',
+                'rejected' => 'bg-danger text-white',
+                default => 'bg-light text-muted opacity-50',
+            };
+            $qcLabel = match($qcStatus) {
+                'sent_to_qc' => 'Awaiting QC',
+                'qc_assigned' => 'In QC',
+                'qc_head_review_pending' => 'In Review (Head)',
+                'approved' => 'QC Approved',
+                'rejected' => 'QC Sent Back',
+                'pending' => '—',
+                default => ucfirst(str_replace('_', ' ', $qcStatus)),
+            };
+            ?>
+            <span class="badge <?= $qcBadgeClass ?> rounded-pill px-2 py-1" style="font-size: 0.65rem;">
+                <?= $qcLabel ?>
+            </span>
+        </td>
+
         <td class="text-end pe-3">
             <div class="dropdown">
-                <button class="btn btn-icon-light" type="button" data-bs-toggle="dropdown" aria-expanded="false" data-bs-boundary="viewport">
+                <button class="btn btn-icon-light" type="button" 
+                    data-bs-toggle="dropdown" 
+                    data-bs-boundary="viewport"
+                    data-bs-container="body"
+                    data-bs-popper-config='{"strategy":"fixed"}'>
                     <i class="bi bi-three-dots-vertical"></i>
                 </button>
                 <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0 rounded-4 p-2">
@@ -110,6 +148,28 @@ foreach ($rows as $pc):
                             <a class="dropdown-item rounded-3 py-2" href="javascript:void(0)"
                                 onclick="bookProject('<?= $pc['token'] ?>')">
                                 <i class="bi bi-check-circle me-2 text-success"></i> Book Project
+                            </a>
+                        </li>
+                    <?php endif; ?>
+
+                    <?php if ($canAssignTeam && in_array($pc['status'], ['active', 'booked'])): ?>
+                        <li><hr class="dropdown-divider opacity-50"></li>
+                        <li>
+                            <a class="dropdown-item rounded-3 py-2" href="javascript:void(0)"
+                                onclick="manageTeam('<?= $pc['token'] ?>')">
+                                <i class="bi bi-person-badge me-2 text-primary"></i> Assign RM
+                            </a>
+                        </li>
+                        <li>
+                            <a class="dropdown-item rounded-3 py-2" href="javascript:void(0)"
+                                onclick="manageTeam('<?= $pc['token'] ?>')">
+                                <i class="bi bi-palette me-2 text-success"></i> Assign Designer
+                            </a>
+                        </li>
+                        <li>
+                            <a class="dropdown-item rounded-3 py-2" href="javascript:void(0)"
+                                onclick="manageTeam('<?= $pc['token'] ?>')">
+                                <i class="bi bi-shield-check me-2 text-danger"></i> Assign QC Team
                             </a>
                         </li>
                     <?php endif; ?>

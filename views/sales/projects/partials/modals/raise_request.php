@@ -47,7 +47,13 @@ ob_start(); ?>
             <div class="reason-box d-none mt-2">
                 <div class="mb-3">
                     <label class="form-label small fw-bold text-muted">Requested Special Discount (%)</label>
-                    <input type="number" step="0.01" name="requested_value_special_discount" class="form-control border shadow-none" placeholder="e.g. 5.00">
+                    <select name="requested_value_special_discount" class="form-select border shadow-none">
+                        <option value="1">1%</option>
+                        <option value="2">2%</option>
+                        <option value="3">3%</option>
+                        <option value="4">4%</option>
+                        <option value="5">5%</option>
+                    </select>
                 </div>
                 <label class="form-label small fw-bold text-muted">Reason</label>
                 <textarea class="form-control border shadow-none" name="reason_special_discount" rows="2" placeholder="Explain why this special discount is needed..."></textarea>
@@ -76,7 +82,10 @@ ob_start(); ?>
             <div class="reason-box d-none mt-2">
                 <div class="mb-3">
                     <label class="form-label small fw-bold text-muted">Requested Branch Additional (%)</label>
-                    <input type="number" step="0.01" name="requested_value_branch_head_discount" class="form-control border shadow-none" placeholder="e.g. 2.00">
+                    <select name="requested_value_branch_head_discount" class="form-select border shadow-none">
+                        <option value="1">1%</option>
+                        <option value="2">2%</option>
+                    </select>
                 </div>
                 <label class="form-label small fw-bold text-muted">Reason</label>
                 <textarea class="form-control border shadow-none" name="reason_branch_head_discount" rows="2" placeholder="Provide justification for branch head approval..."></textarea>

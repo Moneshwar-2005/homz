@@ -31,9 +31,10 @@ class EstimateController
         $isClient = ($_SESSION['user_role'] ?? '') === 'client';
 
         // Check permission if it's an employee
-        if (!$isClient && !PermissionMiddleware::hasAction('download')) {
+        // Permission 'download' removed as per plan; available to all authenticated users by default.
+        if (!$isClient && !Auth::check()) {
             http_response_code(403);
-            die("You do not have permission to download estimate PDFs.");
+            die("You must be logged in to download estimate PDFs.");
         }
 
         // Get estimate to check QC status & project
@@ -51,12 +52,19 @@ class EstimateController
                 die("You are not authorized to view this document.");
             }
         } else {
-            // QC download permission removed for now
-            $canDownload = true; 
+            // Download blocked until QC verifies for booked projects
+            $project = $this->projectService->getProjectById($estimate['customer_id']);
+            $qcStatus = $estimate['qc_status'] ?? 'pending';
+            $isBooked = ($project['status'] === 'booked');
+            
+            $canDownload = true;
+            if ($isBooked && $qcStatus !== 'verified') {
+                $canDownload = false;
+            }
 
             if (!$canDownload) {
                 http_response_code(403);
-                die("PDF Download Blocked");
+                die("PDF Download Blocked: QC verification required for booked projects.");
             }
         }
 
@@ -215,16 +223,21 @@ class EstimateController
     {
         AuthMiddleware::check();
 
-        // Check permission
-        if (!PermissionMiddleware::hasAction('edit')) {
-            http_response_code(403);
-            die("You do not have permission to edit estimates.");
-        }
-
         $estimate = $this->service->getEstimateByToken($token);
-
         if (!$estimate) {
             die("Estimate not found");
+        }
+
+        // Check permission: 
+        // 1. General edit permission OR 
+        // 2. Assigned QC member OR 
+        // 3. QC Head with assignment permission
+        $isAssignee = ($estimate['qc_assignee_id'] === $_SESSION['user_employee_id']);
+        $isQCHead = PermissionMiddleware::hasAction('project_team_assign');
+        
+        if (!PermissionMiddleware::hasAction('estimate_edit') && !$isAssignee && !$isQCHead) {
+            http_response_code(403);
+            die("You do not have permission to edit estimates.");
         }
 
         $isLocked = ($estimate['status'] === 'booked' || ($estimate['is_locked'] ?? 0) == 1);
@@ -247,13 +260,21 @@ class EstimateController
             $floorNames = $this->service->getFloorNames($project['id']);
         }
 
-        // QC Permission Checks removed
-        $userEmployeeId = $_SESSION['user_employee_id'] ?? null;
-
+        $qcStatus = $estimate['qc_status'] ?? 'pending';
+        $isQCInProgress = in_array($qcStatus, ['sent_to_qc', 'assigned', 'submitted_to_head']);
+        
         $canEdit = !$isLocked;
-        $canDownload = true;
-        $requiresQC = false;
-        $isQCHead = false;
+        if ($isQCInProgress) {
+            $isAssignee = ($estimate['qc_assignee_id'] === $_SESSION['user_employee_id']);
+            $isQCHead = PermissionService::hasAction('project_team_assign');
+            if (!$isAssignee && !$isQCHead) {
+                $canEdit = false;
+            }
+        }
+
+        $canDownload = ($qcStatus === 'verified' || ($project['status'] !== 'booked'));
+        $requiresQC = ($project['status'] === 'booked' && $qcStatus !== 'verified');
+        $isQCHead = PermissionService::hasAction('project_team_assign');
 
         view('sales.estimates.edit', [
             'estimate' => $estimate,
@@ -360,7 +381,75 @@ class EstimateController
 
     /* designerAvailability removed */
 
-    /* sendToQC removed */
+    public function sendToQC()
+    {
+        AuthMiddleware::check();
+        $estimateId = $_POST['estimate_id'] ?? null;
+        if (!$estimateId) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'Estimate ID required']);
+            exit;
+        }
+
+        // Search by token if it's not numeric
+        if (!is_numeric($estimateId)) {
+            $estimate = $this->service->getEstimateByToken($estimateId);
+            $estimateId = $estimate['id'] ?? null;
+        }
+
+        if (!$estimateId) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'Invalid Estimate']);
+            exit;
+        }
+
+        $res = $this->service->updateQCStatus($estimateId, 'sent_to_qc');
+        
+        if ($res) {
+            // 3. Notify QC Heads (whoever has 'qc_assign' permission)
+            $db = Database::connect();
+            $stmt = $db->prepare("
+                SELECT u.id
+                FROM sub_permission_assignments spa
+                JOIN sub_permissions sp ON sp.id = spa.sub_permission_id
+                JOIN users u ON u.employee_id = spa.employee_id
+                WHERE sp.slug = 'project_team_assign' AND u.status = 'Active'
+            ");
+            $stmt->execute();
+            $recipientIds = $stmt->fetchAll(PDO::FETCH_COLUMN);
+
+            if (empty($recipientIds)) {
+                // Fallback to SuperAdmins
+                $stmt = $db->prepare("SELECT id FROM users WHERE role = 'SuperAdmin' AND status = 'Active'");
+                $stmt->execute();
+                $recipientIds = $stmt->fetchAll(PDO::FETCH_COLUMN);
+            }
+
+            // Log the activity
+            $this->activityLogService->logSentToQC($estimateId, $_SESSION['user_id'] ?? 0);
+
+            if (!empty($recipientIds)) {
+                $notifService = new NotificationService(new NotificationRepository());
+                $estimateData = $this->service->getEstimateById($estimateId);
+                foreach ($recipientIds as $userId) {
+                    $notifService->notify(
+                        $userId,
+                        'Estimate Sent to QC',
+                        'A new estimate (' . ($estimateData['quote_reference'] ?? 'Ref') . ') has been sent for QC review.',
+                        '/sales/qc/queue'
+                    );
+                }
+            }
+            
+            header('Content-Type: application/json');
+            echo json_encode(['success' => true]);
+            exit;
+        }
+
+        header('Content-Type: application/json');
+        echo json_encode(['success' => false, 'message' => 'Status update failed']);
+        exit;
+    }
     public function save()
     {
         AuthMiddleware::check();
@@ -484,6 +573,46 @@ class EstimateController
 
         header('Content-Type: application/json');
         echo json_encode(['success' => true, 'logs' => $logs]);
+        exit;
+    }
+    public function apiSearch()
+    {
+        AuthMiddleware::check();
+        $query = $_GET['q'] ?? '';
+        if (strlen($query) < 2) {
+            header('Content-Type: application/json');
+            echo json_encode([]);
+            exit;
+        }
+
+        $results = $this->service->searchEstimates($query);
+        header('Content-Type: application/json');
+        echo json_encode($results);
+        exit;
+    }
+
+    public function apiImport()
+    {
+        AuthMiddleware::check();
+        $sourceId = $_POST['source_id'] ?? null;
+        $targetProjectId = $_POST['project_id'] ?? null;
+        $label = $_POST['label'] ?? 'Imported Estimate';
+
+        if (!$sourceId || !$targetProjectId) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'error' => 'Source and Target IDs required']);
+            exit;
+        }
+
+        $newId = $this->service->importEstimate($sourceId, $targetProjectId, $label);
+        if ($newId) {
+            $newEst = $this->service->getEstimateById($newId);
+            header('Content-Type: application/json');
+            echo json_encode(['success' => true, 'token' => $newEst['token'] ?? '']);
+        } else {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'error' => 'Failed to import estimate']);
+        }
         exit;
     }
 }

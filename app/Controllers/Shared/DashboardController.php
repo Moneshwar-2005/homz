@@ -23,22 +23,33 @@ class DashboardController extends BaseController
             $filter = 'month';
         }
 
-        $stats = $this->projectRepo->getDashboardStats($filter);
+        $params = [
+            'city' => $this->query('city'),
+            'branch' => $this->query('branch'),
+        ];
+
+        $stats = $this->projectRepo->getDashboardStats($filter, $params);
+        $analytics = $this->projectRepo->getProjectAnalytics($params);
+        $recentProjects = $this->projectRepo->getRecentActiveProjects(4);
+        
+        $cities = $this->masterRepo->getCities();
+        $branches = $this->masterRepo->getBranches();
 
         $this->render('index', [
             'title' => 'ERP-Dashboard',
             'currentFilter' => $filter,
+            'currentParams' => $params,
+            'cities' => $cities,
+            'branches' => $branches,
             'activeProjects' => $stats['active_projects'],
             'totalProjects' => $stats['total_projects'],
             'pendingEstimates' => $stats['active_leads'] ?? 0,
             'thisMonthRevenue' => $stats['revenue_this_month'],
-            'recentActivity' => $stats['recent_activity'],
-            'pendingTasks' => $stats['pending_tasks'],
-            'upcomingDeadlines' => $stats['upcoming_deadlines'],
-            'projectStatus' => $stats['project_status'],
-            'totalEmployees' => $stats['total_employees'],
-            'presentEmployees' => $stats['present_employees'],
-            'pendingRequests' => $stats['pending_requests']
+            'pendingRequests' => $stats['pending_requests'],
+            'analytics' => $analytics,
+            'recentProjects' => $recentProjects,
+            'pendingApprovals' => $stats['pending_approvals'] ?? [],
+            'mySubmissions' => $stats['my_submissions'] ?? []
         ]);
     }
 
